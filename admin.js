@@ -13183,25 +13183,25 @@
     function inp(r, f, label) {
       return '<td><input class="adm-fin-in" type="text" inputmode="decimal" autocomplete="off" data-week="' + r.we + '" data-field="' + f + '" value="' + esc(finInVal(r.w[f])) + '" placeholder="–" aria-label="' + esc(label + ', ' + finWeekLabel(r.we)) + '" /></td>';
     }
-    var tot = rows.reduce(function (s, r) { s.rev += r.rev; s.exp += r.exp; s.profit += r.profit; s.t += r.colddT; s.tr += r.tr; s.te += r.te; s.oi += r.oi; s.wh += r.wh; return s; },
-      { rev: 0, exp: 0, profit: 0, t: 0, tr: 0, te: 0, oi: 0, wh: 0 });
+    var tot = rows.reduce(function (s, r) { s.rev += r.rev; s.exp += r.exp; s.profit += r.profit; s.t += r.colddT; s.tt += r.tcgT || 0; s.tr += r.tr; s.te += r.te; s.oi += r.oi; s.wh += r.wh; return s; },
+      { rev: 0, exp: 0, profit: 0, t: 0, tt: 0, tr: 0, te: 0, oi: 0, wh: 0 });
     var latest = rows[rows.length - 1].we;
-    table.innerHTML = '<thead><tr><th scope="col">Week</th><th scope="col">Net revenue</th><th scope="col">Expenses</th><th scope="col">Profit</th><th scope="col">Tax transfer</th>' +
-      '<th scope="col" class="adm-fin-oth">TCG revenue</th><th scope="col">TCG expenses</th>' +
+    table.innerHTML = '<thead><tr><th scope="col">Week</th><th scope="col">Net revenue</th><th scope="col">Expenses</th><th scope="col">Profit</th><th scope="col" title="Move this from the coldd account to the tax account.">coldd tax transfer</th>' +
+      '<th scope="col" class="adm-fin-oth">TCG revenue</th><th scope="col">TCG expenses</th><th scope="col" title="Move this from the TCG account to the tax account.">TCG tax transfer</th>' +
       '<th scope="col" class="adm-fin-oth" title="Your job\'s gross pay (before tax) from the payslip, in the week you were paid. Any other taxable income goes here too.">Job pay</th>' +
       '<th scope="col" title="The tax your employer took out of that pay (PAYG withholding), from the payslip.">Tax withheld</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead><tbody>' +
       rows.slice().reverse().map(function (r) {
-        var tip = Math.abs(r.tcgT) >= 0.005 ? 'TCG part: ' + finM(r.tcgT) : '';
         return '<tr' + (r.we === latest ? ' class="is-latest"' : '') + '><th scope="row" title="' + esc(finWeekDates(r.we)) + '">' + esc(finWeekLabel(r.we)) + '</th>' + inp(r, 'revenue', 'Net revenue') +
           '<td><button type="button" class="adm-fin-exp" data-fin-week-exp="' + r.we + '" title="See or log this week\'s expenses">' + finM(r.exp) + '</button></td>' +
           '<td class="' + (r.profit < 0 ? 'is-neg' : '') + '">' + finM(r.profit) + '</td>' +
-          '<td class="adm-fin-transfer"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + finM(r.colddT) + '</td>' +
+          '<td class="adm-fin-transfer">' + finM(r.colddT) + '</td>' +
           '<td class="adm-fin-oth">' + inp(r, 'tcg_revenue', 'TCG revenue').slice(4) + inp(r, 'tcg_expenses', 'TCG expenses') +
+          '<td class="adm-fin-transfer">' + finM(r.tcgT || 0) + '</td>' +
           '<td class="adm-fin-oth">' + inp(r, 'other_income', 'Job pay').slice(4) + inp(r, 'other_withheld', 'Tax withheld') +
           '<td><button type="button" class="adm-fin-del" data-fin-del-week="' + r.we + '" aria-label="Remove ' + esc(finWeekLabel(r.we)) + '">×</button></td></tr>';
       }).join('') + '</tbody>' +
       '<tfoot><tr><th scope="row">Financial year</th><td>' + finM(tot.rev) + '</td><td>' + finM(tot.exp) + '</td><td>' + finM(tot.profit) + '</td><td>' + finM(tot.t) + '</td>' +
-      '<td class="adm-fin-oth">' + finM(tot.tr) + '</td><td>' + finM(tot.te) + '</td><td class="adm-fin-oth">' + finM(tot.oi) + '</td><td>' + finM(tot.wh) + '</td><td></td></tr></tfoot>';
+      '<td class="adm-fin-oth">' + finM(tot.tr) + '</td><td>' + finM(tot.te) + '</td><td>' + finM(tot.tt) + '</td><td class="adm-fin-oth">' + finM(tot.oi) + '</td><td>' + finM(tot.wh) + '</td><td></td></tr></tfoot>';
   }
   function finRenderMonths(table) {
     var fy = finFy(finToday()), rows = finRows(fy), months = [];
@@ -13209,15 +13209,15 @@
       var y = fy + (i >= 6 ? 1 : 0), m = ((6 + i) % 12) + 1, key = y + '-' + String(m).padStart(2, '0');
       // A week counts in the month most of its days fall in (the sheet's rule).
       var inM = rows.filter(function (r) { return finAdd(r.we, -3).slice(0, 7) === key; });
-      var o = inM.reduce(function (s, r) { s.rev += r.rev; s.exp += r.exp; s.profit += r.profit; s.t += r.colddT; return s; }, { rev: 0, exp: 0, profit: 0, t: 0 });
+      var o = inM.reduce(function (s, r) { s.rev += r.rev; s.exp += r.exp; s.profit += r.profit; s.t += r.colddT; s.tt += r.tcgT || 0; return s; }, { rev: 0, exp: 0, profit: 0, t: 0, tt: 0 });
       o.key = key; o.n = inM.length; months.push(o);
     }
-    var tot = months.reduce(function (s, o) { s.rev += o.rev; s.exp += o.exp; s.profit += o.profit; s.t += o.t; s.n += o.n; return s; }, { rev: 0, exp: 0, profit: 0, t: 0, n: 0 });
-    table.innerHTML = '<thead><tr><th scope="col">Month</th><th scope="col">Net revenue</th><th scope="col">Expenses</th><th scope="col">Profit</th><th scope="col">Avg weekly profit</th><th scope="col">Tax transfers</th></tr></thead><tbody>' +
+    var tot = months.reduce(function (s, o) { s.rev += o.rev; s.exp += o.exp; s.profit += o.profit; s.t += o.t; s.tt += o.tt; s.n += o.n; return s; }, { rev: 0, exp: 0, profit: 0, t: 0, tt: 0, n: 0 });
+    table.innerHTML = '<thead><tr><th scope="col">Month</th><th scope="col">Net revenue</th><th scope="col">Expenses</th><th scope="col">Profit</th><th scope="col">Avg weekly profit</th><th scope="col">coldd tax transfers</th><th scope="col">TCG tax transfers</th></tr></thead><tbody>' +
       months.slice().reverse().map(function (o) {
         return '<tr' + (o.n ? '' : ' class="is-empty"') + '><th scope="row">' + esc(finMonthName(o.key + '-01')) + '</th><td>' + finM(o.rev) + '</td><td>' + finM(o.exp) + '</td>' +
-          '<td class="' + (o.profit < 0 ? 'is-neg' : '') + '">' + finM(o.profit) + '</td><td>' + (o.n ? finM(o.profit / o.n) : '–') + '</td><td>' + finM(o.t) + '</td></tr>';
-      }).join('') + '</tbody><tfoot><tr><th scope="row">Financial year</th><td>' + finM(tot.rev) + '</td><td>' + finM(tot.exp) + '</td><td>' + finM(tot.profit) + '</td><td>' + (tot.n ? finM(tot.profit / tot.n) : '–') + '</td><td>' + finM(tot.t) + '</td></tr></tfoot>';
+          '<td class="' + (o.profit < 0 ? 'is-neg' : '') + '">' + finM(o.profit) + '</td><td>' + (o.n ? finM(o.profit / o.n) : '–') + '</td><td>' + finM(o.t) + '</td><td>' + finM(o.tt) + '</td></tr>';
+      }).join('') + '</tbody><tfoot><tr><th scope="row">Financial year</th><td>' + finM(tot.rev) + '</td><td>' + finM(tot.exp) + '</td><td>' + finM(tot.profit) + '</td><td>' + (tot.n ? finM(tot.profit / tot.n) : '–') + '</td><td>' + finM(tot.t) + '</td><td>' + finM(tot.tt) + '</td></tr></tfoot>';
   }
   function finAfterChange() { finRenderOverview(); finRenderSheet(); }
   function finSaveWeekField(we, field, value) {
