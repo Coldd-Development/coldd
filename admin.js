@@ -13349,7 +13349,9 @@
   });
 
   /* Receipts: images or PDFs in the private finance-receipts bucket, shown through short-lived signed links. */
-  FIN.signed = {};
+  // Signed links are kept for the browser session, so a receipt opened before reuses its link and loads from the browser cache.
+  FIN.signed = (function () { try { var o = JSON.parse(sessionStorage.getItem('admFinSigned') || '{}'), now = Date.now(), out = {}; for (var k in o) if (o[k] && o[k].exp > now) out[k] = o[k]; return out; } catch (e) { return {}; } })();
+  function finSaveSigned() { try { sessionStorage.setItem('admFinSigned', JSON.stringify(FIN.signed)); } catch (e) {} }
   function finFormState(e) {
     var key = e ? e.id : 'new';
     if (!FIN.form || FIN.form.key !== key) FIN.form = { key: key, receipts: (e && Array.isArray(e.receipts) ? e.receipts : []).slice(), added: [], removed: [], uploading: 0 };
@@ -13360,8 +13362,31 @@
     if (c && c.exp > Date.now()) return Promise.resolve(c.url);
     return window.coldSupabase.storage.from(FIN_RCPT_BUCKET).createSignedUrl(path, 3600).then(function (r) {
       var url = r && r.data && r.data.signedUrl;
-      if (url) FIN.signed[path] = { url: url, exp: Date.now() + 50 * 60000 };
+      if (url) { FIN.signed[path] = { url: url, exp: Date.now() + 50 * 60000 }; finSaveSigned(); }
       return url || null;
+    });
+  }
+  // Signs every path not signed yet in ONE request (each request is a round trip to Frankfurt).
+  function finSignAll(paths) {
+    var now = Date.now(), need = paths.filter(function (p, i) { return p && paths.indexOf(p) === i && !(FIN.signed[p] && FIN.signed[p].exp > now); });
+    if (!need.length) return Promise.resolve();
+    return window.coldSupabase.storage.from(FIN_RCPT_BUCKET).createSignedUrls(need, 3600).then(function (r) {
+      (r && r.data || []).forEach(function (x) { if (x && x.path && x.signedUrl) FIN.signed[x.path] = { url: x.signedUrl, exp: Date.now() + 50 * 60000 }; });
+      finSaveSigned();
+    }).catch(function () {});
+  }
+  // Starts downloading an expense's receipts before they are opened (hover, focus or touch on the row).
+  FIN.warm = {};
+  function finWarmReceipts(list) {
+    list = (Array.isArray(list) ? list : []).slice(0, 6);
+    if (!list.length) return;
+    finSignAll(list.map(function (r) { return r.path; })).then(function () {
+      list.forEach(function (r) {
+        var c = FIN.signed[r.path]; if (!c || FIN.warm[c.url]) return;
+        FIN.warm[c.url] = 1;
+        if ((r.type || '').indexOf('image/') === 0) { var im = new Image(); im.decoding = 'async'; im.src = c.url; }
+        else fetch(c.url).catch(function () {});
+      });
     });
   }
   function finRenderReceipts() {
@@ -13528,6 +13553,7 @@
       return '<button type="button" class="adm-fin-ep-thumb' + (i === P.i ? ' is-on' : '') + '" data-ep-rcpt="' + i + '" title="' + esc(r.name || 'Receipt') + '" aria-label="' + esc('Show ' + (r.name || 'receipt')) + '">' +
         (/^image\//.test(r.type || '') ? '<img alt="" data-fin-rcpt-img="' + esc(r.path) + '" />' : '<span class="adm-fin-pdf">' + (r.type === 'text/html' ? 'EMAIL' : 'PDF') + '</span>') + '</button>';
     }).join('');
+    finWarmReceipts(list);
     thumbs.querySelectorAll('[data-fin-rcpt-img]').forEach(function (im) { finSignedUrl(im.getAttribute('data-fin-rcpt-img')).then(function (u) { if (u) im.src = u; }); });
     if (!list.length) { view.__tok = (view.__tok || 0) + 1; view.innerHTML = '<div class="adm-fin-ep-none">' + FIN_CLIP + '<p>No receipt yet</p><small>Edit the expense to add one.</small></div>'; }
     else finShowReceipt(view, list[P.i]);
@@ -13737,6 +13763,21 @@
           '<td class="adm-fin-rowact">' + (n ? '<button type="button" class="adm-fin-clip" data-fin-list-rcpt="' + esc(e.id) + '" title="' + (n === 1 ? 'Open the receipt' : 'Open the ' + n + ' receipts') + '">' + FIN_CLIP + (n > 1 ? '<span>' + n + '</span>' : '') + '</button>' : '') +
             '<button type="button" class="adm-fin-del" data-fin-del-exp="' + esc(e.id) + '" aria-label="Delete expense">×</button></td></tr>';
       }).join('') + '</tbody>';
+    // Sign the shown receipts' links now, in one request, so opening one only waits for the file.
+    var paths = [];
+    list.forEach(function (e) { (Array.isArray(e.receipts) ? e.receipts : []).forEach(function (r) { paths.push(r.path); }); });
+    if (paths.length) setTimeout(function () { finSignAll(paths); }, 300);
+    if (!table.__warm) {
+      table.__warm = true;
+      var warm = function (ev) {
+        var tr = ev.target.closest && ev.target.closest('tr[data-fin-edit]'); if (!tr) return;
+        var ex = FIN.expenses.filter(function (x) { return x.id === tr.getAttribute('data-fin-edit'); })[0];
+        if (ex) finWarmReceipts(ex.receipts);
+      };
+      table.addEventListener('mouseover', warm);
+      table.addEventListener('focusin', warm);
+      table.addEventListener('touchstart', warm, { passive: true });
+    }
   }
   // The bank's own name for a charge, from an imported statement line ("CommBank: <name>, USD 9.00, value date ...").
   function finCharge(e) {
