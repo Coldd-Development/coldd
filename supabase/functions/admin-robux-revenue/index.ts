@@ -6,8 +6,9 @@
 // Group Robux revenue from Roblox's economy API (legacy, cookie-authenticated):
 //   GET https://economy.roblox.com/v2/groups/{groupId}/transactions?transactionType=Sale   the sale ledger
 //   GET https://economy.roblox.com/v1/groups/{groupId}/revenue/summary/{Day|Week|Month|Year}  Roblox's own totals
-// Secrets: ROBLOX_FALLBACK_COOKIE (an alt account in the group that can view group revenue) and
-// ROBLOX_GROUP_ID, the same two the Robux order verification already uses.
+// Secrets: ROBLOX_CREATOR_COOKIE (the owner's main account, also used for Creator Store sales),
+// with ROBLOX_FALLBACK_COOKIE (an alt in the group) as a spare when the main one is rejected
+// (see groupCookies in _shared/roblox.ts), and ROBLOX_GROUP_ID. Same as the Robux order checks.
 //
 // Stored in robux_sales / robux_state (supabase/robux_revenue.sql). Verified against the real API:
 //   - ledger rows: { id (always 0), idHash (unique), created, agent{id}, details{id,name,type}, currency{type,amount},
@@ -27,7 +28,7 @@
 // Auth: an admin's session, or the shared x-cron-secret. Read-only against Roblox.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { notifyRobloxCookieBroken } from "../_shared/roblox.ts";
+import { groupCookies, reportFallbackCookie } from "../_shared/roblox.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { retryWaiting } from "../_shared/parcel_feed.ts";
 
@@ -127,9 +128,11 @@ Deno.serve(async (req: Request) => {
     }
     if (action !== "sync") return json({ ok: false, error: "Unknown action." }, 400);
 
-    const cookie = Deno.env.get("ROBLOX_FALLBACK_COOKIE");
+    const cookies = groupCookies();
     const groupId = Deno.env.get("ROBLOX_GROUP_ID");
-    if (!cookie || !groupId) return json({ ok: true, configured: false });
+    if (!cookies.length || !groupId) return json({ ok: true, configured: false });
+    let cookieIdx = 0;
+    let cookie = cookies[0];
     const force = body.force === true;
 
     const { data: st0 } = await admin.from("robux_state").select("*").eq("id", true).maybeSingle();
@@ -161,9 +164,13 @@ Deno.serve(async (req: Request) => {
           d = await roblox(cookie, q);
         } catch (e) {
           if ((e as ApiFail).status === 408) break; // out of time: keep the cursor, carry on next run
+          // Main cookie rejected: carry on with the spare one, if there is one.
+          const rejected = (e as ApiFail).status === 401 || (e as ApiFail).status === 403;
+          if (rejected && cookieIdx < cookies.length - 1) { cookie = cookies[++cookieIdx]; continue; }
           throw e;
         }
         const rows: Obj[] = Array.isArray(d.data) ? d.data : [];
+        if (!pagesRead) { try { await reportFallbackCookie(true); } catch { /* best effort */ } }
         pagesRead++;
         const out: Obj[] = [];
         for (const r of rows) {
@@ -212,7 +219,8 @@ Deno.serve(async (req: Request) => {
       const f = e as ApiFail;
       errors.push("ledger: " + f.message);
       if (f.status === 401 || f.status === 403) {
-        try { await notifyRobloxCookieBroken(`Group Robux revenue sync got HTTP ${f.status} - the cookie is likely expired.`); } catch { /* alert is best effort */ }
+        // Alerts once per break (reportFallbackCookie), not on every run of this every-minute sync.
+        try { await reportFallbackCookie(false, `Group Robux revenue sync got HTTP ${f.status} - Roblox rejected every group cookie (ROBLOX_CREATOR_COOKIE, then ROBLOX_FALLBACK_COOKIE).`); } catch { /* alert is best effort */ }
       }
     }
 

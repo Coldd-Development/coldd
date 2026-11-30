@@ -1,13 +1,12 @@
 -- Run this once in Supabase Dashboard -> SQL Editor.
 --
--- IMPORTANT: replace REPLACE_WITH_ROBLOX_CRON_SECRET below with the same
--- value you set via:
---   supabase secrets set ROBLOX_CRON_SECRET=<some random string>
--- Never commit the real secret value into this file - it's checked into
--- git. Generate one with e.g. `openssl rand -hex 32`.
+-- Sends the shared cron secret from the vault (cron_secret, the same value
+-- as the CRON_SECRET function secret) like the other cron jobs. The old
+-- pasted ROBLOX_CRON_SECRET never matched, so every run answered 401 until
+-- job 1 was switched to the vault on 2026-12-01.
 --
 -- Schedules roblox-cookie-healthcheck every 6 hours to validate the
--- Phase D fallback's .ROBLOSECURITY cookie and alert (via
+-- group cookies (main account, then the alt as a spare) and alert (via
 -- ROBLOX_ALERT_WEBHOOK_URL, if set) the moment it goes from healthy to
 -- broken - so a dead cookie gets noticed within hours, not whenever a
 -- Robux order happens to need the fallback and silently fails.
@@ -21,7 +20,7 @@ select cron.schedule(
   $$
   select net.http_post(
     url := 'https://ekinmytmudjwfaqaqswp.supabase.co/functions/v1/roblox-cookie-healthcheck',
-    headers := jsonb_build_object('x-cron-secret', 'REPLACE_WITH_ROBLOX_CRON_SECRET', 'Content-Type', 'application/json'),
+    headers := jsonb_build_object('x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'), 'Content-Type', 'application/json'),
     body := '{}'::jsonb
   );
   $$

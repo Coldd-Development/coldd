@@ -427,8 +427,34 @@ export async function findOwnedGamePasses(
    covers the common case and this is a secondary safety net.
    ================================================================ */
 
+// Sessions that can read the group's sales, in order: the owner's main account
+// (ROBLOX_CREATOR_COOKIE, the same one creator-store-sync uses) first, then the
+// old alt (ROBLOX_FALLBACK_COOKIE) as a spare when it is set. So there is one
+// cookie to keep fresh, and the alt only gets a request when the main one is
+// rejected (the owner's call, 2026-12-01, after the alt's cookie expired).
+export function groupCookies(): string[] {
+  const out: string[] = [];
+  for (const name of ["ROBLOX_CREATOR_COOKIE", "ROBLOX_FALLBACK_COOKIE"]) {
+    const c = (Deno.env.get(name) || "").trim();
+    if (c && !out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
 export function robloxFallbackConfigured(): boolean {
-  return !!Deno.env.get("ROBLOX_FALLBACK_COOKIE");
+  return groupCookies().length > 0;
+}
+
+// GET with the first group cookie Roblox accepts. When every cookie is
+// rejected the last 401/403 comes back, so callers can still tell that apart.
+async function groupGet(url: string): Promise<Response | null> {
+  let last: Response | null = null;
+  for (const cookie of groupCookies()) {
+    last = await fetch(url, { headers: { Cookie: `.ROBLOSECURITY=${cookie}` } });
+    if (last.status !== 401 && last.status !== 403) return last;
+    await last.body?.cancel();
+  }
+  return last;
 }
 
 /**
@@ -450,16 +476,16 @@ export async function findPoolSale(
   expectedRobux: number,
   leasedAtIso: string,
 ): Promise<{ found: boolean; reason?: string }> {
-  const cookie = Deno.env.get("ROBLOX_FALLBACK_COOKIE");
   const groupId = Deno.env.get("ROBLOX_GROUP_ID");
-  if (!cookie || !groupId) return { found: false, reason: "NOT_CONFIGURED" };
+  if (!robloxFallbackConfigured() || !groupId) return { found: false, reason: "NOT_CONFIGURED" };
 
   try {
     const url = `https://economy.roblox.com/v2/groups/${groupId}/transactions?transactionType=Sale&limit=100&sortOrder=Desc`;
-    const res = await fetch(url, { headers: { Cookie: `.ROBLOSECURITY=${cookie}` } });
+    const res = await groupGet(url);
+    if (!res) return { found: false, reason: "NOT_CONFIGURED" };
     if (res.status === 401 || res.status === 403) {
-      console.error("[roblox] sale lookup: cookie rejected", res.status);
-      await notifyRobloxCookieBroken(`Pool sale lookup got HTTP ${res.status} - the cookie is likely expired.`);
+      console.error("[roblox] sale lookup: every group cookie rejected", res.status);
+      await reportFallbackCookie(false, `Pool sale lookup got HTTP ${res.status} - Roblox rejected every group cookie (ROBLOX_CREATOR_COOKIE, then ROBLOX_FALLBACK_COOKIE).`);
       return { found: false, reason: "COOKIE_BROKEN" };
     }
     if (!res.ok) return { found: false, reason: "LOOKUP_FAILED" };
@@ -532,16 +558,16 @@ export async function checkGroupTransactionForSale(
   gamePassId: string,
   buyerRobloxId: string,
 ): Promise<boolean> {
-  const cookie = Deno.env.get("ROBLOX_FALLBACK_COOKIE");
   const groupId = Deno.env.get("ROBLOX_GROUP_ID");
-  if (!cookie || !groupId) return false;
+  if (!robloxFallbackConfigured() || !groupId) return false;
 
   try {
     const url = `https://economy.roblox.com/v2/groups/${groupId}/transactions?transactionType=Sale&limit=100&sortOrder=Desc`;
-    const res = await fetch(url, { headers: { Cookie: `.ROBLOSECURITY=${cookie}` } });
+    const res = await groupGet(url);
+    if (!res) return false;
     if (res.status === 401 || res.status === 403) {
-      console.error("[roblox] fallback cookie rejected:", res.status);
-      await notifyRobloxCookieBroken(`Group transaction check got HTTP ${res.status} - the fallback cookie is likely expired.`);
+      console.error("[roblox] every group cookie rejected:", res.status);
+      await reportFallbackCookie(false, `Group transaction check got HTTP ${res.status} - Roblox rejected every group cookie (ROBLOX_CREATOR_COOKIE, then ROBLOX_FALLBACK_COOKIE).`);
       return false;
     }
     if (!res.ok) {
@@ -562,11 +588,61 @@ export async function checkGroupTransactionForSale(
   }
 }
 
-// Posts a Discord webhook alert (if configured) on cookie failure. Not
-// deduplicated here - callers (verify-robux-order, the scheduled
-// roblox-cookie-healthcheck function) are expected to only call this on
-// an actual failure, and the healthcheck function additionally tracks
-// healthy->broken transitions so routine checks don't spam the channel.
+// Records whether any group cookie (groupCookies) works in roblox_cookie_health (the admin
+// shows a warning from it) and sends the Discord alert only when the cookie goes
+// from working to rejected. Every user of the fallback cookie reports here: the
+// revenue sync runs every minute and used to alert on every run (2026-12-01, about
+// 300 alerts in 5 hours for one expired cookie). Never throws.
+export async function reportFallbackCookie(ok: boolean, detail = ""): Promise<void> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) {
+    if (!ok) await notifyRobloxCookieBroken(detail);
+    return;
+  }
+  const now = new Date().toISOString();
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  try {
+    if (ok) {
+      await fetch(`${url}/rest/v1/roblox_cookie_health?id=eq.true`, {
+        method: "PATCH",
+        headers: { ...headers, Prefer: "return=minimal" },
+        body: JSON.stringify({ ok: true, last_checked_at: now, last_error: null }),
+      });
+      return;
+    }
+    // Only the update that flips ok from true to false gets a row back, so two
+    // runs failing at the same moment still send one alert.
+    const res = await fetch(`${url}/rest/v1/roblox_cookie_health?id=eq.true&ok=eq.true`, {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=representation" },
+      body: JSON.stringify({ ok: false, last_checked_at: now, last_error: detail.slice(0, 300) }),
+    });
+    if (!res.ok) {
+      // Health row unavailable: alerting every time beats never alerting.
+      await notifyRobloxCookieBroken(detail);
+      return;
+    }
+    const flipped = await res.json().catch(() => []);
+    if (Array.isArray(flipped) && flipped.length) {
+      await notifyRobloxCookieBroken(detail);
+      return;
+    }
+    // Already marked broken: keep the latest error and time, no new alert.
+    await fetch(`${url}/rest/v1/roblox_cookie_health?id=eq.true`, {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({ last_checked_at: now, last_error: detail.slice(0, 300) }),
+    });
+  } catch (err) {
+    console.error("[roblox] cookie health update failed:", err);
+  }
+}
+
+// Posts a Discord webhook alert (if configured). Sends every time it is called:
+// for the group cookies use reportFallbackCookie, which sends it only once
+// per break. creator-store-sync calls this directly for ROBLOX_CREATOR_COOKIE
+// and keeps its own once-per-break state.
 export async function notifyRobloxCookieBroken(detail: string): Promise<void> {
   const webhook = Deno.env.get("ROBLOX_ALERT_WEBHOOK_URL");
   if (!webhook) return;

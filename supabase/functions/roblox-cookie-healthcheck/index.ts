@@ -9,19 +9,21 @@
 // but authenticated with our own secret since Roblox doesn't sign
 // anything back to us the way Stripe does).
 //
-// Validates the Phase D fallback's .ROBLOSECURITY cookie via a cheap
-// authenticated Roblox call, updates roblox_cookie_health, and posts a
-// Discord alert only on a healthy -> broken transition (so routine
-// checks don't spam the channel).
+// Validates the group cookies (groupCookies: the owner's main account, then
+// the alt as a spare) via a cheap authenticated Roblox call and records the
+// result through
+// reportFallbackCookie (roblox_cookie_health + a Discord alert only on a
+// healthy -> broken transition). admin-robux-revenue reports there too,
+// every minute, so this is the backstop for when that sync is off.
 //
 // Required secrets:
-//   ROBLOX_CRON_SECRET        - shared secret, must match the header the
-//                                cron job sends
-//   ROBLOX_FALLBACK_COOKIE    - the alt account's .ROBLOSECURITY value
+//   CRON_SECRET (or the older ROBLOX_CRON_SECRET) - must match the
+//                                x-cron-secret header the cron job sends
+//   ROBLOX_CREATOR_COOKIE     - the owner's main account .ROBLOSECURITY
+//   ROBLOX_FALLBACK_COOKIE    - optional spare: an alt account in the group
 //   ROBLOX_ALERT_WEBHOOK_URL  - optional Discord webhook for alerts
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { notifyRobloxCookieBroken } from "../_shared/roblox.ts";
+import { groupCookies, reportFallbackCookie } from "../_shared/roblox.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -29,39 +31,38 @@ function json(body: unknown, status = 200) {
 
 Deno.serve(async (req: Request) => {
   try {
-    const cronSecret = Deno.env.get("ROBLOX_CRON_SECRET");
-    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+    // The cron job sends the shared CRON_SECRET (vault cron_secret) like every other
+    // job; ROBLOX_CRON_SECRET is still accepted from the original setup.
+    const sent = req.headers.get("x-cron-secret") || "";
+    const allowed = [Deno.env.get("CRON_SECRET"), Deno.env.get("ROBLOX_CRON_SECRET")].filter((s): s is string => !!s);
+    if (!sent || !allowed.includes(sent)) {
       return json({ ok: false, error: "Unauthorized." }, 401);
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const admin = createClient(supabaseUrl, serviceKey);
-
-    const cookie = Deno.env.get("ROBLOX_FALLBACK_COOKIE");
-    if (!cookie) {
-      // Fallback not configured yet - nothing to check, not an error.
+    const cookies = groupCookies();
+    if (!cookies.length) {
+      // No group cookie configured - nothing to check, not an error.
       return json({ ok: true, skipped: true });
     }
 
-    const { data: prev } = await admin.from("roblox_cookie_health").select("ok").eq("id", true).maybeSingle();
-
-    const res = await fetch("https://users.roblox.com/v1/users/authenticated", {
-      headers: { Cookie: `.ROBLOSECURITY=${cookie}` },
-    });
-    const healthy = res.ok;
-    const errorText = healthy ? null : `HTTP ${res.status} from users.roblox.com/v1/users/authenticated`;
-
-    await admin
-      .from("roblox_cookie_health")
-      .update({ ok: healthy, last_checked_at: new Date().toISOString(), last_error: errorText })
-      .eq("id", true);
-
-    if (!healthy && (!prev || prev.ok)) {
-      await notifyRobloxCookieBroken(errorText || "health check failed");
+    // Healthy when any group cookie is still signed in (main first, then the spare).
+    // Only a rejected cookie counts as broken; a Roblox outage (5xx, 429) is not.
+    let status = 0;
+    for (const cookie of cookies) {
+      const res = await fetch("https://users.roblox.com/v1/users/authenticated", {
+        headers: { Cookie: `.ROBLOSECURITY=${cookie}` },
+        signal: AbortSignal.timeout(20000),
+      });
+      await res.body?.cancel();
+      status = res.status;
+      if (res.ok) {
+        await reportFallbackCookie(true);
+        return json({ ok: true, healthy: true });
+      }
+      if (status !== 401 && status !== 403) return json({ ok: true, healthy: null, status });
     }
-
-    return json({ ok: true, healthy });
+    await reportFallbackCookie(false, `Health check got HTTP ${status} from users.roblox.com - Roblox rejected every group cookie (ROBLOX_CREATOR_COOKIE, then ROBLOX_FALLBACK_COOKIE).`);
+    return json({ ok: true, healthy: false });
   } catch (err) {
     console.error("[roblox-cookie-healthcheck] error:", err);
     return json({ ok: false, error: "Server error." }, 500);
