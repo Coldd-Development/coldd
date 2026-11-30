@@ -7465,6 +7465,39 @@
       }
       // Mixed cart + Robux selected: say which item can't be bought with Robux and
       // let the buyer either pick another method or drop the USD-only items.
+      // Resell licences are tied to an account, so a guest is asked to sign up
+      // (or sign in) and comes straight back to this checkout afterwards.
+      function showResellSignupModal(lines) {
+        var multi = lines.length > 1;
+        var overlay = document.createElement('div');
+        overlay.className = 'confirm-overlay';
+        var rows = lines.map(function (o, idx) {
+          return '<div class="co-rb-item"><span class="co-rb-thumb" data-i="' + idx + '"></span>' +
+            '<div class="co-rb-name">' + esc(o.title) + '<small>Resell licence</small></div></div>';
+        }).join('');
+        overlay.innerHTML =
+          '<div class="confirm-modal mkt-popup-modal co-robux-block" role="dialog" aria-modal="true">' +
+          '<div class="co-rb-items">' + rows + '</div>' +
+          '<h3 class="mkt-popup-title">Create an account to buy ' + (multi ? 'resell licences' : 'a resell licence') + '</h3>' +
+          '<p class="mkt-popup-sub">Resell licences are linked to your account, so you need one to check out. It is free and takes a minute, and you will come straight back to this checkout.</p>' +
+          '<div class="co-rb-actions">' +
+          '<a class="btn btn-primary" href="/signup" id="coRsSignup">Create a free account</a>' +
+          '<a class="btn btn-tinted" href="/signin" id="coRsSignin">I already have an account</a>' +
+          '</div></div>';
+        document.body.appendChild(overlay);
+        lines.forEach(function (o, idx) {
+          var t = overlay.querySelector('.co-rb-thumb[data-i="' + idx + '"]');
+          if (t) t.style.backgroundImage = 'url("' + String(o.image || '') + '")';
+        });
+        function setReturn() { try { sessionStorage.setItem('coldd_auth_return', JSON.stringify({ path: '/checkout', ts: Date.now() })); } catch (e) {} }
+        overlay.querySelector('#coRsSignup').addEventListener('click', setReturn);
+        overlay.querySelector('#coRsSignin').addEventListener('click', setReturn);
+        function close() { overlay.remove(); document.removeEventListener('keydown', onKey); }
+        function onKey(e) { if (e.key === 'Escape') close(); }
+        document.addEventListener('keydown', onKey);
+        overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+      }
+
       function showRobuxBlockedModal(offs) {
         var multi = offs.length > 1;
         var canDrop = offs.length < cart.length;
@@ -7837,6 +7870,8 @@
       // printing an error above a button that might be a full scroll away
       // from the field the error is even about.
       function validateBeforeOrder() {
+        var resellLines = loggedIn ? [] : cart.filter(function (x) { return x.licence === 'resell' || /--resell$/.test(String(x.id || '')); });
+        if (resellLines.length) { showResellSignupModal(resellLines); return false; }
         var tos = document.getElementById('coTos'), resellWrap = document.getElementById('coResellWrap'), resell = document.getElementById('coResell');
         var creditAmount=document.getElementById('coCreditAmount');if(creditAmount&&!creditAmount.disabled&&!creditAmount.reportValidity())return false;
         var ok = true, agreeMsgs = [], scrollEl = null;

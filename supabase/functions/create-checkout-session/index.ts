@@ -155,6 +155,8 @@ Deno.serve(async (req: Request) => {
       : { ok: true as const, lines: [] as PricedLine[], subtotal: 0 };
     if (!priced.ok) return json({ ok: false, error: priced.error }, 400);
     const { lines, subtotal } = priced;
+    // Resell licences need an account: the licence is tied to the buyer, so guests are sent to sign up first.
+    if (!user && lines.some((l) => l.licence === "resell")) return json({ ok: false, error: "Create a free account or sign in to buy a resell licence." }, 401);
 
     // Per-product add-ons ride on top of the priced lines, outside every discount - see _shared/addons.ts.
     const addonPriced = await priceAddons(admin, allItems, { userId: user?.id ?? null, gift: !!body.giftRecipientUserId });
