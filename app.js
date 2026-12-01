@@ -2255,6 +2255,23 @@
         var catalogTerms = null; // Map slug -> term[], from catalog_signal_terms()
         var userTerms = null; // Set of terms, from get_user_signal_terms
 
+        // How many product names each word appears in (for the session boost below), cached
+        // per catalog array.
+        var NAME_DF = { src: null, v: null };
+        function nameWordCounts() {
+          var cat = window.__CATALOG || [];
+          if (NAME_DF.src === cat && NAME_DF.v) return NAME_DF.v;
+          var c = Object.create(null);
+          cat.forEach(function (p) {
+            var seen = Object.create(null);
+            String(p.title || '').toLowerCase().split(/[^a-z0-9]+/).forEach(function (w) {
+              if (w && !seen[w]) { seen[w] = 1; c[w] = (c[w] || 0) + 1; }
+            });
+          });
+          NAME_DF = { src: cat, v: { n: cat.length, c: c } };
+          return NAME_DF.v;
+        }
+
         function conversionScore(el) {
           // Manual admin override (product edit form's "Priority" checkbox) -
           // large enough to clear almost every product on real signals alone
@@ -2301,7 +2318,7 @@
             // the same `base` const, just recomputed here.
             var platform = 'Roblox';
             var key = platform + '|' + (el.getAttribute('data-catlabel') || '');
-            if (userCategories.has(key)) interestBoost = 25;
+            if (userCategories.has(key)) interestBoost = 10;
           }
 
           // Genre match: "bought a simulator map" generalizing to "show
@@ -2312,7 +2329,7 @@
           var genreBoost = 0;
           if (userTerms && userTerms.size && catalogTerms) {
             var terms = catalogTerms[el.getAttribute('data-id')];
-            if (terms && terms.some(function (t) { return userTerms.has(t); })) genreBoost = 25;
+            if (terms && terms.some(function (t) { return userTerms.has(t); })) genreBoost = 10;
           }
 
           // How well this exact product has actually sold, as a 0..1 rank
@@ -2344,15 +2361,20 @@
 
           // This visitor's own browsing in this tab session (works for anonymous visitors):
           // categories they've opened and words from products they viewed, searched or added.
+          // Only a nudge (+22 at most) that reorders similar products; it must not lift a
+          // whole family past better sellers. Words in more than 3% of product names
+          // ("aura", "vfx", "house") are skipped: opening two auras used to give every aura
+          // +48 and pull the unsold ones near the top.
           var sessionBoost = 0;
           if (window.__interest) {
             var si = window.__interest.get();
             var catKey = el.getAttribute('data-catlabel') || '';
             var catMax = 0; for (var ck in si.cats) { if (si.cats[ck] > catMax) catMax = si.cats[ck]; }
-            if (catMax > 0 && si.cats[catKey]) sessionBoost += 28 * (si.cats[catKey] / catMax);
+            if (catMax > 0 && si.cats[catKey]) sessionBoost += 10 * (si.cats[catKey] / catMax);
             var nm = (el.querySelector('.p-name') ? el.querySelector('.p-name').textContent : '').toLowerCase().split(/[^a-z0-9]+/);
-            var hit = 0; nm.forEach(function (w) { if (si.terms[w]) hit += Math.min(si.terms[w], 4); });
-            sessionBoost += Math.min(22, hit * 5);
+            var wdf = nameWordCounts(), wcommon = wdf.n * 0.03;
+            var hit = 0; nm.forEach(function (w) { if (si.terms[w] && (wdf.c[w] || 0) <= wcommon) hit += Math.min(si.terms[w], 4); });
+            sessionBoost += Math.min(12, hit * 4);
           }
 
           return priorityBoost + social + saleBoost + recencyBoost + priceWeight + interestBoost + genreBoost + revenueBoost + resellBoost + demandBoost + sessionBoost;
