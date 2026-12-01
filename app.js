@@ -2257,9 +2257,9 @@
 
         function conversionScore(el) {
           // Manual admin override (product edit form's "Priority" checkbox) -
-          // large enough to reliably clear the real signals below (a
-          // realistic ceiling there is roughly rating*2*10 + sale + recency,
-          // well under 200), but still just an addend, not a hijack: two
+          // large enough to clear almost every product on real signals alone
+          // (the best seller is about +120 from sales, plus reviews, a sale
+          // price and newness), but still just an addend, not a hijack: two
           // priority products still rank against each other and everything
           // else by the real signals underneath it.
           var priorityBoost = el.getAttribute('data-priority') === 'yes' ? 200 : 0;
@@ -2269,7 +2269,16 @@
           var was = parseFloat(el.getAttribute('data-was')) || 0;
           var created = Date.parse(el.getAttribute('data-created')) || 0;
 
-          var social = (rating * 2 + Math.log(1 + reviews)) * 10;
+          // Reviews: a star average from one or two reviews says little, so it is pulled
+          // toward a neutral 4.5 until more reviews back it up (3 reviews' worth), and the
+          // number of reviews counts on its own. One 5-star review is about +10, six are
+          // about +29, a 3-star average over 3 reviews is about -19. (It used to be
+          // rating*20, so one 5-star review gave +107 and outweighed every sales signal.)
+          var social = 0;
+          if (reviews > 0) {
+            var bayes = (rating * reviews + 4.5 * 3) / (reviews + 3);
+            social = (bayes - 4.5) * 40 + Math.log(1 + reviews) * 8;
+          }
 
           var saleBoost = 0;
           if (was > price && was > 0) {
@@ -2314,7 +2323,8 @@
           var revenueBoost = 0;
           if (catalogRevenue) {
             var rank = catalogRevenue[el.getAttribute('data-id')] || 0;
-            if (rank > 0) revenueBoost = rank * 40;
+            // Only a slight nudge: coldd.dev orders already count as sales in demandBoost.
+            if (rank > 0) revenueBoost = rank * 10;
           }
 
           // A resell licence is a materially bigger sale than the personal
@@ -2323,12 +2333,13 @@
           var resellBoost = el.getAttribute('data-resell') === 'yes' ? 8 : 0;
 
           // Real demand: this product's recent sales on every platform (coldd.dev, BuiltByBit,
-          // Creator Store, ClearlyDev, Payhip, Parcel), BuiltByBit demand for similar listings,
-          // and on-site views. Sales weigh most.
+          // Creator Store, ClearlyDev, Payhip, Parcel; sale names matched like admin
+          // Analytics), BuiltByBit demand for similar listings, and on-site views. Sales are
+          // the strongest signal on the page: the best seller gets +120.
           var demandBoost = 0;
           if (catalogDemand) {
             var dm = catalogDemand[el.getAttribute('data-id')];
-            if (dm) demandBoost = (dm.sales || 0) * 34 + dm.bbb * 12 + dm.views * 10;
+            if (dm) demandBoost = (dm.sales || 0) * 120 + dm.bbb * 12 + dm.views * 10;
           }
 
           // This visitor's own browsing in this tab session (works for anonymous visitors):
