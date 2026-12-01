@@ -1619,16 +1619,8 @@
       // over nothing, because no product happens to be marked featured
       // right now, is exactly as wrong as the flash-of-fake-cards this
       // whole block already exists to prevent.
-      var featuredGrid = document.getElementById('homeFeaturedGrid');
-      var featuredSection = document.getElementById('homeFeaturedSection');
-      if (featuredGrid) {
-        var featuredPicks = catalog.filter(function (p) { return p.featured; }).sort(function (a, b) { return a.featuredOrder - b.featuredOrder; }).slice(0, 4);
-        if (featuredPicks.length) featuredGrid.innerHTML = featuredPicks.map(homeCardHtml).join('');
-        featuredGrid.hidden = !featuredPicks.length;
-        if (featuredSection) featuredSection.hidden = !featuredPicks.length;
-        applyOwnedState(featuredGrid);
-        if (window.__stampSaleBadges) window.__stampSaleBadges(featuredGrid);
-      }
+      // (The "Featured products" section was removed from the homepage on 2026-12-01: it
+      // repeated This week's deals with a hand-picked list.)
       var dealsGrid = document.getElementById('homeDealsGrid');
       var dealsSection = document.getElementById('homeDealsSection');
       if (dealsGrid) {

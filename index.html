@@ -92,6 +92,15 @@ html[data-theme="light"] .pay-mk { color: var(--b, var(--fg)); }
 html[data-theme="light"] .pay-b > span { color: var(--fg-2); }
 html[data-theme="light"] .pay-div::before, html[data-theme="light"] .pay-div::after { background: var(--hairline-strong); }
   </style>
+  <style id="nrFitCss">
+/* New releases (2026-12-01): the frame was far wider than the 16:9 product thumbnails, so
+   cover cropped them hard and the 7% drift enlarged them further. The frame now takes the
+   thumbnails' own 16:9 shape (capped at 520px tall, at least 240px), so cover only trims a
+   little when it does not fit exactly, and the drift is 2%. */
+.nr-frame { height: auto; aspect-ratio: 16 / 9; max-height: 520px; min-height: 240px; }
+html.js .nr-frame .nr-slide.is-active .nr-bg { animation-name: nrFitDrift; }
+@keyframes nrFitDrift { from { transform: scale(1); } to { transform: scale(1.02); } }
+  </style>
   <!-- ld:start -->
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "@id": "https://coldd.dev/#organization", "name": "coldd Development", "url": "https://coldd.dev/", "logo": {"@type": "ImageObject", "url": "https://coldd.dev/logo.png", "width": 256, "height": 256}, "description": "A studio building game-ready Roblox assets.", "email": "support@coldd.dev", "sameAs": ["https://discord.gg/coldd", "https://x.com/ColddDev", "https://www.youtube.com/@ColddDev", "https://www.tiktok.com/@coldddev"]}</script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "@id": "https://coldd.dev/#website", "name": "coldd Development", "url": "https://coldd.dev/", "publisher": {"@id": "https://coldd.dev/#organization"}, "inLanguage": "en"}</script>
@@ -309,95 +318,6 @@ html[data-theme="light"] .pay-div::before, html[data-theme="light"] .pay-div::af
       </div>
     </section>
 
-    <section class="section-pad" style="padding-top:0;" id="homeFeaturedSection" hidden>
-      <div class="wrap">
-        <div class="sec-head reveal">
-          <h2>Featured products</h2>
-        </div>
-        <div class="product-grid featured-grid" id="homeFeaturedGrid" hidden>
-          <article class="product" data-cat="game-templates" data-price="89" data-catlabel="Finished Games &amp; Templates" data-resell="yes">
-            <div class="p-thumb" style="background-image:url('/premade.jpg')"></div>
-            <div class="p-body">
-              <h3 class="p-name">ALL BRAWL Full Game</h3>
-              <div class="p-price-row"><span class="p-price">$89</span></div>
-              <p class="p-sum">Complete fighting game, fully scripted and ready to launch.</p>
-              <div class="p-actions"><button class="p-buy" type="button">Buy now</button><button class="p-add" type="button">Add to cart</button></div>
-            </div>
-          </article>
-          <article class="product" data-cat="animations-vfx" data-price="22" data-catlabel="Animations &amp; VFX">
-            <div class="p-thumb" style="background-image:url('/banner.jpg')"></div>
-            <div class="p-body">
-              <h3 class="p-name">VFX Starter Pack</h3>
-              <div class="p-price-row"><span class="p-price">$22</span></div>
-              <p class="p-sum">20 ready-to-use particle and explosion effects.</p>
-              <div class="p-actions"><button class="p-buy" type="button">Buy now</button><button class="p-add" type="button">Add to cart</button></div>
-            </div>
-          </article>
-          <article class="product" data-cat="weapons" data-price="24" data-catlabel="Weapons">
-            <div class="p-thumb" style="background-image:url('/builds.jpg')"></div>
-            <div class="p-body">
-              <h3 class="p-name">Weapon Pack Vol.1</h3>
-              <div class="p-price-row"><span class="p-price">$24</span></div>
-              <p class="p-sum">Modeled weapon set with viewmodels and sounds.</p>
-              <div class="p-actions"><button class="p-buy" type="button">Buy now</button><button class="p-add" type="button">Add to cart</button></div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section-pad" style="padding-top:0;" id="homeBundlesSection" hidden>
-      <div class="wrap">
-        <div class="sec-head reveal">
-          <h2>Bundle &amp; save</h2>
-        </div>
-        <div class="product-grid home-bundle-grid" id="homeBundlesGrid"></div>
-      </div>
-    </section>
-
-    <section class="section-pad" style="padding-top:0;">
-      <div class="wrap">
-        <div class="glass resell reveal">
-          <div class="resell-body">
-            <h2>Start your own store</h2>
-            <p>Grab a resell licence on any eligible product and you're cleared to sell it in your own store, under your name. You keep what you make on every sale, we keep the products updated. Terms apply.</p>
-            <div class="resell-cta">
-              <a class="btn btn-primary" href="/shop?cat=resell">Get a licence</a>
-            </div>
-          </div>
-          <div class="resell-art" style="background-image:url('/cta-bg.jpg')" aria-hidden="true">
-            <ul class="resell-points">
-              <li>Resell any licensed product</li>
-              <li>Keep 100% of your sales</li>
-              <li>Free bug fixes and permanent upkeep</li>
-            </ul>
-          </div>
-          <div class="resell-trust">
-            <h3>Why us?</h3>
-            <p>We've provided resources to the biggest stores in the development industry.</p>
-            <div class="resell-logos">
-              <span class="resell-logo"><img class="resell-logo-lg" src="/broken-studios.png" alt="Broken Studios" loading="lazy" /></span>
-              <span class="resell-logo"><img src="/destiny-tech.png" alt="Destiny Tech" loading="lazy" /></span>
-              <span class="resell-logo"><img class="resell-logo-lg" src="/skater-studios-v2.png" alt="Skater Studios" loading="lazy" /></span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="join" class="section-pad" style="padding-top:0;">
-      <div class="wrap">
-        <div class="glass cta reveal">
-          <h2>Join the coldd community</h2>
-          <p>Get access to sneak peeks, free assets, and a community ready to welcome you.</p>
-          <div class="hero-cta" style="margin-top:28px;">
-            <a class="btn btn-primary" href="https://discord.gg/coldd" target="_blank" rel="noopener"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> Join the Discord</a>
-            <a class="btn btn-ghost" href="/shop">Explore assets</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section class="section-pad pay-sec" aria-labelledby="payTitle">
       <div class="wrap">
         <div class="pay-wall reveal">
@@ -451,6 +371,58 @@ html[data-theme="light"] .pay-div::before, html[data-theme="light"] .pay-div::af
         </div>
       </div>
     </section>
+    <section class="section-pad" style="padding-top:0;" id="homeBundlesSection" hidden>
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <h2>Bundle &amp; save</h2>
+        </div>
+        <div class="product-grid home-bundle-grid" id="homeBundlesGrid"></div>
+      </div>
+    </section>
+
+    <section class="section-pad" style="padding-top:0;">
+      <div class="wrap">
+        <div class="glass resell reveal">
+          <div class="resell-body">
+            <h2>Start your own store</h2>
+            <p>Grab a resell licence on any eligible product and you're cleared to sell it in your own store, under your name. You keep what you make on every sale, we keep the products updated. Terms apply.</p>
+            <div class="resell-cta">
+              <a class="btn btn-primary" href="/shop?cat=resell">Get a licence</a>
+            </div>
+          </div>
+          <div class="resell-art" style="background-image:url('/cta-bg.jpg')" aria-hidden="true">
+            <ul class="resell-points">
+              <li>Resell any licensed product</li>
+              <li>Keep 100% of your sales</li>
+              <li>Free bug fixes and permanent upkeep</li>
+            </ul>
+          </div>
+          <div class="resell-trust">
+            <h3>Why us?</h3>
+            <p>We've provided resources to the biggest stores in the development industry.</p>
+            <div class="resell-logos">
+              <span class="resell-logo"><img class="resell-logo-lg" src="/broken-studios.png" alt="Broken Studios" loading="lazy" /></span>
+              <span class="resell-logo"><img src="/destiny-tech.png" alt="Destiny Tech" loading="lazy" /></span>
+              <span class="resell-logo"><img class="resell-logo-lg" src="/skater-studios-v2.png" alt="Skater Studios" loading="lazy" /></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="join" class="section-pad" style="padding-top:0;">
+      <div class="wrap">
+        <div class="glass cta reveal">
+          <h2>Join the coldd community</h2>
+          <p>Get access to sneak peeks, free assets, and a community ready to welcome you.</p>
+          <div class="hero-cta" style="margin-top:28px;">
+            <a class="btn btn-primary" href="https://discord.gg/coldd" target="_blank" rel="noopener"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> Join the Discord</a>
+            <a class="btn btn-ghost" href="/shop">Explore assets</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
 
