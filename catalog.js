@@ -311,6 +311,11 @@
     }
   };
 
+  // A product card click usually navigates away before a request could finish, so it is
+  // kept in sessionStorage and sent by the next page (see the flush after coldTrack).
+  window.__queueClick = function (meta) {
+    try { sessionStorage.setItem('coldd_pending_click', JSON.stringify(meta)); } catch (e) {}
+  };
   window.coldTrack = function (type, meta) {
     try {
       // Feed the session-interest store (independent of analytics consent: it never leaves the tab).
@@ -332,6 +337,15 @@
       }
     } catch (e) {}
   };
+  // Send a card click the previous page queued (see __queueClick), once this page has settled.
+  try {
+    var pendingClick = sessionStorage.getItem('coldd_pending_click');
+    if (pendingClick) {
+      sessionStorage.removeItem('coldd_pending_click');
+      var pendingMeta = JSON.parse(pendingClick);
+      if (pendingMeta && pendingMeta.id) setTimeout(function () { window.coldTrack('product_click', pendingMeta); }, 1500);
+    }
+  } catch (e) {}
 
   window.__CATEGORIES = [{"label": "Finished Games & Templates", "slug": "game-templates", "platform": "Roblox", "page": "/shop"}, {"label": "Maps", "slug": "maps", "platform": "Roblox", "page": "/shop"}, {"label": "Scripts & UI", "slug": "scripts-ui", "platform": "Roblox", "page": "/shop"}, {"label": "Graphics", "slug": "graphics", "platform": "Roblox", "page": "/shop"}, {"label": "Buildings", "slug": "buildings", "platform": "Roblox", "page": "/shop"}, {"label": "Assets", "slug": "assets", "platform": "Roblox", "page": "/shop"}, {"label": "Uniforms & Gear", "slug": "uniforms-gear", "platform": "Roblox", "page": "/shop"}, {"label": "Boats", "slug": "boats", "platform": "Roblox", "page": "/shop"}, {"label": "Weapons", "slug": "weapons", "platform": "Roblox", "page": "/shop"}, {"label": "Vehicles", "slug": "vehicles", "platform": "Roblox", "page": "/shop"}, {"label": "Animations & VFX", "slug": "animations-vfx", "platform": "Roblox", "page": "/shop"}];
 
@@ -776,19 +790,33 @@
   // Same signal as the shop's "Popular" sort (sales on every platform, then views), then
   // BuiltByBit demand, then reviews.
   // window.__DEMAND arrives after the catalog (see loadBundleDemand) and bundle views re-render.
+  // The shared product score (catalog_demand_signals().score, worked out on the server every
+  // 10 minutes) when it has loaded, else the older sales-then-views order.
   function popularity(p) {
     var d = (window.__DEMAND || {})[p.id] || {};
+    if (d.score != null) return d.score * 1e3 + (Number(p.reviews) || 0) * 0.01;
     return (Number(d.sales) || 0) * 1e9 + (Number(d.views) || 0) * 1e6 + (Number(d.bbb) || 0) * 1e3 + (Number(p.reviews) || 0) * 10 + (Number(p.rating) || 0);
   }
+  // A pack / bundle / kit / "250+ ..." collection, as opposed to a single item. Used to put the
+  // pack a visitor's single belongs to in front of them (shop interest places, product page).
+  window.__isPack = function (title) { return /\b(pack|packs|bundle|bundles|kit|collection)\b|\d+\s*\+/i.test(String(title || '')); };
+  // window.__DEMAND: slug -> { score, sales, bbb, views, imp, clk, ... } for every page that loads
+  // app.js (bundle covers, product page suggestions, home deals). Cached for the tab session.
+  function demandRow(row) {
+    return { bbb: Number(row.bbb_rank) || 0, views: Number(row.views_rank) || 0, sales: Number(row.sales_rank) || 0,
+      score: row.score == null ? null : Number(row.score), imp: Number(row.imp30) || 0, clk: Number(row.clk30) || 0,
+      released: Date.parse(row.released_at) || 0, season: row.season_name || null };
+  }
   function loadBundleDemand() {
-    if (!(window.__BUNDLES || []).length || !window.coldSupabase) return;
-    try { var cached = JSON.parse(sessionStorage.getItem('coldd_demand') || 'null'); if (cached) { window.__DEMAND = cached; return; } } catch (e) {}
+    if (!window.coldSupabase || (!window.__demandP && !(window.__BUNDLES || []).length)) return;
+    try { var cached = JSON.parse(sessionStorage.getItem('coldd_demand2') || 'null'); if (cached && cached.at > Date.now() - 10 * 60 * 1000) { window.__DEMAND = cached.map; return; } } catch (e) {}
     (window.__demandP || window.coldSupabase.rpc('catalog_demand_signals', {})).then(function (r) {
       var map = {};
-      (r.data || []).forEach(function (row) { map[row.product_slug] = { bbb: Number(row.bbb_rank) || 0, views: Number(row.views_rank) || 0, sales: Number(row.sales_rank) || 0 }; });
+      (r.data || []).forEach(function (row) { map[row.product_slug] = demandRow(row); });
       window.__DEMAND = map;
-      try { sessionStorage.setItem('coldd_demand', JSON.stringify(map)); } catch (e) {}
+      try { sessionStorage.setItem('coldd_demand2', JSON.stringify({ at: Date.now(), map: map })); } catch (e) {}
       document.dispatchEvent(new CustomEvent('coldd:bundles-changed'));
+      document.dispatchEvent(new CustomEvent('coldd:demand-ready'));
     }, function () {});
   }
   window.__bundleView = function (b) {

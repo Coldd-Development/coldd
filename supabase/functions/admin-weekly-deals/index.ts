@@ -80,53 +80,31 @@ async function revertAuto(admin: ReturnType<typeof createClient>, ids?: string[]
 }
 
 // ---------------------------------------------------------------------------
-// Demand scoring + discount-depth learning
+// Which products, and how deep (rebuilt 2026-12-01 on the shared store score)
 //
-// WHICH products: a blended demand score from real signals we have today:
-//   - BuiltByBit sales of the same listing (direct title match) and of similar
-//     listings (shared keywords), recency weighted
-//   - on-site product page views (last 14 days)
-//   - on-site paid units (last 30 days)
-// Weights re-normalise over whichever signals actually have data, so the score
-// leans on site sales more and more as they accumulate. The single strongest
-// seller is damped (it sells without help) and anything discounted in the last
-// two weeks is rotated out.
+// WHICH products: the shared product score from refresh_catalog_demand_cache (every 10
+// minutes): sales on every channel counted by money, conversion from BuiltByBit's funnel and
+// coldd.dev, reviews, trend, season (Christmas products in December...), refunds. The same
+// number the shop, cross-sell, dashboard and emails rank by, so the deals follow what sells
+// across all channels rather than coldd.dev's own small numbers. Anything discounted in the
+// last two weeks counts 40% less (rotation), products already on a manual sale are skipped
+// (no discount on a discount), and each extra pick from the same category counts 15% less
+// (variety without a hard cap).
 //
-// HOW DEEP: every deal row is logged in weekly_deal_history. The next run closes
-// the row with the views / units it earned, and a Thompson-sampling bandit picks
-// each product's discount from those results: conversion rate per depth is a
-// Beta posterior, and the pick maximises (1 - depth) x sampled conversion, i.e.
-// expected revenue per visitor. No made-up elasticity; with no data yet it
-// explores evenly, and it converges as results come in.
+// HOW DEEP: learned from every past BuiltByBit sale event (catalog_discount_response): how
+// many times its normal sales a listing sold at 25 / 40 / 50 / 70% off. Each product's own
+// history is shrunk toward the pooled curve (20 expected sales of weight), a Thompson draw is
+// taken per depth, and the depth that brings in the most money wins: (1 - discount) x lift.
+// 2026-12-01 pooled: 25% off 1.57x sales (+18% money), 40% off 2.17x (+30%), 50% off
+// 2.18x (+9%), so ~40% is the usual answer, less for products whose own data says so.
+// Settings (max discount, step) and each product's legal floor / max discount still apply.
+// Every deal is still logged in weekly_deal_history with the views / units it earned.
 // ---------------------------------------------------------------------------
-const BBB_HALF_LIFE_DAYS = 30;
-const BBB_LOOKBACK_DAYS = 120;
-const VIEW_LOOKBACK_DAYS = 14;
 const ROTATE_OUT_DAYS = 14;
-const MAX_ARMS = 5;
-const PRIOR_CONV_ALPHA = 1;
-const PRIOR_CONV_BETA = 24; // ~4% starting guess; real data swamps it
+const MAX_ARMS = 8;
+const LIFT_PRIOR_WEIGHT = 20; // expected sales' worth of the pooled curve behind each product's own data
 
-function normTitle(t: string) {
-  return String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-}
-// Filler words are detected from the data, not listed by hand: a word is "common" when it appears in
-// more than 10% of a large reference corpus (product title+description plus BuiltByBit title+summary).
-function words(t: string) {
-  return String(t || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
-}
-function commonWords(docs: string[]): Set<string> {
-  const df = new Map<string, number>();
-  for (const d of docs) for (const w of new Set(words(d))) df.set(w, (df.get(w) || 0) + 1);
-  const out = new Set<string>();
-  if (docs.length >= 50) for (const [w, n] of df) if (n > 0.1 * docs.length) out.add(w);
-  return out;
-}
-function tokens(t: string, common: Set<string>) {
-  return new Set(words(t).filter((w) => !common.has(w)));
-}
-
-// Standard normal + gamma + beta samplers (Marsaglia-Tsang) for Thompson sampling.
+// Standard normal + gamma samplers (Marsaglia-Tsang) for Thompson sampling.
 function randn() {
   let u = 0, v = 0;
   while (u === 0) u = Math.random();
@@ -143,10 +121,6 @@ function gammaSample(k: number): number {
     const u = Math.random();
     if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
   }
-}
-function betaSample(a: number, b: number) {
-  const x = gammaSample(a), y = gammaSample(b);
-  return x / (x + y);
 }
 
 function pickArms(step: number, max: number): number[] {
@@ -188,6 +162,35 @@ async function finalizeHistory(admin: ReturnType<typeof createClient>) {
   }
 }
 
+type Resp = Map<number, { d: number; e: number }>;
+// One Thompson draw of a product's lift curve, then the depth that brings in the most money.
+function chooseDepth(allowed: number[], pooled: Resp, own: Resp | undefined) {
+  const pts: Array<[number, number]> = [[0, 1]];
+  for (const [b, pr] of [...pooled.entries()].sort((x, y) => x[0] - y[0])) {
+    if (pr.e <= 0) continue;
+    const pooledLift = (pr.d + 1) / (pr.e + 1);
+    const mine = own?.get(b) || { d: 0, e: 0 };
+    const shape = mine.d + LIFT_PRIOR_WEIGHT * pooledLift;
+    const rate = mine.e + LIFT_PRIOR_WEIGHT;
+    pts.push([b, gammaSample(shape) / rate]);
+  }
+  const liftAt = (x: number) => {
+    for (let i = 1; i < pts.length; i++) {
+      if (x <= pts[i][0]) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        return y0 + (y1 - y0) * ((x - x0) / Math.max(1, x1 - x0));
+      }
+    }
+    return pts[pts.length - 1][1];
+  };
+  let best = allowed[0], bestVal = -1;
+  for (const a of allowed) {
+    const val = (1 - a / 100) * liftAt(a);
+    if (val > bestVal) { bestVal = val; best = a; }
+  }
+  return { pct: best, value: bestVal };
+}
+
 async function runAlgorithm(admin: ReturnType<typeof createClient>, actorName: string, dryRun = false) {
   // Close last week's rows with their results, then restore real prices so we
   // always score from true baseline prices (re-running can never compound).
@@ -201,74 +204,50 @@ async function runAlgorithm(admin: ReturnType<typeof createClient>, actorName: s
 
   const { data: products, error: prodErr } = await admin
     .from("products")
-    .select("id, slug, title, description, cat, subcat, price_usd, was_price, weekly_deal_auto, created_at, weekly_deal_excluded, product_legal(min_sale_usd, disallow_sales, max_discount_pct)")
+    .select("id, slug, title, cat, price_usd, was_price, weekly_deal_auto, weekly_deal_excluded, product_legal(min_sale_usd, disallow_sales, max_discount_pct)")
     .eq("is_active", true);
   if (prodErr) throw new Error(prodErr.message);
-
   const now = Date.now();
-  const since30 = new Date(now - 30 * 86400000).toISOString();
 
-  // --- signal 1: on-site paid units (30d) ---
-  const { data: sales } = await admin
-    .from("order_items").select("product_id, qty, orders!inner(status, created_at)")
-    .eq("orders.status", "paid").neq("licence", "resell").gte("orders.created_at", since30);
-  const siteUnits = new Map<string, number>();
-  for (const row of sales ?? []) {
-    // deno-lint-ignore no-explicit-any
-    const r = row as any;
-    siteUnits.set(r.product_id, (siteUnits.get(r.product_id) || 0) + (Number(r.qty) || 0));
+  // The shared store score and its season (see the note above).
+  const { data: cache, error: cacheErr } = await admin.from("catalog_demand_cache").select("product_slug, score, season_name");
+  if (cacheErr) throw new Error(cacheErr.message);
+  const shared = new Map<string, { score: number; season: string | null }>();
+  for (const r of (cache ?? []) as Array<{ product_slug: string; score: number | null; season_name: string | null }>) {
+    shared.set(r.product_slug, { score: Number(r.score) || 0, season: r.season_name });
   }
 
-  // --- signal 2: on-site product page views (14d) ---
-  const sinceViews = new Date(now - VIEW_LOOKBACK_DAYS * 86400000).toISOString();
-  const { data: views } = await admin.from("page_views").select("path").like("path", "/product/%").gte("created_at", sinceViews).limit(50000);
-  const viewsBySlug = new Map<string, number>();
-  for (const v of views ?? []) {
-    const slug = String((v as { path: string }).path).replace(/^\/product\//, "").replace(/\/$/, "");
-    if (slug) viewsBySlug.set(slug, (viewsBySlug.get(slug) || 0) + 1);
-  }
-
-  // --- signal 3: BuiltByBit sales, direct (same listing) and thematic (similar listings) ---
-  const sinceBbb = new Date(now - BBB_LOOKBACK_DAYS * 86400000).toISOString();
-  const { data: bbbRes } = await admin.from("bbb2_resources").select("resource_id, title");
-  const { data: bbbSales } = await admin.from("bbb2_purchases").select("resource_id, created_at").gte("created_at", sinceBbb).limit(50000);
-  const weightByRes = new Map<string, number>();
-  for (const s of bbbSales ?? []) {
-    const r = s as { resource_id: string; created_at: string };
-    const ageDays = Math.max(0, (now - new Date(r.created_at).getTime()) / 86400000);
-    weightByRes.set(String(r.resource_id), (weightByRes.get(String(r.resource_id)) || 0) + Math.pow(0.5, ageDays / BBB_HALF_LIFE_DAYS));
-  }
-  const { data: bbbText } = await admin.from("bbb2_resources").select("title, summary");
-  const corpus: string[] = [
-    ...((products ?? []) as Array<{ title: string; description?: string }>).map((p) => `${p.title || ""} ${p.description || ""}`),
-    ...((bbbText ?? []) as Array<{ title: string; summary: string | null }>).map((r) => `${r.title || ""} ${r.summary || ""}`),
-  ];
-  const common = commonWords(corpus);
-  const bbbList = (bbbRes ?? []).map((r: { resource_id: string; title: string }) => ({
-    key: normTitle(r.title), toks: tokens(r.title, common), w: weightByRes.get(String(r.resource_id)) || 0,
-  })).filter((r) => r.w > 0);
-
-  // --- last weeks' deals (rotation) and learned results per depth ---
-  const { data: hist } = await admin.from("weekly_deal_history").select("product_id, pct, started_at, views, units, ended_at");
-  const recentlyDealt = new Set<string>();
-  const armStats = new Map<number, { views: number; units: number }>();
-  for (const h of (hist ?? []) as Array<{ product_id: string; pct: number; started_at: string; views: number | null; units: number | null; ended_at: string | null }>) {
-    if (now - new Date(h.started_at).getTime() < ROTATE_OUT_DAYS * 86400000) recentlyDealt.add(h.product_id);
-    if (h.ended_at) {
-      const st = armStats.get(h.pct) || { views: 0, units: 0 };
-      st.views += h.views || 0; st.units += h.units || 0;
-      armStats.set(h.pct, st);
+  // How sales responded to each discount size on BuiltByBit, pooled and per product.
+  const { data: resp, error: respErr } = await admin.rpc("catalog_discount_response");
+  if (respErr) throw new Error(respErr.message);
+  const pooled: Resp = new Map();
+  const perProduct = new Map<string, Resp>();
+  for (const r of (resp ?? []) as Array<{ product_slug: string; bucket: number; during: number; expected: number }>) {
+    const row = { d: Number(r.during) || 0, e: Number(r.expected) || 0 };
+    if (r.product_slug === "*") pooled.set(Number(r.bucket), row);
+    else {
+      if (!perProduct.has(r.product_slug)) perProduct.set(r.product_slug, new Map());
+      perProduct.get(r.product_slug)!.set(Number(r.bucket), row);
     }
   }
 
+  // Rotation: anything discounted in the last two weeks.
+  const { data: hist } = await admin.from("weekly_deal_history").select("product_id, started_at");
+  const recentlyDealt = new Set<string>();
+  for (const h of (hist ?? []) as Array<{ product_id: string; started_at: string }>) {
+    if (now - new Date(h.started_at).getTime() < ROTATE_OUT_DAYS * 86400000) recentlyDealt.add(h.product_id);
+  }
+
   type Legal = { min_sale_usd: number; disallow_sales: boolean; max_discount_pct: number };
-  type Row = ProductRow & { cat: string; subcat: string | null; product_legal: Legal | Legal[] | null };
-  type Cand = { id: string; slug: string; title: string; cat: string; price: number; maxPct: number; direct: number; theme: number; views: number; units: number; score: number };
+  type Row = ProductRow & { cat: string; product_legal: Legal | Legal[] | null };
+  type Cand = { id: string; slug: string; title: string; cat: string; price: number; pct: number; value: number; score: number; season: string | null; opp: number };
   const cands: Cand[] = [];
   for (const p of (products ?? []) as unknown as Row[]) {
     if (p.weekly_deal_excluded) continue;
     const legal = Array.isArray(p.product_legal) ? p.product_legal[0] : p.product_legal;
     if (legal?.disallow_sales) continue;
+    // Already on a manual sale (a was-price the admin set): no discount on a discount.
+    if (!p.weekly_deal_auto && p.was_price != null && Number(p.was_price) > Number(p.price_usd)) continue;
     // A dry run sees live discounted prices; score from the real (pre-deal) price.
     const price = (p.weekly_deal_auto && p.was_price != null ? Number(p.was_price) : Number(p.price_usd)) || 0;
     if (price <= 0) continue;
@@ -278,69 +257,38 @@ async function runAlgorithm(admin: ReturnType<typeof createClient>, actorName: s
     else if (minSaleUsd >= price) continue;
     const legalMax = Number(legal?.max_discount_pct) || 0;
     if (legalMax > 0) maxPct = Math.min(maxPct, Math.floor(legalMax));
-    if (!arms.length || maxPct < Math.min(...arms)) continue;
+    const allowed = arms.filter((a) => a <= maxPct);
+    if (!allowed.length) continue;
 
-    const key = normTitle(p.title), toks = tokens(p.title, common);
-    let direct = 0, theme = 0;
-    for (const r of bbbList) {
-      if (r.key === key) { direct += r.w; continue; }
-      let shared = 0;
-      toks.forEach((t) => { if (r.toks.has(t)) shared++; });
-      if (shared > 0) theme += r.w * (shared / Math.max(1, Math.min(toks.size, r.toks.size))) * 0.5;
-    }
-    cands.push({ id: p.id, slug: p.slug, title: p.title, cat: p.cat, price, maxPct, direct, theme, views: viewsBySlug.get(p.slug) || 0, units: siteUnits.get(p.id) || 0, score: 0 });
+    const s = shared.get(p.slug) || { score: 0, season: null };
+    const depth = chooseDepth(allowed, pooled, perProduct.get(p.slug));
+    // Opportunity: the shared score, a little more where the discount adds more money,
+    // less if it was a deal in the last two weeks, small jitter so near-ties rotate.
+    // A product whose best depth still brings in less than full price is a poor deal pick.
+    let opp = Math.max(0, s.score) * (0.9 + 0.2 * Math.min(1, Math.max(0, depth.value - 1) / 0.4)) * Math.min(1, depth.value);
+    if (recentlyDealt.has(p.id)) opp *= 0.6;
+    opp *= 0.95 + Math.random() * 0.1;
+    cands.push({ id: p.id, slug: p.slug, title: p.title, cat: p.cat, price, pct: depth.pct, value: depth.value, score: s.score, season: s.season, opp });
   }
 
-  // Blend: log-scaled, each signal 0..1 against the best product, weights re-normalised
-  // over signals that have any data at all.
-  const sig = [
-    { w: 0.35, f: (c: Cand) => Math.log1p(c.direct) },
-    { w: 0.20, f: (c: Cand) => Math.log1p(c.theme) },
-    { w: 0.25, f: (c: Cand) => Math.log1p(c.views) },
-    { w: 0.20, f: (c: Cand) => Math.log1p(c.units) },
-  ].map((s) => ({ ...s, max: Math.max(0, ...cands.map(s.f)) })).filter((s) => s.max > 0);
-  const wSum = sig.reduce((a, s) => a + s.w, 0) || 1;
-  for (const c of cands) c.score = sig.reduce((a, s) => a + (s.w / wSum) * (s.f(c) / s.max), 0);
-
-  // Opportunity: damp the runaway best seller, rotate out recent deals, add small jitter so ties rotate.
-  const topScore = Math.max(0, ...cands.map((c) => c.score));
-  const ranked = cands.map((c) => {
-    let opp = c.score;
-    if (topScore > 0 && c.score >= 0.9 * topScore) opp *= 0.75;
-    if (recentlyDealt.has(c.id)) opp *= 0.6;
-    return { c, opp: opp * (0.9 + Math.random() * 0.2) };
-  }).sort((a, b) => b.opp - a.opp);
-
-  const perCat = new Map<string, number>();
+  // Greedy picks; each extra pick from a category counts 15% less (variety, not a hard cap).
   const picks: Array<{ c: Cand; pct: number }> = [];
-  for (const { c } of ranked) {
-    if (picks.length >= PICK_COUNT) break;
-    if ((perCat.get(c.cat) || 0) >= 2) continue;
+  const perCat = new Map<string, number>();
+  const pool = cands.slice();
+  while (picks.length < PICK_COUNT && pool.length) {
+    let bi = -1, bv = -1;
+    pool.forEach((c, i) => {
+      const v = c.opp * Math.pow(0.85, perCat.get(c.cat) || 0);
+      if (v > bv) { bv = v; bi = i; }
+    });
+    if (bi < 0) break;
+    const c = pool.splice(bi, 1)[0];
     perCat.set(c.cat, (perCat.get(c.cat) || 0) + 1);
-    // Thompson sampling over allowed depths: maximise (1 - depth) x sampled conversion.
-    let bestPct = 0, bestVal = -1;
-    for (const a of arms) {
-      if (a > c.maxPct) continue;
-      const st = armStats.get(a) || { views: 0, units: 0 };
-      const conv = betaSample(PRIOR_CONV_ALPHA + st.units, PRIOR_CONV_BETA + Math.max(0, st.views - st.units));
-      const val = (1 - a / 100) * conv;
-      if (val > bestVal) { bestVal = val; bestPct = a; }
-    }
-    if (bestPct > 0) picks.push({ c, pct: bestPct });
-  }
-  // Not enough distinct categories to fill the grid: relax the per-category limit.
-  if (picks.length < PICK_COUNT) {
-    for (const { c } of ranked) {
-      if (picks.length >= PICK_COUNT) break;
-      if (picks.some((p) => p.c.id === c.id)) continue;
-      const allowed = arms.filter((a) => a <= c.maxPct);
-      if (!allowed.length) continue;
-      picks.push({ c, pct: allowed[0] });
-    }
+    picks.push({ c, pct: c.pct });
   }
 
   if (dryRun) {
-    return picks.map((p) => ({ slug: p.c.slug, title: p.c.title, pct: p.pct, score: Math.round(p.c.score * 100) / 100, direct: Math.round(p.c.direct * 10) / 10, theme: Math.round(p.c.theme * 10) / 10, views: p.c.views, units: p.c.units }));
+    return picks.map((p) => ({ slug: p.c.slug, title: p.c.title, pct: p.pct, score: Math.round(p.c.score * 10) / 10, moneyVsFullPrice: Math.round(p.c.value * 100) / 100, season: p.c.season }));
   }
 
   for (const { c, pct } of picks) {

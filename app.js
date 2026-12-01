@@ -1624,10 +1624,23 @@
       var dealsGrid = document.getElementById('homeDealsGrid');
       var dealsSection = document.getElementById('homeDealsSection');
       if (dealsGrid) {
-        var dealPicks = catalog.filter(function (p) { return p.weeklyDeal; }).slice(0, 4);
+        // Best first by the shared score once it has loaded (the deals themselves are picked by
+        // the weekly-deals job from the same score).
+        var dealScore = function (p) { var d = (window.__DEMAND || {})[p.id]; return d && d.score != null ? d.score : 0; };
+        var dealPicks = catalog.filter(function (p) { return p.weeklyDeal; }).sort(function (a, b) { return dealScore(b) - dealScore(a); }).slice(0, 4);
         if (dealPicks.length) dealsGrid.innerHTML = dealPicks.map(homeCardHtml).join('');
         dealsGrid.hidden = !dealPicks.length;
         if (dealsSection) dealsSection.hidden = !dealPicks.length;
+        if (dealPicks.length && window.coldTrack) {
+          var dealIds = dealPicks.map(function (p) { return p.id; });
+          setTimeout(function () { window.coldTrack('list_view', { list: 'home_deals', ids: dealIds }); }, 1500);
+          dealsGrid.addEventListener('click', function (e) {
+            var card = e.target.closest ? e.target.closest('.product') : null;
+            if (!card || e.target.closest('button') || !window.__queueClick) return;
+            var id = card.getAttribute('data-id');
+            window.__queueClick({ id: id, pos: dealIds.indexOf(id), list: 'home_deals' });
+          }, true);
+        }
         applyOwnedState(dealsGrid);
         if (window.__stampSaleBadges) window.__stampSaleBadges(dealsGrid);
 
@@ -2264,7 +2277,26 @@
           return NAME_DF.v;
         }
 
+        // Thompson sampling helpers for the shop's learning place (Marsaglia-Tsang gamma).
+        var exploreId = null;
+        function rankGamma(k) {
+          if (k < 1) return rankGamma(k + 1) * Math.pow(Math.random(), 1 / k);
+          var d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+          for (;;) {
+            var x, v;
+            do { var u1 = Math.random() || 1e-12, u2 = Math.random(); x = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); v = 1 + c * x; } while (v <= 0);
+            v = v * v * v;
+            var u = Math.random();
+            if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+          }
+        }
+        function rankBetaSample(a, b) { var x = rankGamma(Math.max(a, 1e-3)), y = rankGamma(Math.max(b, 1e-3)); return x / (x + y); }
         function conversionScore(el) {
+          // The shared score from the server (refresh_catalog_demand_cache, every 10 minutes): the
+          // same number the weekly deals, cross-sell, dashboard and emails rank by. Everything
+          // below is only the fallback for when it could not be loaded.
+          var shared = catalogDemand && catalogDemand[el.getAttribute('data-id')];
+          if (shared && shared.score != null) return shared.score;
           // Manual admin override (product edit form's "Priority" checkbox) -
           // large enough to clear almost every product on real signals alone
           // (the best seller is about +120 from sales, plus reviews, a sale
@@ -2292,7 +2324,7 @@
           var saleBoost = 0;
           if (was > price && was > 0) {
             var pct = (1 - price / was) * 100;
-            saleBoost = 15 + pct * 0.3;
+            saleBoost = 6 + pct * 0.15;
           }
 
           // Newness counts from the real release: a product imported from BuiltByBit was
@@ -2448,7 +2480,10 @@
             var rows = r.data || [];
             if (!rows.length) return;
             var map = {};
-            rows.forEach(function (row) { map[row.product_slug] = { bbb: Number(row.bbb_rank) || 0, views: Number(row.views_rank) || 0, sales: Number(row.sales_rank) || 0, released: Date.parse(row.released_at) || 0 }; });
+            rows.forEach(function (row) {
+              map[row.product_slug] = { bbb: Number(row.bbb_rank) || 0, views: Number(row.views_rank) || 0, sales: Number(row.sales_rank) || 0, released: Date.parse(row.released_at) || 0,
+                score: row.score == null ? null : Number(row.score), imp: Number(row.imp30) || 0, clk: Number(row.clk30) || 0 };
+            });
             catalogDemand = map;
             if (gridRevealed && sortMode === 'popular') refilter(true);
           }).catch(function () {}).then(function () { signalSettled('demand'); });
@@ -2459,35 +2494,80 @@
           if (mode === 'recommended') {
             var si = window.__interest ? window.__interest.get() : null;
             var seen = (si && si.seen) || {};
-            const withScore = arr.map(function (p, i) { return { p: p, i: i, s: conversionScore(p), w: interestScore(p, si) }; });
+            var ownedReady = window.__coldOwned && window.__coldOwned.ready();
+            const withScore = arr.map(function (p, i) {
+              var id = p.getAttribute('data-id'), s = conversionScore(p);
+              // Signed-in buyers: products they own drop to the end (they cannot buy them
+              // again); when a resell licence is still open to them they only drop a little.
+              var owned = ownedReady && window.__coldOwned.has(id);
+              if (owned) s -= (p.getAttribute('data-resell') === 'yes' && !window.__coldOwned.has(id, 'resell')) ? 60 : 1000;
+              var nameEl = p.querySelector('.p-name'), pack = window.__isPack ? window.__isPack(nameEl ? nameEl.textContent : '') : false;
+              return { p: p, i: i, s: s, w: interestScore(p, si), owned: owned, pack: pack,
+                fam: (p.getAttribute('data-catlabel') || '') + '|' + (pack ? 'pack' : 'single') };
+            });
             withScore.sort(function (a, b) { return (b.s - a.s) || (a.i - b.i); });
             withScore.forEach(function (m, g) { m.g = g; });
             // Interest places: every 4th place (3 on each page of 12) goes to the visitor's best
             // interest match, better sellers among those first, so what they care about shows
-            // up without taking over the page. A match that makes this page on its own, or a
-            // product they already opened, gets no interest place (it keeps its own spot).
-            var picks = withScore.filter(function (m) { return m.w >= 0.25 && !own(seen, m.p.getAttribute('data-id')); })
-              .sort(function (a, b) { return ((b.s + 150 * b.w) - (a.s + 150 * a.w)) || (a.i - b.i); });
-            var ordered = [], used = new Set(), gi = 0, pi = 0;
+            // up without taking over the page. A pack that matches beats the singles it covers
+            // (someone opening single auras sees the aura pack first). A match that makes this
+            // page on its own, or a product they already opened, gets no interest place.
+            var picks = withScore.filter(function (m) { return m.w >= 0.25 && !m.owned && !own(seen, m.p.getAttribute('data-id')); })
+              .sort(function (a, b) { var wa = a.w * (a.pack ? 1.4 : 1), wb = b.w * (b.pack ? 1.4 : 1); return ((b.s + 150 * wb) - (a.s + 150 * wa)) || (a.i - b.i); });
+            // Variety: on each page, every product already shown from the same family (category
+            // and pack/single) costs the next one 8 points, others in the same category 3, at
+            // most 45. A clear best seller still shows; a near-tie goes to something different.
+            var ordered = [], used = new Set(), pi = 0, famCount = {}, catCount = {};
+            function varietyCost(m) {
+              var cat = m.fam.split('|')[0];
+              return Math.min(45, 8 * (famCount[m.fam] || 0) + 3 * ((catCount[cat] || 0) - (famCount[m.fam] || 0)));
+            }
             while (ordered.length < withScore.length) {
               var m = null, pos = ordered.length;
+              if (pos % PER_PAGE === 0) { famCount = {}; catCount = {}; }
               if (pi < picks.length && pos % 4 === 2) {
                 var pageEnd = (Math.floor(pos / PER_PAGE) + 1) * PER_PAGE;
                 while (pi < picks.length && (used.has(picks[pi].p) || picks[pi].g < pageEnd)) pi++;
                 if (pi < picks.length) m = picks[pi++];
               }
-              if (!m) { while (used.has(withScore[gi].p)) gi++; m = withScore[gi]; }
+              if (!m) {
+                var best = null, bestV = -Infinity, looked = 0;
+                for (var k = 0; k < withScore.length && looked < 10; k++) {
+                  var c = withScore[k];
+                  if (used.has(c.p)) continue;
+                  looked++;
+                  var v = c.s - varietyCost(c);
+                  if (v > bestV) { bestV = v; best = c; }
+                }
+                m = best;
+              }
               used.add(m.p);
               ordered.push(m.p);
+              famCount[m.fam] = (famCount[m.fam] || 0) + 1;
+              var mc = m.fam.split('|')[0]; catCount[mc] = (catCount[mc] || 0) + 1;
             }
-            // Exploration slot: one product nobody has looked at yet is pulled into position 4 so a
-            // new or overlooked product can earn views and sales data instead of staying buried.
-            if (ordered.length > 10 && catalogDemand) {
-              var pool = ordered.slice(8).filter(function (el) { var d = catalogDemand[el.getAttribute('data-id')]; return !d || d.views === 0; });
-              if (pool.length) {
-                var pick = pool[Math.floor(Math.random() * pool.length)];
-                ordered.splice(ordered.indexOf(pick), 1);
-                ordered.splice(3, 0, pick);
+            // Learning place (position 4): Thompson sampling over click-through from logged
+            // impressions, instead of a random pick. Every product past the first page gets a
+            // guess from its shared score (better products start with a better guess); each
+            // view and click sharpens it, so products that earn clicks come back more often and
+            // ones that do not fade, while new ones still get tried.
+            if (ordered.length > PER_PAGE + 2 && catalogDemand) {
+              var pool = ordered.slice(PER_PAGE).filter(function (el) { return !(ownedReady && window.__coldOwned.has(el.getAttribute('data-id'))); });
+              var lo = Infinity, hi = -Infinity;
+              pool.forEach(function (el) { var d = catalogDemand[el.getAttribute('data-id')]; var sc = d && d.score != null ? d.score : 0; if (sc < lo) lo = sc; if (sc > hi) hi = sc; });
+              // One draw per page load: re-sorting (filters, paging) keeps the same pick.
+              var pickEl = exploreId ? pool.filter(function (el) { return el.getAttribute('data-id') === exploreId; })[0] || null : null, pickV = pickEl ? 2 : -1;
+              if (!pickEl) pool.forEach(function (el) {
+                var d = catalogDemand[el.getAttribute('data-id')] || {};
+                var q = hi > lo ? ((d.score != null ? d.score : lo) - lo) / (hi - lo) : 0.5;
+                var prior = 0.02 + 0.04 * q, imp = d.imp || 0, clk = Math.min(d.clk || 0, imp);
+                var v = rankBetaSample(prior * 50 + clk, (1 - prior) * 50 + (imp - clk));
+                if (v > pickV) { pickV = v; pickEl = el; }
+              });
+              if (pickEl) {
+                ordered.splice(ordered.indexOf(pickEl), 1);
+                ordered.splice(3, 0, pickEl);
+                exploreId = pickEl.getAttribute('data-id');
               }
             }
             return ordered;
@@ -2627,6 +2707,28 @@
         });
         if (bundlesEl && window.__wireBundleGrid) window.__wireBundleGrid(bundlesEl);
 
+        // Impressions for the learning place and click-through: which 12 products a shop page
+        // showed (logged once it has stayed on screen 1.5 s, not on every re-sort) and which
+        // card was opened, with its position. Consent-gated like every coldTrack event.
+        var lastListKey = '', listTimer = null, shownIds = [], shownStart = 0;
+        function logListView(visible, start) {
+          shownIds = visible.map(function (el) { return el.getAttribute('data-id'); });
+          shownStart = start;
+          if (!window.coldTrack || !gridRevealed || !shownIds.length) return;
+          var key = shownIds.join(',') + '#' + start;
+          if (key === lastListKey) return;
+          clearTimeout(listTimer);
+          listTimer = setTimeout(function () {
+            lastListKey = key;
+            window.coldTrack('list_view', { list: 'shop', ids: shownIds, page: Math.floor(start / PER_PAGE) + 1, explore: (sortMode || 'recommended') === 'recommended' ? exploreId : null });
+          }, 1500);
+        }
+        if (grid) grid.addEventListener('click', function (e) {
+          var card = e.target.closest ? e.target.closest('.product') : null;
+          if (!card || !grid.contains(card) || e.target.closest('button')) return;
+          var id = card.getAttribute('data-id'), at = shownIds.indexOf(id);
+          if (window.__queueClick) window.__queueClick({ id: id, pos: at >= 0 ? shownStart + at : null, list: 'shop' });
+        }, true);
         function refilter(resetPage) {
           if (resetPage) page = 1;
           if (curCat === 'bundles') {
@@ -2654,6 +2756,7 @@
           // refilter (switching in or out of the Resell License filter).
           if (window.__coldOwned.ready()) markOwned();
           if (empty) empty.hidden = matched.length > 0;
+          logListView(visible, start);
           renderPager(pages);
           if (countEl) {
             countEl.textContent = matched.length === products.length
@@ -3813,13 +3916,19 @@
         }
         function related(p) {
           var cat = (window.__CATALOG || []).filter(function (x) { return x.priceNum > 0 && x.id !== p.id && x.platform === p.platform && !isOwned(x.id); });
+          var D = window.__DEMAND || {}, isPk = window.__isPack || function () { return false; }, pPack = isPk(p.title);
           function score(x) {
-            var s = 0;
+            var s = 0, shared = 0;
             if (x.subcat && p.subcat && x.subcat.split(',').some(function (v) { return p.subcat.split(',').indexOf(v) >= 0; })) s += 4;
             if (x.cat === p.cat) s += 3;
             if (x.resell === p.resell) s += 1;
             var a = p.title.toLowerCase().split(/\s+/), b = x.title.toLowerCase();
-            a.forEach(function (w) { if (w.length > 3 && b.indexOf(w) >= 0) s += 1; });
+            a.forEach(function (w) { if (w.length > 3 && b.indexOf(w) >= 0) { s += 1; shared++; } });
+            // Viewing a single: the pack it belongs to (same category, shares its key words) first.
+            if (!pPack && isPk(x.title) && x.cat === p.cat && shared > 0) s += 6;
+            // Then the shared store score (about +0 to +4) decides between similar matches.
+            var d = D[x.id];
+            if (d && d.score != null) s += Math.max(0, d.score) / 60;
             return s;
           }
           cat.sort(function (a, b) { return score(b) - score(a); });

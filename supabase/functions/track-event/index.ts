@@ -14,7 +14,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
-const ALLOWED_TYPES = new Set(["add_to_cart", "checkout_started", "search", "how_heard", "ab_exposure", "ab_convert"]);
+// list_view: the products a list showed (ids in order, which list, page); product_click: a card
+// opened from a list (id, position). They feed the shop's learning place and click-through term.
+const ALLOWED_TYPES = new Set(["add_to_cart", "checkout_started", "search", "how_heard", "ab_exposure", "ab_convert", "list_view", "product_click"]);
+const LISTS = new Set(["shop", "home_deals", "related", "search"]);
 
 function corsHeaders() {
   return {
@@ -47,6 +50,12 @@ Deno.serve(async (req: Request) => {
     if (rawMeta.results != null && Number.isFinite(Number(rawMeta.results))) meta.results = Number(rawMeta.results);
     if (rawMeta.price != null && Number.isFinite(Number(rawMeta.price))) meta.price = Number(rawMeta.price);
     if (rawMeta.value != null && Number.isFinite(Number(rawMeta.value))) meta.value = Number(rawMeta.value);
+    if (rawMeta.list != null && LISTS.has(String(rawMeta.list))) meta.list = String(rawMeta.list);
+    if (rawMeta.pos != null && Number.isFinite(Number(rawMeta.pos))) meta.pos = Math.max(0, Math.min(999, Math.trunc(Number(rawMeta.pos))));
+    if (rawMeta.page != null && Number.isFinite(Number(rawMeta.page))) meta.page = Math.max(1, Math.min(99, Math.trunc(Number(rawMeta.page))));
+    if (rawMeta.explore != null) meta.explore = String(rawMeta.explore).slice(0, 80);
+    if (Array.isArray(rawMeta.ids)) meta.ids = rawMeta.ids.slice(0, 24).map((x: unknown) => String(x).slice(0, 80));
+    if ((type === "list_view" && !Array.isArray(meta.ids)) || (type === "product_click" && !meta.id)) return json({ ok: true });
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     await admin.from("client_events").insert({ type, session_id: sessionId, visitor_id: visitorId, meta });
