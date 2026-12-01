@@ -293,12 +293,14 @@
     return String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 3 && !INTEREST_STOP[w]; });
   }
   window.__interest = {
-    // weight: view 1, search 1, wishlist 2, add to cart 3
-    record: function (cat, title, weight) {
+    // weight: view 1, search 1, wishlist 2, add to cart 3. id: the product opened or added
+    // (kept in seen, so the shop's interest places show them something new).
+    record: function (cat, title, weight, id) {
       try {
         var o = interestRead(), w = weight || 1;
         if (cat) o.cats[cat] = (o.cats[cat] || 0) + w;
         interestTokens(title).forEach(function (t) { o.terms[t] = (o.terms[t] || 0) + w; });
+        if (id) { o.seen = o.seen || {}; o.seen[id] = 1; }
         sessionStorage.setItem(INTEREST_KEY, JSON.stringify(o));
       } catch (e) {}
     },
@@ -313,9 +315,9 @@
     try {
       // Feed the session-interest store (independent of analytics consent: it never leaves the tab).
       try {
-        if (type === 'add_to_cart' && meta && meta.id) { var ip = window.__interest.forProduct(String(meta.id).replace(/--resell$/, '')); if (ip) window.__interest.record(ip.cat, ip.title, 3); }
+        if (type === 'add_to_cart' && meta && meta.id) { var aid = String(meta.id).replace(/--resell$/, ''), ip = window.__interest.forProduct(aid); if (ip) window.__interest.record(ip.cat, ip.title, 3, aid); }
         else if (type === 'search' && meta && meta.q) window.__interest.record(null, meta.q, 1);
-        else if (type === 'product_view' && meta && meta.id) { var iv = window.__interest.forProduct(meta.id); if (iv) window.__interest.record(iv.cat, iv.title, 1); }
+        else if (type === 'product_view' && meta && meta.id) { var iv = window.__interest.forProduct(meta.id); if (iv) window.__interest.record(iv.cat, iv.title, 1, meta.id); }
       } catch (e) {}
     } catch (e) {}
     try {

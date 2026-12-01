@@ -2255,8 +2255,8 @@
         var catalogTerms = null; // Map slug -> term[], from catalog_signal_terms()
         var userTerms = null; // Set of terms, from get_user_signal_terms
 
-        // How many product names each word appears in (for the session boost below), cached
-        // per catalog array.
+        // How many product names each word appears in (for interestScore below), cached per
+        // catalog array.
         var NAME_DF = { src: null, v: null };
         function nameWordCounts() {
           var cat = window.__CATALOG || [];
@@ -2311,26 +2311,8 @@
 
           var priceWeight = Math.log(1 + price) * 4;
 
-          var interestBoost = 0;
-          if (userCategories && userCategories.size) {
-            // reconcileGrid's own shopPlatform is scoped to its own inner
-            // function, not shared with this one - same derivation from
-            // the same `base` const, just recomputed here.
-            var platform = 'Roblox';
-            var key = platform + '|' + (el.getAttribute('data-catlabel') || '');
-            if (userCategories.has(key)) interestBoost = 10;
-          }
-
-          // Genre match: "bought a simulator map" generalizing to "show
-          // more simulator products" even across different catalog
-          // categories - a coarser category match above already covers
-          // "same category", this covers "same kind of game, different
-          // category label".
-          var genreBoost = 0;
-          if (userTerms && userTerms.size && catalogTerms) {
-            var terms = catalogTerms[el.getAttribute('data-id')];
-            if (terms && terms.some(function (t) { return userTerms.has(t); })) genreBoost = 10;
-          }
+          // What this visitor is interested in is not part of this score: it picks the
+          // products for the interest places in sortMatches (see interestScore).
 
           // How well this exact product has actually sold, as a 0..1 rank
           // against the best-selling product (server-normalised - see
@@ -2359,25 +2341,38 @@
             if (dm) demandBoost = (dm.sales || 0) * 120 + dm.bbb * 12 + dm.views * 10;
           }
 
-          // This visitor's own browsing in this tab session (works for anonymous visitors):
-          // categories they've opened and words from products they viewed, searched or added.
-          // Only a nudge (+22 at most) that reorders similar products; it must not lift a
-          // whole family past better sellers. Words in more than 3% of product names
-          // ("aura", "vfx", "house") are skipped: opening two auras used to give every aura
-          // +48 and pull the unsold ones near the top.
-          var sessionBoost = 0;
-          if (window.__interest) {
-            var si = window.__interest.get();
-            var catKey = el.getAttribute('data-catlabel') || '';
-            var catMax = 0; for (var ck in si.cats) { if (si.cats[ck] > catMax) catMax = si.cats[ck]; }
-            if (catMax > 0 && si.cats[catKey]) sessionBoost += 10 * (si.cats[catKey] / catMax);
-            var nm = (el.querySelector('.p-name') ? el.querySelector('.p-name').textContent : '').toLowerCase().split(/[^a-z0-9]+/);
-            var wdf = nameWordCounts(), wcommon = wdf.n * 0.03;
-            var hit = 0; nm.forEach(function (w) { if (si.terms[w] && (wdf.c[w] || 0) <= wcommon) hit += Math.min(si.terms[w], 4); });
-            sessionBoost += Math.min(12, hit * 4);
-          }
+          return priorityBoost + social + saleBoost + recencyBoost + priceWeight + revenueBoost + resellBoost + demandBoost;
+        }
 
-          return priorityBoost + social + saleBoost + recencyBoost + priceWeight + interestBoost + genreBoost + revenueBoost + resellBoost + demandBoost + sessionBoost;
+        // How well a product matches what this visitor cares about, 0 to about 2. From this
+        // tab session (anonymous visitors too): the categories and name words of products
+        // they opened, searched or added to the cart, rarer words counting more, so two
+        // angel/flame auras point at other angel and flame auras before every VFX. When
+        // signed in, also the categories and keywords of what they bought. It never changes
+        // a product's score: it only picks the products for the interest places below.
+        // (Adding it to the score let opening two auras pull every aura to the top.)
+        function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? Number(o[k]) || 0 : 0; }
+        function interestScore(el, si) {
+          var w = 0, catKey = el.getAttribute('data-catlabel') || '';
+          if (si) {
+            var catMax = 0; for (var ck in si.cats) { if (own(si.cats, ck) > catMax) catMax = own(si.cats, ck); }
+            if (catMax > 0 && own(si.cats, catKey)) w += 0.3 * (own(si.cats, catKey) / catMax);
+            var df = nameWordCounts(), words = 0, once = Object.create(null);
+            var nameEl = el.querySelector('.p-name');
+            (nameEl ? nameEl.textContent : '').toLowerCase().split(/[^a-z0-9]+/).forEach(function (t) {
+              if (!t || once[t]) return;
+              once[t] = 1;
+              var n = own(si.terms, t), c = df.c[t] || 0;
+              if (n > 0 && c > 0) words += Math.min(n, 3) * Math.log(df.n / c);
+            });
+            w += Math.min(1, words / 12);
+          }
+          if (userCategories && userCategories.size && userCategories.has('Roblox|' + catKey)) w += 0.3;
+          if (userTerms && userTerms.size && catalogTerms) {
+            var terms = catalogTerms[el.getAttribute('data-id')];
+            if (terms && terms.some(function (t) { return userTerms.has(t); })) w += 0.4;
+          }
+          return w;
         }
         // Each of these four ranking signals is its own round trip. A
         // previous fix stopped them from reordering the grid AFTER it was
@@ -2465,9 +2460,29 @@
         function sortMatches(arr) {
           const mode = sortMode || 'recommended';
           if (mode === 'recommended') {
-            const withScore = arr.map(function (p, i) { return { p: p, i: i, s: conversionScore(p) }; });
+            var si = window.__interest ? window.__interest.get() : null;
+            var seen = (si && si.seen) || {};
+            const withScore = arr.map(function (p, i) { return { p: p, i: i, s: conversionScore(p), w: interestScore(p, si) }; });
             withScore.sort(function (a, b) { return (b.s - a.s) || (a.i - b.i); });
-            var ordered = withScore.map(function (m) { return m.p; });
+            withScore.forEach(function (m, g) { m.g = g; });
+            // Interest places: every 4th place (3 on each page of 12) goes to the visitor's best
+            // interest match, better sellers among those first, so what they care about shows
+            // up without taking over the page. A match that makes this page on its own, or a
+            // product they already opened, gets no interest place (it keeps its own spot).
+            var picks = withScore.filter(function (m) { return m.w >= 0.25 && !own(seen, m.p.getAttribute('data-id')); })
+              .sort(function (a, b) { return ((b.s + 150 * b.w) - (a.s + 150 * a.w)) || (a.i - b.i); });
+            var ordered = [], used = new Set(), gi = 0, pi = 0;
+            while (ordered.length < withScore.length) {
+              var m = null, pos = ordered.length;
+              if (pi < picks.length && pos % 4 === 2) {
+                var pageEnd = (Math.floor(pos / PER_PAGE) + 1) * PER_PAGE;
+                while (pi < picks.length && (used.has(picks[pi].p) || picks[pi].g < pageEnd)) pi++;
+                if (pi < picks.length) m = picks[pi++];
+              }
+              if (!m) { while (used.has(withScore[gi].p)) gi++; m = withScore[gi]; }
+              used.add(m.p);
+              ordered.push(m.p);
+            }
             // Exploration slot: one product nobody has looked at yet is pulled into position 4 so a
             // new or overlooked product can earn views and sales data instead of staying buried.
             if (ordered.length > 10 && catalogDemand) {
@@ -3994,7 +4009,7 @@
           } catch (_e) {}
           var ups = updatesFor(p);
           var version = ups.length ? ups[0].version : 'v1.0';
-          if (window.__interest) window.__interest.record(p.cat, p.title, 1);
+          if (window.__interest) window.__interest.record(p.cat, p.title, 1, p.id);
           cur = { id: p.id, title: p.title, image: p.image, tag: p.cat, priceNum: p.priceNum, was: p.was || 0,
                   price: p.priceNum, licence: 'standard', resell: p.resell, platform: p.platform,
                   robuxPrice: p.robuxPrice != null ? p.robuxPrice : null,
