@@ -2303,6 +2303,11 @@
             saleBoost = 15 + pct * 0.3;
           }
 
+          // Newness counts from the real release: a product imported from BuiltByBit was
+          // created here on import day but may have been selling there for months
+          // (released = earliest BuiltByBit listing date, from catalog_demand_signals).
+          var rel = catalogDemand && catalogDemand[el.getAttribute('data-id')];
+          if (rel && rel.released && (!created || rel.released < created)) created = rel.released;
           var recencyBoost = 0;
           if (created) {
             var daysOld = (Date.now() - created) / 86400000;
@@ -2451,7 +2456,7 @@
             var rows = r.data || [];
             if (!rows.length) return;
             var map = {};
-            rows.forEach(function (row) { map[row.product_slug] = { bbb: Number(row.bbb_rank) || 0, views: Number(row.views_rank) || 0, sales: Number(row.sales_rank) || 0 }; });
+            rows.forEach(function (row) { map[row.product_slug] = { bbb: Number(row.bbb_rank) || 0, views: Number(row.views_rank) || 0, sales: Number(row.sales_rank) || 0, released: Date.parse(row.released_at) || 0 }; });
             catalogDemand = map;
             if (gridRevealed && sortMode === 'popular') refilter(true);
           }).catch(function () {}).then(function () { signalSettled('demand'); });
