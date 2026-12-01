@@ -95,9 +95,10 @@ html[data-theme="light"] .pay-div::before, html[data-theme="light"] .pay-div::af
   <style id="nrFitCss">
 /* New releases (2026-12-01): the frame was far wider than the 16:9 product thumbnails, so
    cover cropped them hard and the 7% drift enlarged them further. The frame now takes the
-   thumbnails' own 16:9 shape (capped at 520px tall, at least 240px), so cover only trims a
-   little when it does not fit exactly, and the drift is 2%. */
-.nr-frame { height: auto; aspect-ratio: 16 / 9; max-height: 520px; min-height: 240px; }
+   thumbnails' own 16:9 shape (capped at 560px tall, at least 240px), so cover only trims a
+   little when it does not fit exactly, and the drift is 2%. width: 100% matters: with an
+   auto width, the max-height cap shrank the frame's WIDTH to keep 16:9 (narrow, left-aligned). */
+.nr-frame { width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 560px; min-height: 240px; }
 html.js .nr-frame .nr-slide.is-active .nr-bg { animation-name: nrFitDrift; }
 @keyframes nrFitDrift { from { transform: scale(1); } to { transform: scale(1.02); } }
   </style>
