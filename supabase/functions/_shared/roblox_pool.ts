@@ -18,8 +18,10 @@
 //      create and the pool never over-provisions.
 //   3. If the buyer's inventory scope (user.inventory-item:read) is granted,
 //      leasePassForOrder also checks the buyer doesn't already own the exact
-//      pass and swaps if they do. Until then, if a pool pass ends up owned by
-//      a specific buyer, add (gamepass_id, roblox_id) to roblox_owned_passes.
+//      pass and swaps if they do, and records the confirmed-unowned pass in
+//      orders.roblox_unowned_pass_id (verify-robux-order's no-cookie proof).
+//      Until then, if a pool pass ends up owned by a specific buyer, add
+//      (gamepass_id, roblox_id) to roblox_owned_passes.
 //   4. Only real risk left: editing/re-pricing a pass WITHOUT renaming it while
 //      it's leased to a live order (15-min window). Rename it and you're safe.
 //
@@ -212,9 +214,11 @@ export async function leasePassForOrder(
     // Read the pass back and make sure nobody's been editing it by hand.
     const reason = tamperReason(await getGamepass(universeId, gamepassId), price);
     let ownsIt = false;
+    let confirmedUnowned = false;
     if (!reason && buyerAccessToken) {
       try {
         ownsIt = (await findOwnedGamePasses(buyerAccessToken, buyerRobloxId, [gamepassId])).has(gamepassId);
+        confirmedUnowned = !ownsIt;
       } catch (_e) { /* no inventory scope / API down - skip, not fatal */ }
     }
 
@@ -236,6 +240,11 @@ export async function leasePassForOrder(
       tainted.push(gamepassId);
       continue;
     }
+
+    // The buyer did not own this pass as the lease began (or null when that could
+    // not be checked). Not owned then + owned later = bought during this lease, the
+    // only time it is on sale at this price: verify-robux-order's no-cookie proof.
+    await admin.from("orders").update({ roblox_unowned_pass_id: confirmedUnowned ? gamepassId : null }).eq("id", orderId);
 
     return { ok: true, pass: { gamepassId, universeId, priceRobux: price } };
   }
@@ -292,7 +301,7 @@ export async function setPassActive(admin: any, gamepassId: string, active: bool
 export async function getLeasedPass(admin: any, orderId: string) {
   const { data } = await admin
     .from("roblox_pool_passes")
-    .select("gamepass_id, universe_id, lease_price_robux, lease_expires_at")
+    .select("gamepass_id, universe_id, lease_price_robux, leased_at, lease_expires_at")
     .eq("leased_order_id", orderId)
     .maybeSingle();
   return data ?? null;

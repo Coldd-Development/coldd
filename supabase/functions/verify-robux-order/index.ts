@@ -16,15 +16,20 @@
 // for free. That is not a hardening detail; it is the reason the old approach
 // cannot survive pooling.
 //
-// Consequence worth knowing: the group sale ledger (ROBLOX_FALLBACK_COOKIE) is
-// now REQUIRED, not a fallback. Without it there is no safe way to confirm a
-// pooled purchase, so verification fails closed and the order waits for the
-// admin override in the Orders panel rather than being auto-confirmed.
+// Proof, in order (2026-12-01, so a dead Roblox cookie never stops checkout):
+//   1. the live group sale ledger (cookie): pass + buyer + amount + after the lease;
+//   2. when that can't be read: the stored copy of it (robux_sales);
+//   3. the buyer's own inventory (their OAuth token, no cookie): the pass was
+//      confirmed NOT owned when the lease began (orders.roblox_unowned_pass_id)
+//      and is owned now. Also used when the ledger hasn't listed the sale yet.
+// With none of them available, verification fails closed and the order waits
+// for the admin override in the Orders panel. roblox_verification_method says
+// which proof confirmed each order.
 //
 // Body: { orderId }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { findPoolSale, getValidRobloxToken } from "../_shared/roblox.ts";
+import { findOwnedGamePasses, findPoolSale, getValidRobloxToken } from "../_shared/roblox.ts";
 import { getLeasedPass, releasePass } from "../_shared/roblox_pool.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { resolveGiftReceipt } from "../_shared/gift.ts";
@@ -112,22 +117,49 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, error: "This order has no confirmed price to verify against." }, 500);
     }
 
-    const sale = await findPoolSale(
-      String(pass.gamepass_id),
-      String(buyerId),
-      expectedRobux,
-      String(pass.leased_at ?? order.created_at),
-    );
+    const gamepassId = String(pass.gamepass_id);
+    const leasedAtIso = String(pass.leased_at ?? order.created_at);
+    const sale = await findPoolSale(gamepassId, String(buyerId), expectedRobux, leasedAtIso);
+    let method = "pool_sale";
 
     if (!sale.found) {
-      if (sale.reason === "NOT_CONFIGURED" || sale.reason === "COOKIE_BROKEN" || sale.reason === "LOOKUP_FAILED") {
-        // Fail closed. There is no ownership fallback under pooling, so an
-        // unavailable ledger means "cannot confirm", never "assume paid".
-        // LOOKUP_FAILED belongs here too - it means the Roblox request itself
-        // broke (bad response, timeout, parse error), not that the sale
-        // genuinely isn't there yet. Lumping it in with a real "not found"
-        // told buyers to just keep waiting on a check that was never going
-        // to succeed.
+      const ledgerDown = sale.reason === "NOT_CONFIGURED" || sale.reason === "COOKIE_BROKEN" || sale.reason === "LOOKUP_FAILED";
+      let other: "pool_sale_stored" | "pool_ownership" | "not_yet" | "unavailable" = "unavailable";
+
+      // 1) Ledger down: the stored copy of it (robux_sales, synced every minute)
+      //    may already hold this sale. Same rules as findPoolSale.
+      if (ledgerDown) {
+        const { data: stored } = await admin.from("robux_sales").select("id_hash")
+          .eq("item_id", Number(gamepassId)).eq("buyer_id", Number(buyerId))
+          .gte("created_at", new Date(Date.parse(leasedAtIso) - 120_000).toISOString())
+          .gte("amount", Math.floor(expectedRobux * 0.7) - 1)
+          .limit(1);
+        if (stored && stored.length) other = "pool_sale_stored";
+      }
+
+      // 2) No cookie needed: the buyer's own inventory (their OAuth token). The
+      //    lease recorded this pass as NOT owned when the order began
+      //    (orders.roblox_unowned_pass_id); owned now means it was bought during
+      //    this lease, the only time it is on sale, at this order's price. Used
+      //    when the ledger is down and when it just hasn't listed the sale yet
+      //    (Roblox can take minutes), so the buyer never waits on either.
+      //    Owner/admin accounts, which Roblox reports as owning every pass, never
+      //    get a baseline (the lease swaps away from "owned" passes), so they
+      //    never pass this check.
+      if (other === "unavailable" && order.roblox_unowned_pass_id === gamepassId && tokenSet && String(tokenSet.robloxId) === String(buyerId)) {
+        try {
+          const owned = await findOwnedGamePasses(tokenSet.accessToken, String(buyerId), [gamepassId]);
+          other = owned.has(gamepassId) ? "pool_ownership" : "not_yet";
+        } catch (e) {
+          console.error("[verify-robux-order] ownership check failed:", e instanceof Error ? e.message : e, orderId);
+        }
+      }
+
+      if (other === "pool_sale_stored" || other === "pool_ownership") {
+        method = other;
+        if (ledgerDown) console.warn("[verify-robux-order] ledger unavailable (" + sale.reason + "), confirmed by " + other, orderId);
+      } else if (ledgerDown && other === "unavailable") {
+        // No proof available at all: fail closed. Never "assume paid".
         console.error("[verify-robux-order] sale ledger unavailable:", sale.reason, orderId);
         return json({
           ok: false,
@@ -135,18 +167,14 @@ Deno.serve(async (req: Request) => {
           error: "We can't confirm Robux payments right now. Contact support and we'll complete your order manually - your payment is safe.",
         }, 503);
       }
-      // Used to fall back to a live inventory check here (does the buyer's
-      // Roblox inventory already show this exact pass?) and auto-switch
-      // them to a fresh one if so. Removed: Roblox's inventory-items API
-      // reported a pass created under a second earlier - with zero sale
-      // transactions for it, ever - as already owned. It appears to
-      // surface passes an account has management/edit rights over (which
-      // every pool pass's group-owner/admin account has, by definition),
-      // not just ones actually purchased - exactly backwards for a check
-      // whose entire job is distinguishing "bought" from "not bought".
-      // leasePassForOrder's own paid-order-history exclusion (see
-      // roblox_pool.ts) is the reliable version of this same protection,
-      // applied before a pass is ever served instead of after.
+    }
+
+    if (method === "pool_sale" && !sale.found) {
+      // Not bought yet (or no proof yet): the page keeps checking. Ownership on
+      // its own is never trusted here: Roblox's inventory API reports passes an
+      // account manages (group owner/admins) as owned, and pool passes are
+      // reused. It only counts against the "not owned when the lease began"
+      // baseline above.
       return json({
         ok: true,
         verified: false,
@@ -164,7 +192,7 @@ Deno.serve(async (req: Request) => {
       .update({
         status: "paid",
         paid_at: new Date().toISOString(),
-        roblox_verification_method: "pool_sale",
+        roblox_verification_method: method,
       })
       .eq("id", orderId)
       .eq("status", "pending")

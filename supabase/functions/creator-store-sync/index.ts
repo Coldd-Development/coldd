@@ -21,7 +21,7 @@
 // day for edits and replies). Saved through _shared/platform_reviews.ts.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { notifyRobloxCookieBroken } from "../_shared/roblox.ts";
+import { notifyRobloxCookieBroken, robloxFetch, robloxSession } from "../_shared/roblox.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { buildMatcher, savePlatformReviews, sweepUnmatched, type PlatformReview } from "../_shared/platform_reviews.ts";
 
@@ -168,12 +168,14 @@ Deno.serve(async (req) => {
     if (!prof?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
   }
 
-  const cookie = (Deno.env.get("ROBLOX_CREATOR_COOKIE") || "").trim();
+  // The newest cookie: Roblox rotates it, and robloxFetch keeps the replacement (shared
+  // with the Robux revenue sync, which signs in with the same account).
+  const sess = await robloxSession("ROBLOX_CREATOR_COOKIE");
   const { data: prev } = await admin.from("platform_sync_state").select("*").eq("platform", "creatorstore").maybeSingle();
   async function saveState(patch: Obj) {
     await admin.from("platform_sync_state").upsert({ platform: "creatorstore", last_run_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...patch });
   }
-  if (!cookie) {
+  if (!sess) {
     await saveState({ last_error: "ROBLOX_CREATOR_COOKIE is not set", cookie_ok: null });
     return json({ ok: true, configured: false });
   }
@@ -196,7 +198,7 @@ Deno.serve(async (req) => {
   try {
     while (pages < MAX_PAGES && Date.now() < deadline) {
       const url = `${API}?pageInfo.cursor=${encodeURIComponent(cursor)}&pageInfo.pageSize=${PAGE_SIZE}&pageInfo.previous=false&purchasePriceFilter=PURCHASE_PRICE_FILTER_ALL`;
-      const res = await fetch(url, { headers: { Cookie: `.ROBLOSECURITY=${cookie}`, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+      const res = await robloxFetch(sess, url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
       if (res.status === 401 || res.status === 403) { cookieOk = false; throw new Error(`Roblox rejected the cookie (${res.status})`); }
       if (res.status === 429) { await sleep(3000); continue; }
       if (!res.ok) throw new Error(`Roblox returned ${res.status}`);
@@ -258,7 +260,7 @@ Deno.serve(async (req) => {
   }
 
   if (cookieOk === false && prev?.cookie_ok !== false) {
-    await notifyRobloxCookieBroken("the Creator Store sync cookie (ROBLOX_CREATOR_COOKIE) was rejected. Sign in to Roblox in an incognito window and paste the new cookie into Supabase secrets.");
+    await notifyRobloxCookieBroken("the main account cookie (ROBLOX_CREATOR_COOKIE) was rejected, so Creator Store sales stop syncing. Sign in to Roblox in a private window, copy .ROBLOSECURITY, close the window without signing out, then run: node scripts/set-roblox-cookie.cjs");
   }
   const newest = rows.reduce((m, r) => (r.sold_at > m ? r.sold_at : m), prev?.newest_sale_at || "");
   await saveState({

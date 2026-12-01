@@ -427,30 +427,117 @@ export async function findOwnedGamePasses(
    covers the common case and this is a secondary safety net.
    ================================================================ */
 
+/* ================================================================
+   ROBLOX WEB SESSIONS (cookie rotation)
+   Roblox rotates .ROBLOSECURITY: some responses carry a replacement in
+   Set-Cookie (every few hours to days) and the old value is rejected a
+   few months later. Every request made with a session goes through
+   keepRotatedCookie, which switches to the replacement at once and saves
+   it in the vault (roblox_cookie_set, see migration
+   20261201_roblox_cookie_rotation.sql), so the next run starts from it.
+   The Supabase secret is only the starting value: setting a new one
+   (scripts/set-roblox-cookie.cjs) changes its hash and takes over again.
+   ================================================================ */
+
+export type RobloxCookieSecret = "ROBLOX_CREATOR_COOKIE" | "ROBLOX_FALLBACK_COOKIE";
+export type RobloxSession = { secret: RobloxCookieSecret; cookie: string; seed: string };
+
+async function sha256Hex(s: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function serviceRpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return null;
+  const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!res.ok) {
+    console.error(`[roblox] ${fn} failed:`, res.status);
+    await res.body?.cancel();
+    return null;
+  }
+  return await res.json().catch(() => null);
+}
+
+// The newest cookie for a secret: the vault copy when it grew from the current
+// secret, else the secret itself. Null when the secret is not set.
+export async function robloxSession(secret: RobloxCookieSecret): Promise<RobloxSession | null> {
+  const env = (Deno.env.get(secret) || "").trim();
+  if (!env) return null;
+  const seed = await sha256Hex(env);
+  let cookie = env;
+  try {
+    const stored = await serviceRpc("roblox_cookie_get", { p_name: secret, p_seed: seed });
+    if (typeof stored === "string" && stored) cookie = stored;
+  } catch (err) {
+    console.error("[roblox] could not read the stored cookie:", err);
+  }
+  return { secret, cookie, seed };
+}
+
+// Pass every response to a request made with s.cookie. A replacement cookie in
+// Set-Cookie is used from now on and saved for the next run. Never throws.
+export async function keepRotatedCookie(s: RobloxSession, res: Response): Promise<void> {
+  if (res.status === 401 || res.status === 403) return;
+  let fresh = "";
+  try {
+    for (const c of res.headers.getSetCookie()) {
+      const m = c.match(/^\s*\.ROBLOSECURITY=([^;]+)/i);
+      // An expiring cookie is a sign-out, not a replacement.
+      if (!m || /max-age=0|expires=thu, 01[- ]jan[- ]1970/i.test(c)) continue;
+      fresh = m[1].trim();
+    }
+  } catch {
+    return;
+  }
+  if (!fresh || fresh === s.cookie) return;
+  const old = s.cookie;
+  s.cookie = fresh;
+  try {
+    const saved = await serviceRpc("roblox_cookie_set", { p_name: s.secret, p_value: fresh, p_old: old, p_seed: s.seed });
+    const note = saved === true ? "saved" : saved === false ? "a newer one was already stored" : "COULD NOT SAVE";
+    console.log(`[roblox] ${s.secret} rotated by Roblox: ${note}`);
+  } catch (err) {
+    console.error("[roblox] could not save the rotated cookie:", err);
+  }
+}
+
+// fetch() signed in as the session, keeping any rotated cookie.
+export async function robloxFetch(s: RobloxSession, url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Cookie", `.ROBLOSECURITY=${s.cookie}`);
+  const res = await fetch(url, { ...init, headers });
+  await keepRotatedCookie(s, res);
+  return res;
+}
+
 // Sessions that can read the group's sales, in order: the owner's main account
 // (ROBLOX_CREATOR_COOKIE, the same one creator-store-sync uses) first, then the
 // old alt (ROBLOX_FALLBACK_COOKIE) as a spare when it is set. So there is one
 // cookie to keep fresh, and the alt only gets a request when the main one is
 // rejected (the owner's call, 2026-12-01, after the alt's cookie expired).
-export function groupCookies(): string[] {
-  const out: string[] = [];
-  for (const name of ["ROBLOX_CREATOR_COOKIE", "ROBLOX_FALLBACK_COOKIE"]) {
-    const c = (Deno.env.get(name) || "").trim();
-    if (c && !out.includes(c)) out.push(c);
-  }
+export async function groupSessions(): Promise<RobloxSession[]> {
+  const found = await Promise.all([robloxSession("ROBLOX_CREATOR_COOKIE"), robloxSession("ROBLOX_FALLBACK_COOKIE")]);
+  const out: RobloxSession[] = [];
+  for (const s of found) if (s && !out.some((o) => o.cookie === s.cookie)) out.push(s);
   return out;
 }
 
 export function robloxFallbackConfigured(): boolean {
-  return groupCookies().length > 0;
+  return !!((Deno.env.get("ROBLOX_CREATOR_COOKIE") || "").trim() || (Deno.env.get("ROBLOX_FALLBACK_COOKIE") || "").trim());
 }
 
-// GET with the first group cookie Roblox accepts. When every cookie is
+// GET with the first group session Roblox accepts. When every one is
 // rejected the last 401/403 comes back, so callers can still tell that apart.
 async function groupGet(url: string): Promise<Response | null> {
   let last: Response | null = null;
-  for (const cookie of groupCookies()) {
-    last = await fetch(url, { headers: { Cookie: `.ROBLOSECURITY=${cookie}` } });
+  for (const s of await groupSessions()) {
+    last = await robloxFetch(s, url);
     if (last.status !== 401 && last.status !== 403) return last;
     await last.body?.cancel();
   }
@@ -588,7 +675,7 @@ export async function checkGroupTransactionForSale(
   }
 }
 
-// Records whether any group cookie (groupCookies) works in roblox_cookie_health (the admin
+// Records whether any group cookie (groupSessions) works in roblox_cookie_health (the admin
 // shows a warning from it) and sends the Discord alert only when the cookie goes
 // from working to rejected. Every user of the fallback cookie reports here: the
 // revenue sync runs every minute and used to alert on every run (2026-12-01, about

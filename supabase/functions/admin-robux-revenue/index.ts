@@ -8,7 +8,8 @@
 //   GET https://economy.roblox.com/v1/groups/{groupId}/revenue/summary/{Day|Week|Month|Year}  Roblox's own totals
 // Secrets: ROBLOX_CREATOR_COOKIE (the owner's main account, also used for Creator Store sales),
 // with ROBLOX_FALLBACK_COOKIE (an alt in the group) as a spare when the main one is rejected
-// (see groupCookies in _shared/roblox.ts), and ROBLOX_GROUP_ID. Same as the Robux order checks.
+// (see groupSessions in _shared/roblox.ts), and ROBLOX_GROUP_ID. Same as the Robux order checks.
+// Every response goes through keepRotatedCookie, so a cookie Roblox rotates is kept automatically.
 //
 // Stored in robux_sales / robux_state (supabase/robux_revenue.sql). Verified against the real API:
 //   - ledger rows: { id (always 0), idHash (unique), created, agent{id}, details{id,name,type}, currency{type,amount},
@@ -28,7 +29,7 @@
 // Auth: an admin's session, or the shared x-cron-secret. Read-only against Roblox.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { groupCookies, reportFallbackCookie } from "../_shared/roblox.ts";
+import { groupSessions, keepRotatedCookie, reportFallbackCookie, type RobloxSession } from "../_shared/roblox.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { retryWaiting } from "../_shared/parcel_feed.ts";
 
@@ -68,7 +69,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders(), "Content-Type": "application/json" } });
 }
 
-async function roblox(cookie: string, path: string): Promise<Obj> {
+async function roblox(sess: RobloxSession, path: string): Promise<Obj> {
   for (let attempt = 0; attempt < 4; attempt++) {
     if (overBudget()) throw new ApiFail(408, "Ran out of time.");
     const pause = COOLDOWN_UNTIL - Date.now();
@@ -81,10 +82,11 @@ async function roblox(cookie: string, path: string): Promise<Obj> {
     if (slot > 0) await sleep(slot);
     let res: Response;
     try {
-      res = await fetch(path.startsWith("https://") ? path : ECON + path, { headers: { Cookie: `.ROBLOSECURITY=${cookie}`, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+      res = await fetch(path.startsWith("https://") ? path : ECON + path, { headers: { Cookie: `.ROBLOSECURITY=${sess.cookie}`, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
     } catch {
       throw new ApiFail(504, "Roblox did not answer in time.");
     }
+    await keepRotatedCookie(sess, res);
     // Roblox tells us how many requests are left in the window: wait for the reset instead of hitting 429.
     const remaining = Number(res.headers.get("x-ratelimit-remaining"));
     const reset = Number(res.headers.get("x-ratelimit-reset"));
@@ -128,11 +130,11 @@ Deno.serve(async (req: Request) => {
     }
     if (action !== "sync") return json({ ok: false, error: "Unknown action." }, 400);
 
-    const cookies = groupCookies();
+    const sessions = await groupSessions();
     const groupId = Deno.env.get("ROBLOX_GROUP_ID");
-    if (!cookies.length || !groupId) return json({ ok: true, configured: false });
-    let cookieIdx = 0;
-    let cookie = cookies[0];
+    if (!sessions.length || !groupId) return json({ ok: true, configured: false });
+    let sessIdx = 0;
+    let sess = sessions[0];
     const force = body.force === true;
 
     const { data: st0 } = await admin.from("robux_state").select("*").eq("id", true).maybeSingle();
@@ -161,12 +163,12 @@ Deno.serve(async (req: Request) => {
         const q = `/v2/groups/${groupId}/transactions?transactionType=Sale&limit=100&sortOrder=Desc` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "");
         let d: Obj;
         try {
-          d = await roblox(cookie, q);
+          d = await roblox(sess, q);
         } catch (e) {
           if ((e as ApiFail).status === 408) break; // out of time: keep the cursor, carry on next run
           // Main cookie rejected: carry on with the spare one, if there is one.
           const rejected = (e as ApiFail).status === 401 || (e as ApiFail).status === 403;
-          if (rejected && cookieIdx < cookies.length - 1) { cookie = cookies[++cookieIdx]; continue; }
+          if (rejected && sessIdx < sessions.length - 1) { sess = sessions[++sessIdx]; continue; }
           throw e;
         }
         const rows: Obj[] = Array.isArray(d.data) ? d.data : [];
@@ -229,7 +231,7 @@ Deno.serve(async (req: Request) => {
       const sums: Obj = {};
       for (const tf of ["Day", "Week", "Month", "Year"]) {
         if (overBudget()) break;
-        const d = await roblox(cookie, `/v1/groups/${groupId}/revenue/summary/${tf}`);
+        const d = await roblox(sess, `/v1/groups/${groupId}/revenue/summary/${tf}`);
         // Every figure Roblox returns is kept (payouts and other money going out sit
         // next to the sales figures), not just the two the dashboard shows.
         const all: Obj = {};
@@ -242,7 +244,7 @@ Deno.serve(async (req: Request) => {
       let balance: Obj = { ok: false };
       if (!overBudget()) {
         try {
-          const b = await roblox(cookie, `/v1/groups/${groupId}/currency`);
+          const b = await roblox(sess, `/v1/groups/${groupId}/currency`);
           if (typeof b.robux === "number") balance = { ok: true, robux: b.robux, fetched_at: new Date().toISOString() };
         } catch (e) { balance = { ok: false, status: (e as ApiFail).status || 0 }; }
       }
@@ -278,7 +280,7 @@ Deno.serve(async (req: Request) => {
     //    the sync account can't see the audit log. Read-only. On a 403 this retries hourly.
     //    The first read walks back through the whole log (resuming across runs); after that
     //    it reads the newest page every 15 minutes and stops at entries already stored.
-    const ownerCookie = (Deno.env.get("ROBLOX_CREATOR_COOKIE") || "").trim() || cookie;
+    const owner = sessions.find((s) => s.secret === "ROBLOX_CREATOR_COOKIE") || sess;
     const auditFull = !rc.audit_full_at;
     const auditDue = auditFull && rc.audit_cursor ? true : ageOf(rc.audit_checked_at) >= (rc.audit_ok ? 15 * 60 * 1000 : 60 * 60 * 1000);
     if (auditDue && !overBudget()) {
@@ -286,7 +288,7 @@ Deno.serve(async (req: Request) => {
       const audit: Obj = { audit_checked_at: new Date().toISOString() };
       try {
         while (!overBudget() && pages < (auditFull ? 25 : 2)) {
-          const d = await roblox(ownerCookie, `https://groups.roblox.com/v1/groups/${groupId}/audit-log?actionType=SpendGroupFunds&limit=100&sortOrder=Desc` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""));
+          const d = await roblox(owner, `https://groups.roblox.com/v1/groups/${groupId}/audit-log?actionType=SpendGroupFunds&limit=100&sortOrder=Desc` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""));
           pages++;
           const out: Obj[] = [];
           for (const r of (Array.isArray(d.data) ? d.data : []) as Obj[]) {

@@ -9,7 +9,7 @@
 // but authenticated with our own secret since Roblox doesn't sign
 // anything back to us the way Stripe does).
 //
-// Validates the group cookies (groupCookies: the owner's main account, then
+// Validates the group cookies (groupSessions: the owner's main account, then
 // the alt as a spare) via a cheap authenticated Roblox call and records the
 // result through
 // reportFallbackCookie (roblox_cookie_health + a Discord alert only on a
@@ -23,7 +23,7 @@
 //   ROBLOX_FALLBACK_COOKIE    - optional spare: an alt account in the group
 //   ROBLOX_ALERT_WEBHOOK_URL  - optional Discord webhook for alerts
 
-import { groupCookies, reportFallbackCookie } from "../_shared/roblox.ts";
+import { groupSessions, reportFallbackCookie, robloxFetch } from "../_shared/roblox.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -39,8 +39,8 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, error: "Unauthorized." }, 401);
     }
 
-    const cookies = groupCookies();
-    if (!cookies.length) {
+    const sessions = await groupSessions();
+    if (!sessions.length) {
       // No group cookie configured - nothing to check, not an error.
       return json({ ok: true, skipped: true });
     }
@@ -48,9 +48,9 @@ Deno.serve(async (req: Request) => {
     // Healthy when any group cookie is still signed in (main first, then the spare).
     // Only a rejected cookie counts as broken; a Roblox outage (5xx, 429) is not.
     let status = 0;
-    for (const cookie of cookies) {
-      const res = await fetch("https://users.roblox.com/v1/users/authenticated", {
-        headers: { Cookie: `.ROBLOSECURITY=${cookie}` },
+    for (const s of sessions) {
+      // robloxFetch also keeps a cookie Roblox rotates on this request.
+      const res = await robloxFetch(s, "https://users.roblox.com/v1/users/authenticated", {
         signal: AbortSignal.timeout(20000),
       });
       await res.body?.cancel();
