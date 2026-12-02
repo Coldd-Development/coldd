@@ -247,6 +247,98 @@
     })();
 
     (function () {
+      // Wishlist heart on every product card (home, shop, related products), so
+      // saving something no longer needs a trip to its product page. Same store
+      // as the product page's button: localStorage coldd_wish_v1, mirrored to
+      // wishlist_items for signed-in buyers by __wishSync. Owned cards show
+      // their Owned badge in that corner instead.
+      var KEY = 'coldd_wish_v1';
+      var HEART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+      function read() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
+      function write(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
+      var css = document.createElement('style');
+      css.id = 'p-wish-css';
+      css.textContent =
+        '.p-wish{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;' +
+        'border:1px solid rgba(255,255,255,.14);background:rgba(14,15,19,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);' +
+        'color:#f4f6f9;cursor:pointer;padding:0;transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s,border-color .16s}' +
+        '.p-wish svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:fill .16s,stroke .16s}' +
+        '.p-wish:hover{background:rgba(14,15,19,.8);border-color:rgba(255,255,255,.26)}' +
+        '.p-wish:active{transform:scale(.9)}' +
+        '.p-wish:focus-visible{outline:2px solid var(--accent,#ff4d44);outline-offset:2px}' +
+        '.p-wish.on svg{fill:var(--accent,#ff4d44);stroke:var(--accent,#ff4d44)}' +
+        '.p-wish.pop{animation:pWishPop .32s cubic-bezier(.2,.8,.2,1)}' +
+        '@keyframes pWishPop{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}' +
+        '.product.owned .p-wish,.product[data-free="yes"] .p-wish{display:none}' +
+        '@media (prefers-reduced-motion:reduce){.p-wish,.p-wish svg{transition:none}.p-wish.pop{animation:none}}';
+      document.head.appendChild(css);
+
+      function paint(btn, on) {
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.setAttribute('aria-label', on ? 'Remove from wishlist' : 'Add to wishlist');
+        btn.title = on ? 'In your wishlist' : 'Add to wishlist';
+      }
+      function add(card, list) {
+        if (card.classList.contains('bundle-tile')) return;
+        var thumb = card.querySelector('.p-thumb');
+        if (!thumb) return;
+        var btn = thumb.querySelector('.p-wish');
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'p-wish'; btn.innerHTML = HEART;
+          thumb.appendChild(btn);
+        }
+        var on = list.indexOf(card.getAttribute('data-id')) >= 0;
+        if (btn.classList.contains('on') !== on || !btn.hasAttribute('aria-pressed')) paint(btn, on);
+      }
+      function scan(root) {
+        var list = read();
+        var cards = root.matches && root.matches('.product[data-id]') ? [root] : (root.querySelectorAll ? root.querySelectorAll('.product[data-id]') : []);
+        Array.prototype.forEach.call(cards, function (c) { add(c, list); });
+      }
+      window.__wishPaint = function () { scan(document); };
+      // Capture phase, so the card's own click handler (open the product page)
+      // never sees a heart click.
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('.p-wish');
+        if (!btn) return;
+        e.preventDefault(); e.stopPropagation();
+        var card = btn.closest('.product[data-id]');
+        var id = card && card.getAttribute('data-id');
+        if (!id) return;
+        var list = read(), i = list.indexOf(id), adding = i < 0;
+        if (adding) list.push(id); else list.splice(i, 1);
+        write(list);
+        btn.classList.remove('pop'); void btn.offsetWidth; if (adding) btn.classList.add('pop');
+        scan(document);
+        if (window.__wishSync) window.__wishSync(id, adding);
+        if (adding && window.__interest && window.__interest.forProduct) {
+          var ip = window.__interest.forProduct(id); if (ip) window.__interest.record(ip.cat, ip.title, 2, id);
+        }
+        try { window.dispatchEvent(new CustomEvent('coldd:wish-changed', { detail: { id: id, on: adding } })); } catch (err) {}
+      }, true);
+      window.addEventListener('storage', function (e) { if (e.key === KEY) scan(document); });
+      window.addEventListener('coldd:wish-changed', function () { scan(document); });
+      var queued = false;
+      if (window.MutationObserver) new MutationObserver(function (muts) {
+        if (queued) return;
+        for (var m = 0; m < muts.length; m++) {
+          for (var n = 0; n < muts[m].addedNodes.length; n++) {
+            var node = muts[m].addedNodes[n];
+            if (node.nodeType === 1 && (node.matches('.product[data-id], .p-thumb') || node.querySelector('.product[data-id]'))) {
+              queued = true;
+              (window.requestAnimationFrame || setTimeout)(function () { queued = false; scan(document); });
+              return;
+            }
+          }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { scan(document); });
+      else scan(document);
+    })();
+
+    (function () {
       // Best-effort mirror of a wishlist add/remove into wishlist_items, so
       // it's visible to anything running outside the buyer's own browser
       // (a sale-price update deciding who to notify, say) - localStorage
@@ -4105,6 +4197,8 @@
           })();
         }
 
+        // A card heart (related products) can change this product's wishlist state too.
+        window.addEventListener('coldd:wish-changed', function () { syncWish(); });
         function syncWish() {
           if (!cur || !pdWish) return;
           var on = lsGet(WISH).indexOf(cur.id) >= 0;
@@ -4374,6 +4468,7 @@
           if (i >= 0) w.splice(i, 1); else w.push(cur.id);
           lsSet(WISH, w); syncWish();
           if (window.__wishSync) window.__wishSync(cur.id, adding);
+          try { window.dispatchEvent(new CustomEvent('coldd:wish-changed', { detail: { id: cur.id, on: adding } })); } catch (_) {}
         });
         if (pdUpgrade) pdUpgrade.addEventListener('click', function () { if (cur) { setLic('resell'); add(cur); openCart(); } });
         if ($('pdDownload')) $('pdDownload').addEventListener('click', function () { showTab('updates'); });
