@@ -38,6 +38,13 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261126v" />
+  <style id="dash-native-selects">
+    /* The Referrals selects (Earnings balance, Payout method) stay native
+       because their options change with the balance picked. Without a dark
+       colour scheme the open list rendered white with grey text. */
+    .ref-source select, #refPayoutForm select { color-scheme: dark; }
+    .ref-source select option, #refPayoutForm select option { background-color: #1b1d22; color: #f4f6f9; }
+  </style>
 </head>
 <body class="dash-body">
   <div class="backdrop"></div>
