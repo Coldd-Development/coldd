@@ -22,6 +22,7 @@ import { paypalToken, paypalFetch } from "../_shared/paypal.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { resolveGiftReceipt } from "../_shared/gift.ts";
 import { recordMarketingOptIn } from "../_shared/marketing.ts";
+import { applyOrderGst, type GatewayMoney } from "../_shared/gst.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -142,6 +143,20 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (updated) {
+      // GST, before the receipt: the PayPal payer's address country, and the AUD amount from
+      // PayPal's own conversion (seller_receivable_breakdown) when it converted to AUD.
+      // Otherwise applyOrderGst converts what was paid at the day's rate.
+      const srb = capture?.seller_receivable_breakdown;
+      const gross = Number(srb?.gross_amount?.value ?? paidValue);
+      const xr = srb?.exchange_rate;
+      let money: GatewayMoney | null = null;
+      if (xr && String(xr.target_currency || "").toUpperCase() === "AUD" && Number(xr.value) > 0) {
+        money = { totalAud: gross * Number(xr.value), fxRate: Number(xr.value), fxSource: "paypal_receivable" };
+      } else if (String(srb?.gross_amount?.currency_code ?? paidCurrency).toUpperCase() === "AUD") {
+        money = { totalAud: gross, fxRate: 1, fxSource: "aud" };
+      }
+      await applyOrderGst(admin, order.id, { paypal: paypalOrder?.payer?.address?.country_code ?? null }, money);
+
       if (updated.coupon_code) {
         const { data: coupon } = await admin
           .from("coupons").select("code, usage_count").eq("code", updated.coupon_code).maybeSingle();

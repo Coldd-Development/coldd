@@ -26,6 +26,7 @@ import { activeProvider } from "../_shared/crypto.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { resolveGiftReceipt } from "../_shared/gift.ts";
 import { recordMarketingOptIn } from "../_shared/marketing.ts";
+import { applyOrderGst } from "../_shared/gst.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -109,6 +110,10 @@ Deno.serve(async (req: Request) => {
     // settled it. Not an error, and specifically not a reason to increment the
     // coupon a second time.
     if (!updated) return json({ ok: true, alreadyPaid: true });
+
+    // GST: crypto has no second source, so the country picked at checkout stands; the
+    // USD paid is converted to AUD at the day's rate.
+    await applyOrderGst(admin, order.id, {}, null);
 
     if (updated.coupon_code) {
       const { data: coupon } = await admin

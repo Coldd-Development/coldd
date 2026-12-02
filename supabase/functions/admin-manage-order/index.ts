@@ -24,6 +24,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Stripe from "https://esm.sh/stripe@17?target=deno";
 import { notifyUser } from "../_shared/notify.ts";
+import { applyOrderGst, recordGstRefund } from "../_shared/gst.ts";
+import { paypalFetch, paypalToken } from "../_shared/paypal.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -81,6 +83,8 @@ Deno.serve(async (req: Request) => {
         .update({ status: "paid", paid_at: order.paid_at ?? new Date().toISOString() })
         .eq("id", orderId);
       if (updErr) return json({ ok: false, error: "Could not update the order." }, 500);
+      // Paid by hand: the country picked at checkout stands for GST.
+      await applyOrderGst(admin, orderId, {}, null);
       if (order.user_id) await notifyUser(admin, order.user_id, "Order completed", "Your order has been marked completed - your download is ready.", "/dashboard");
       return json({ ok: true });
     }
@@ -108,20 +112,32 @@ Deno.serve(async (req: Request) => {
       if(error) return json({ok:false,error:"Could not refund store credit."},500);
       return json({ok:true});
     }
-    if (!order.stripe_payment_intent_id) {
+    // Each refund also records its GST adjustment (recordGstRefund), dated today, keyed on the
+    // gateway's refund id so the Stripe webhook's charge.refunded copy is not counted twice.
+    if (order.stripe_payment_intent_id) {
+      const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
+        httpClient: Stripe.createFetchHttpClient(),
+        apiVersion: "2024-06-20",
+      });
+      try {
+        const refund = await stripe.refunds.create({ payment_intent: order.stripe_payment_intent_id, expand: ["balance_transaction"] });
+        const rbt = refund.balance_transaction as Stripe.BalanceTransaction | string | null;
+        const refundAud = rbt && typeof rbt === "object" && String(rbt.currency).toLowerCase() === "aud" ? Math.abs(rbt.amount) / 100 : null;
+        await recordGstRefund(admin, { orderId, externalId: "stripe:" + refund.id, source: "stripe", refundAud });
+      } catch (stripeErr) {
+        console.error("[admin-manage-order] stripe refund error:", stripeErr);
+        return json({ ok: false, error: "Stripe could not process the refund." }, 500);
+      }
+    } else if (order.paypal_capture_id) {
+      const token = await paypalToken();
+      const res = await paypalFetch(`/v2/payments/captures/${order.paypal_capture_id}/refund`, { method: "POST", token, body: "{}" });
+      if (!res.ok) {
+        console.error("[admin-manage-order] paypal refund error:", res.status, res.data?.name, res.data?.message);
+        return json({ ok: false, error: "PayPal could not process the refund." }, 500);
+      }
+      await recordGstRefund(admin, { orderId, externalId: "paypal:" + String(res.data?.id || order.paypal_capture_id), source: "paypal", refundAud: null });
+    } else {
       return json({ ok: false, error: "This order has no payment on file to refund." }, 400);
-    }
-
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
-      httpClient: Stripe.createFetchHttpClient(),
-      apiVersion: "2024-06-20",
-    });
-
-    try {
-      await stripe.refunds.create({ payment_intent: order.stripe_payment_intent_id });
-    } catch (stripeErr) {
-      console.error("[admin-manage-order] stripe refund error:", stripeErr);
-      return json({ ok: false, error: "Stripe could not process the refund." }, 500);
     }
 
     const reason = body.reason ? String(body.reason).slice(0, 500) : "Refunded by staff";

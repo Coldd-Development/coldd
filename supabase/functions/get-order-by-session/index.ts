@@ -21,6 +21,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
+import { formatAbn, gstSettings, receiptTax } from "../_shared/gst.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -58,7 +59,7 @@ Deno.serve(async (req: Request) => {
 
     const query = admin
       .from("orders")
-      .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, order_items(product_slug, title, qty, licence)");
+      .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, payment_provider, gst_applies, gst_aud, buyer_country, order_items(product_slug, title, qty, licence)");
     const { data: order, error } = await (orderId ? query.eq("id", orderId) : query.eq("stripe_checkout_session_id", sessionId)).maybeSingle();
     if (error) return json({ ok: false, error: "Could not look up order." }, 500);
     if (!order) return json({ ok: false, error: "Order not found." }, 404);
@@ -92,12 +93,16 @@ Deno.serve(async (req: Request) => {
       has_file: !!a.storage_path,
     }));
 
+    const settings = await gstSettings(admin);
     return json({
       ok: true,
       status: order.status,
       items: order.order_items || [],
       addons,
       guest: !order.user_id,
+      // Tax invoice (Australian buyer: ABN + GST included) or GST-free export; null for Robux
+      // and before GST started. The success page shows it under the order.
+      tax: (() => { const t = receiptTax(order, settings); return t && t.kind === "tax_invoice" ? { ...t, abn: t.abn ? formatAbn(t.abn) : null } : t; })(),
     });
   } catch (err) {
     console.error("[get-order-by-session] error:", err);

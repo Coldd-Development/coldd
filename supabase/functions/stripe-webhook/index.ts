@@ -21,6 +21,7 @@ import Stripe from "https://esm.sh/stripe@17?target=deno";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { resolveGiftReceipt } from "../_shared/gift.ts";
 import { recordMarketingOptIn } from "../_shared/marketing.ts";
+import { applyOrderGst, recordGstRefund, type GatewayMoney } from "../_shared/gst.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   httpClient: Stripe.createFetchHttpClient(),
@@ -74,6 +75,36 @@ Deno.serve(async (req: Request) => {
           .single();
         if (error && error.code !== "PGRST116") throw error;
 
+        // Payment details from Stripe: the method and fee (Analytics), and the card and billing
+        // country plus the AUD amount Stripe settled (GST). Read before the receipt so a tax
+        // invoice can show the GST. Never allowed to fail the webhook.
+        if (paymentIntentId) {
+          try {
+            const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge.balance_transaction"] });
+            const ch = pi.latest_charge as Stripe.Charge | null;
+            const d = ch?.payment_method_details;
+            const bt = ch?.balance_transaction as Stripe.BalanceTransaction | string | null | undefined;
+            const method = d ? (d.type === "card" && d.card?.wallet?.type ? d.card.wallet.type : d.type) : null;
+            const patch: Record<string, unknown> = {};
+            if (method) patch.payment_method = method;
+            // Stripe's actual fee on this payment, in the account's settlement currency.
+            if (bt && typeof bt === "object" && typeof bt.fee === "number") {
+              patch.processor_fee = bt.fee / 100;
+              patch.processor_fee_currency = String(bt.currency || "").toUpperCase();
+            }
+            if (Object.keys(patch).length) await admin.from("orders").update(patch).eq("id", orderId);
+            // GST: the account settles in AUD, so the balance transaction is what was paid in
+            // AUD (exchange_rate is Stripe's own conversion). Afterpay/Zip only serve Australia.
+            const bnpl = d?.type === "afterpay_clearpay" || d?.type === "zip";
+            const billing = ch?.billing_details?.address?.country || (bnpl ? "AU" : null);
+            let money: GatewayMoney | null = null;
+            if (bt && typeof bt === "object" && typeof bt.amount === "number" && String(bt.currency).toLowerCase() === "aud") {
+              money = { totalAud: bt.amount / 100, fxRate: typeof bt.exchange_rate === "number" ? bt.exchange_rate : 1, fxSource: "stripe_balance_transaction" };
+            }
+            await applyOrderGst(admin, orderId, { card: d?.card?.country ?? null, billing }, money);
+          } catch (e) { console.error("[stripe-webhook] payment details:", (e as Error).message); }
+        }
+
         if (updated) {
           if (updated.coupon_code) {
             const { data: coupon } = await admin.from("coupons").select("usage_count").eq("code", updated.coupon_code).single();
@@ -97,24 +128,22 @@ Deno.serve(async (req: Request) => {
           if (!receipt.ok) console.error("[stripe-webhook] receipt email failed:", receipt.error);
           if (updated.marketing_opt_in) await recordMarketingOptIn(admin, guestEmail, updated.user_id);
         }
-        // Which payment method the buyer used (card, apple_pay, afterpay_clearpay, klarna, blik...),
-        // for Analytics. Never allowed to fail the webhook.
-        if (paymentIntentId) {
-          try {
-            const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge.balance_transaction"] });
-            const ch = pi.latest_charge as Stripe.Charge | null;
-            const d = ch?.payment_method_details;
-            const bt = ch?.balance_transaction as Stripe.BalanceTransaction | string | null | undefined;
-            const method = d ? (d.type === "card" && d.card?.wallet?.type ? d.card.wallet.type : d.type) : null;
-            const patch: Record<string, unknown> = {};
-            if (method) patch.payment_method = method;
-            // Stripe's actual fee on this payment, in the account's settlement currency.
-            if (bt && typeof bt === "object" && typeof bt.fee === "number") {
-              patch.processor_fee = bt.fee / 100;
-              patch.processor_fee_currency = String(bt.currency || "").toUpperCase();
-            }
-            if (Object.keys(patch).length) await admin.from("orders").update(patch).eq("id", orderId);
-          } catch (e) { console.error("[stripe-webhook] payment method:", (e as Error).message); }
+      }
+    } else if (event.type === "charge.refunded") {
+      // A refund (from the admin or the Stripe dashboard) takes its share of the GST back,
+      // dated on the refund. Each Stripe refund id is recorded once.
+      const charge = event.data.object as Stripe.Charge;
+      const piId = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id ?? null;
+      if (piId) {
+        const { data: o } = await admin.from("orders").select("id").eq("stripe_payment_intent_id", piId).maybeSingle();
+        if (o) {
+          const refunds = await stripe.refunds.list({ payment_intent: piId, limit: 100, expand: ["data.balance_transaction"] });
+          for (const r of refunds.data) {
+            if (r.status !== "succeeded") continue;
+            const rbt = r.balance_transaction as Stripe.BalanceTransaction | string | null;
+            const refundAud = rbt && typeof rbt === "object" && String(rbt.currency).toLowerCase() === "aud" ? Math.abs(rbt.amount) / 100 : null;
+            await recordGstRefund(admin, { orderId: o.id, externalId: "stripe:" + r.id, source: "stripe", refundAud, refundedAt: new Date(r.created * 1000) });
+          }
         }
       }
     } else if (event.type === "checkout.session.async_payment_failed" || event.type === "checkout.session.expired") {
