@@ -192,6 +192,60 @@
     })();
 
     (function () {
+      // Robux prices on product cards. A product's Robux price is its own
+      // robux_price, and sales (weekly deals, was prices) never change it -
+      // create-robux-order charges robux_price as set. In Robux mode a card
+      // used to show the USD sale price flat-converted next to the real Robux
+      // price ("R$ 399 R$ 1,100" under a -40% badge). With a real Robux price
+      // the card now shows just that price, with no struck price and no badge.
+      function sync(card, byId, robux) {
+        if (card.classList.contains('bundle-tile') || card.getAttribute('data-lic-mode') === 'resell') return;
+        var p = byId[card.getAttribute('data-id')];
+        var rbx = robux && p && !p.robuxDisabled && p.robuxPrice > 0 && p.priceNum > 0 ? p.robuxPrice : null;
+        var price = card.querySelector('.p-price-row .p-price, .p-price');
+        if (rbx != null && price) {
+          var txt = 'R$ ' + Math.round(rbx).toLocaleString('en-US');
+          if (price.textContent !== txt) price.textContent = txt;
+        }
+        var hide = rbx != null ? 'none' : '';
+        card.querySelectorAll('.p-was, .p-off').forEach(function (el) { if (el.style.display !== hide) el.style.display = hide; });
+      }
+      window.__syncRobuxCards = function (root) {
+        var robux = !!(window.__currencyMode && window.__currencyMode() === 'robux');
+        var byId = {};
+        (window.__CATALOG || []).forEach(function (p) { byId[p.id] = p; });
+        root = root || document;
+        var cards = root.matches && root.matches('.product[data-id]') ? [root] : root.querySelectorAll('.product[data-id]');
+        Array.prototype.forEach.call(cards, function (card) { sync(card, byId, robux); });
+      };
+      window.addEventListener('currencychange', function () { window.__syncRobuxCards(document); });
+      // Cards are drawn by many grids (home, shop, related, wishlist); catch
+      // them all as they appear instead of patching every renderer.
+      var queued = [], pending = false;
+      function flush() {
+        pending = false;
+        var list = queued; queued = [];
+        list.forEach(function (card) { if (card.isConnected) window.__syncRobuxCards(card); });
+      }
+      if (window.MutationObserver) new MutationObserver(function (muts) {
+        if (!(window.__currencyMode && window.__currencyMode() === 'robux')) return;
+        muts.forEach(function (m) {
+          var t = m.target && m.target.nodeType === 1 ? m.target : null;
+          var card = t && t.closest ? t.closest('.product[data-id]') : null;
+          if (card) { if (queued.indexOf(card) < 0) queued.push(card); }
+          else Array.prototype.forEach.call(m.addedNodes, function (n) {
+            if (n.nodeType !== 1) return;
+            if (n.matches && n.matches('.product[data-id]')) { if (queued.indexOf(n) < 0) queued.push(n); }
+            else if (n.querySelectorAll) Array.prototype.forEach.call(n.querySelectorAll('.product[data-id]'), function (c) { if (queued.indexOf(c) < 0) queued.push(c); });
+          });
+        });
+        if (queued.length && !pending) { pending = true; (window.requestAnimationFrame || setTimeout)(flush); }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { window.__syncRobuxCards(document); });
+      else window.__syncRobuxCards(document);
+    })();
+
+    (function () {
       // Best-effort mirror of a wishlist add/remove into wishlist_items, so
       // it's visible to anything running outside the buyer's own browser
       // (a sale-price update deciding who to notify, say) - localStorage
