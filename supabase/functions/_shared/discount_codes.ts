@@ -58,15 +58,17 @@ export async function mintOneTimeCoupon(
 export async function mintBundleDeal(
   // deno-lint-ignore no-explicit-any
   admin: any,
-  opts: { slugs: string[]; itemPct: number; bundlePct: number; source: string; email?: string | null; userId?: string | null; expiresInDays?: number },
+  opts: { slugs: string[]; itemPct: number; bundlePct: number; source: string; email?: string | null; userId?: string | null; expiresInDays?: number; expiresInSeconds?: number; orderId?: string | null },
 ): Promise<string | null> {
   if (!opts.slugs.length) return null;
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   let token = "";
   for (let i = 0; i < 20; i++) token += alphabet[Math.floor(Math.random() * alphabet.length)];
-  const expiresAt = opts.expiresInDays ? new Date(Date.now() + opts.expiresInDays * 86_400_000).toISOString() : null;
+  const expiresAt = opts.expiresInSeconds
+    ? new Date(Date.now() + opts.expiresInSeconds * 1000).toISOString()
+    : opts.expiresInDays ? new Date(Date.now() + opts.expiresInDays * 86_400_000).toISOString() : null;
 
-  const { error } = await admin.from("bundle_deals").insert({
+  const row: Record<string, unknown> = {
     token,
     slugs: opts.slugs,
     item_pct: opts.itemPct,
@@ -75,7 +77,9 @@ export async function mintBundleDeal(
     email: opts.email || null,
     user_id: opts.userId || null,
     expires_at: expiresAt,
-  });
+  };
+  if (opts.orderId) row.order_id = opts.orderId;
+  const { error } = await admin.from("bundle_deals").insert(row);
   if (error) { console.error("[discount_codes] failed to mint bundle deal:", error); return null; }
   return token;
 }

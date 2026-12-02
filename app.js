@@ -3196,12 +3196,25 @@
         // is only the preview; the server prices the order again.
         var slugOf = function (i) { return String(i.crossSellSlug || i.id).replace(/--addons$/, '').replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); };
         var pcts = window.__bundlePctMap ? window.__bundlePctMap(list.map(slugOf)) : {};
+        var dealNow = Date.now(), present = {};
+        list.forEach(function (i) { present[slugOf(i)] = true; });
         list.forEach(function (i) {
           var id = String(i.id), slug = slugOf(i), p = byId[slug];
           delete i.bundlePct;
           if (p && id.indexOf('--') === -1 && pcts[slug] > 0) {
             var bp = Math.round(p.priceNum * (1 - pcts[slug] / 100) * 100) / 100;
             if (bp < i.price) { i.price = bp; i.bundlePct = pcts[slug]; }
+          }
+          // "Build more for less" lines (success page): the price their saved token gets at
+          // checkout while it lasts; the all-of-them price only while every product of that
+          // offer is still in the cart, like priceItems on the server.
+          if (i.deal) {
+            if (!(i.deal.until > dealNow) || id.indexOf('--') !== -1) delete i.deal;
+            else {
+              var allIn = i.deal.all != null && Array.isArray(i.deal.slugs) && i.deal.slugs.every(function (sl) { return present[sl]; });
+              var dp = allIn ? i.deal.all : i.deal.each;
+              if (dp != null && dp < i.price) i.price = dp;
+            }
           }
           // The pre-discount price (bundle or sale), shown crossed out next to the line price.
           var was = p && id.indexOf('--') === -1 ? Math.max(Number(p.was) || 0, p.priceNum) : 0;
@@ -8862,103 +8875,186 @@
           });
       }
 
-      // "Build more for less" - same genre-matched, floor-checked discount
-      // shape as the checkout cross-sell, but keyed off what was just
-      // bought instead of what's in the cart, and with a bundle_deals
-      // token instead of a per-line flag (this isn't the same checkout
-      // request any more - the buyer already paid once, adding these is a
-      // brand new order). Selecting/deselecting cards live-updates whether
-      // the bigger bundle discount is still on offer, since bundle_pct
-      // only applies server-side if EVERY offered slug ends up in the cart.
+      // "Build more for less": products like the ones just bought, from
+      // get-post-purchase-upsell. Each one is 25% off (a bundle_deals token
+      // that lasts 3 days), and "Buy all for 50% off" takes every one of them
+      // at half price. That second offer only exists while this page is open:
+      // the server keeps it alive on a one-minute heartbeat from here, voids it
+      // when the page is left (a reload counts), never offers it twice for the
+      // same order, and only hands out its token when the button is pressed
+      // (then there are 30 minutes to pay). The page says so next to the button.
       function renderPostPurchaseUpsell(allResell) {
         var section = document.getElementById('upsellSection');
         var grid = document.getElementById('upsellGrid');
         if (!section || !grid || !window.coldSupabase) return;
+        var ref = sessionId ? { sessionId: sessionId } : { orderId: robuxOrderIdParam };
+        function call(action) {
+          return window.coldSupabase.functions.invoke('get-post-purchase-upsell', { body: Object.assign({ action: action }, ref) })
+            .then(function (res) { return (res && res.data) || {}; });
+        }
         function resellUsd(p) { return p.resellPrice != null ? p.resellPrice : Math.round((p.priceNum || 0) * 3); }
-        window.coldSupabase.functions.invoke('get-post-purchase-upsell', { body: sessionId ? { sessionId: sessionId } : { orderId: robuxOrderIdParam } })
-          .then(function (res) {
-            var data = res && res.data;
-            if (!data || !data.ok || !data.items || !data.items.length) return;
+        // Card, PayPal and crypto checkouts take these deals; Robux pays its own fixed prices.
+        function money2(n) { return window.__fiat ? window.__fiat(n) : ('$' + Number(n).toFixed(2)); }
+        var CLOCK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+        var TICK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
 
-            // The just-completed order was all resell licences -> only offer
-            // resell licences of other relevant products, at the resell
-            // price, added as resell. No bundle discount (resell licences
-            // never carry the cross-sell/bundle discount).
-            var items = data.items;
-            if (allResell) {
-              var cat = window.__CATALOG || [];
-              items = items.map(function (it) {
-                var p = cat.filter(function (c) { return c.id === it.slug; })[0];
-                if (!p || !p.resell) return null;
-                var rp = resellUsd(p);
-                return { slug: it.slug, title: it.title, image: it.image, priceUsd: rp, itemPriceUsd: rp, bundlePriceUsd: rp, resell: true };
-              }).filter(Boolean);
-              if (!items.length) return;
+        call('offer').then(function (data) {
+          if (!data.ok || !data.items || !data.items.length) return;
+
+          // The just-completed order was all resell licences -> only offer
+          // resell licences of other relevant products, at the resell
+          // price, added as resell. No discounts (resell licences never
+          // carry the cross-sell/bundle discount).
+          var items = data.items;
+          if (allResell) {
+            var cat = window.__CATALOG || [];
+            items = items.map(function (it) {
+              var p = cat.filter(function (c) { return c.id === it.slug; })[0];
+              if (!p || !p.resell) return null;
+              var rp = resellUsd(p);
+              return { slug: it.slug, title: it.title, image: it.image, priceUsd: rp, itemPriceUsd: rp, bundlePriceUsd: rp, resell: true };
+            }).filter(Boolean);
+            if (!items.length) return;
+          }
+          var all = (!allResell && data.all) || { state: 'none' };
+          var claimedFor = 0; // set once "Buy all" has its token: leaving the page then is the point
+
+          section.hidden = false;
+          var subEl2 = document.getElementById('upsellSub');
+          if (subEl2) subEl2.textContent = allResell
+            ? 'Resell licences for other products like the ones you just picked up.'
+            : 'More like what you just picked up, each ' + data.itemPct + '% off.';
+          var selected = {};
+          var dealEl = document.getElementById('upsellDeal');
+          var addSelBtn = document.getElementById('upsellAddAll');
+          var noteEl = document.getElementById('upsellNote');
+
+          function paintRows() {
+            grid.innerHTML = items.map(function (it) {
+              var on = !!selected[it.slug];
+              var metaHtml = it.resell
+                ? '<strong class="tu-now">' + money2(it.itemPriceUsd) + '</strong> <span class="tu-off">Resell licence</span>'
+                : '<span class="tu-was">' + money2(it.priceUsd) + '</span> <strong class="tu-now">' + money2(it.itemPriceUsd) + '</strong> <span class="tu-off">' +
+                  Math.round((1 - it.itemPriceUsd / it.priceUsd) * 100) + '% off</span>';
+              return '<div class="dash-card glass dl-item tu-item' + (on ? ' is-in' : '') + '" data-slug="' + esc(it.slug) + '">' +
+                '<div class="dl-top">' +
+                  '<span class="dl-thumb" style="background-image:url(\'' + window.imgUrl(it.image) + '\')"></span>' +
+                  '<div class="dl-info"><div class="dl-name">' + esc(it.title) + '</div><div class="dl-meta">' + metaHtml + '</div></div>' +
+                  '<div class="dl-actions"><button class="btn ' + (on ? 'btn-tinted tu-added' : 'btn-ghost') + ' tu-toggle" type="button" data-slug="' + esc(it.slug) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+                    (on ? TICK + '<span>Added</span>' : '<span>Add</span>') + '</button></div>' +
+                '</div></div>';
+            }).join('');
+            var n = items.filter(function (it) { return selected[it.slug]; }).length;
+            if (addSelBtn) {
+              addSelBtn.disabled = !n;
+              addSelBtn.textContent = n ? ('Add ' + n + ' to cart') : 'Add selected to cart';
             }
+            if (noteEl) noteEl.textContent = allResell ? (n + ' of ' + items.length + ' selected.')
+              : (n ? (n + ' selected, ' + data.itemPct + '% off each.') : 'Pick any of them at ' + data.itemPct + '% off each.');
+          }
 
-            section.hidden = false;
-            var subEl2 = document.getElementById('upsellSub');
-            if (subEl2 && allResell) subEl2.textContent = 'Resell licences for other products like the ones you just picked up.';
-            var selected = {}; items.forEach(function (it) { selected[it.slug] = true; });
-            function money2(n) { return window.__money ? window.__money(n) : ('$' + n.toFixed(2)); }
-            function paint() {
-              var selCount = Object.keys(selected).filter(function (s) { return selected[s]; }).length;
-              var allSelected = selCount === items.length;
-              grid.innerHTML = items.map(function (it) {
-                var checked = !!selected[it.slug];
-                var pct = it.resell ? 0 : (allSelected ? (data.itemPct + data.bundlePct) : data.itemPct);
-                var price = it.resell ? it.itemPriceUsd : (allSelected ? it.bundlePriceUsd : it.itemPriceUsd);
-                var metaHtml = it.resell
-                  ? '<strong class="tu-now">' + money2(price) + '</strong> <span class="tu-off">Resell licence</span>'
-                  : '<span class="tu-was">' + money2(it.priceUsd) + '</span> <strong class="tu-now">' + money2(price) + '</strong> <span class="tu-off">' + pct + '% off</span>';
-                return '<div class="dash-card glass dl-item tu-item' + (checked ? ' is-in' : '') + '" data-slug="' + esc(it.slug) + '">' +
-                  '<div class="dl-top">' +
-                    '<span class="dl-thumb" style="background-image:url(\'' + window.imgUrl(it.image) + '\')"></span>' +
-                    '<div class="dl-info">' +
-                      '<div class="dl-name">' + esc(it.title) + '</div>' +
-                      '<div class="dl-meta">' + metaHtml + '</div>' +
-                    '</div>' +
-                    '<div class="dl-actions">' +
-                      '<button class="btn ' + (checked ? 'btn-ghost' : 'btn-primary') + ' tu-toggle" type="button" data-slug="' + esc(it.slug) + '">' + (checked ? 'Remove' : 'Add') + '</button>' +
-                    '</div>' +
-                  '</div>' +
-                  '</div>';
-              }).join('');
-              var noteEl = document.getElementById('upsellNote');
-              if (noteEl) {
-                noteEl.textContent = allResell
-                  ? (selCount + ' of ' + items.length + ' selected.')
-                  : (allSelected
-                    ? ('All ' + items.length + ' selected - ' + (data.itemPct + data.bundlePct) + '% off each.')
-                    : (selCount + ' of ' + items.length + ' selected - ' + data.itemPct + '% off each (select all ' + items.length + ' for ' + (data.itemPct + data.bundlePct) + '% off).'));
+          function paintDeal() {
+            if (!dealEl) return;
+            if (all.state === 'none') { dealEl.hidden = true; return; }
+            dealEl.hidden = false;
+            var list = items.reduce(function (s, it) { return s + it.priceUsd; }, 0);
+            var deal = items.reduce(function (s, it) { return s + it.bundlePriceUsd; }, 0);
+            var pct = list > 0 ? Math.round((1 - deal / list) * 100) : all.pct;
+            if (pct >= all.pct - 0.5) pct = all.pct;
+            if (all.state === 'ended') {
+              dealEl.className = 'tu-deal is-ended';
+              dealEl.innerHTML = '<div class="tu-deal-main"><div class="tu-deal-head"><span class="tu-deal-title">The ' + all.pct + '% offer on all ' + items.length + ' has ended</span></div>' +
+                '<p class="tu-deal-note">' + CLOCK + '<span>It was only available while this page was open. Each product above is still ' + data.itemPct + '% off.</span></p></div>';
+              return;
+            }
+            var claimed = all.state === 'claimed';
+            dealEl.className = 'tu-deal' + (claimed ? ' is-claimed' : '');
+            dealEl.innerHTML =
+              '<div class="tu-deal-main">' +
+                '<div class="tu-deal-head"><span class="tu-deal-badge">' + pct + '% off</span><span class="tu-deal-title">All ' + items.length + ' together</span></div>' +
+                '<div class="tu-deal-price"><s>' + money2(list) + '</s><strong>' + money2(deal) + '</strong><span>you save ' + money2(list - deal) + '</span></div>' +
+                '<p class="tu-deal-note">' + CLOCK + '<span>' + (claimed
+                  ? 'Saved for you until ' + new Date(all.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Finish checkout before then.'
+                  : '<strong>Only on this page.</strong> Leave or refresh it and this offer is gone for good.') + '</span></p>' +
+              '</div>' +
+              '<button class="btn btn-primary tu-deal-btn" type="button" id="upsellBuyAll">' + (claimed ? 'Go to checkout' : 'Buy all for ' + pct + '% off') + '</button>';
+          }
+
+          function putInCart(list, token, dealFor) {
+            var cart = [];
+            try { cart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || []; } catch (e) {}
+            list.forEach(function (it) {
+              var cid = it.resell ? (it.slug + '--resell') : it.slug;
+              var line = cart.filter(function (c) { return c.id === cid; })[0];
+              if (!line) {
+                line = { id: cid, title: it.title, price: it.priceUsd, image: window.imgUrl(it.image), tag: '', licence: it.resell ? 'resell' : 'standard', qty: 1 };
+                cart.push(line);
               }
-            }
-            paint();
-            grid.addEventListener('click', function (e) {
-              var btn = e.target.closest('.tu-toggle'); if (!btn) return;
-              var slug = btn.getAttribute('data-slug');
-              selected[slug] = !selected[slug];
-              paint();
+              // The price the saved token gets at checkout, shown in the cart and
+              // checkout while it lasts (see __coldRepriceCart).
+              if (dealFor) line.deal = dealFor(it);
             });
-            var addAllBtn = document.getElementById('upsellAddAll');
-            if (addAllBtn) addAllBtn.addEventListener('click', function () {
-              var chosen = items.filter(function (it) { return selected[it.slug]; });
-              if (!chosen.length) return;
-              try {
-                var cart = [];
-                try { cart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || []; } catch (e) {}
-                chosen.forEach(function (it) {
-                  var cid = it.resell ? (it.slug + '--resell') : it.slug;
-                  if (cart.some(function (c) { return c.id === cid; })) return;
-                  cart.push({ id: cid, title: it.title, price: it.priceUsd, image: window.imgUrl(it.image), tag: '', licence: it.resell ? 'resell' : 'standard', qty: 1 });
-                });
-                localStorage.setItem('coldd_cart_v1', JSON.stringify(cart));
-                if (!allResell) localStorage.setItem('coldd_bundle_token', data.token);
-                window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'upsell' } }));
-              } catch (e) {}
+            if (window.__coldRepriceCart) cart = window.__coldRepriceCart(cart);
+            try {
+              localStorage.setItem('coldd_cart_v1', JSON.stringify(cart));
+              if (token) localStorage.setItem('coldd_bundle_token', token);
+            } catch (e) {}
+            try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'upsell' } })); } catch (e) {}
+          }
+
+          paintRows(); paintDeal();
+          grid.addEventListener('click', function (e) {
+            var btn = e.target.closest('.tu-toggle'); if (!btn) return;
+            var slug = btn.getAttribute('data-slug');
+            selected[slug] = !selected[slug];
+            paintRows();
+          });
+          if (addSelBtn) addSelBtn.addEventListener('click', function () {
+            var chosen = items.filter(function (it) { return selected[it.slug]; });
+            if (!chosen.length) return;
+            var until = Date.parse(data.tokenExpiresAt) || (Date.now() + 3 * 86400000);
+            putInCart(chosen, allResell ? null : data.token, allResell ? null : function (it) { return { each: it.itemPriceUsd, until: until }; });
+            if (all.state === 'claimed') claimedFor = Date.now();
+            location.href = '/checkout';
+          });
+          if (dealEl) dealEl.addEventListener('click', function (e) {
+            var btn = e.target.closest('#upsellBuyAll'); if (!btn) return;
+            btn.disabled = true; btn.textContent = 'Saving your deal…';
+            call('claim').then(function (res) {
+              if (!res.ok || !res.token) { all.state = 'ended'; paintDeal(); return; }
+              all.state = 'claimed'; all.expiresAt = res.expiresAt; claimedFor = Date.now();
+              var until = Date.parse(res.expiresAt) || (Date.now() + 30 * 60000);
+              var slugs = res.slugs || items.map(function (it) { return it.slug; });
+              putInCart(items, res.token, function (it) { return { each: it.itemPriceUsd, all: it.bundlePriceUsd, slugs: slugs, until: until }; });
               location.href = '/checkout';
-            });
-          }).catch(function () {});
+            }).catch(function () { btn.disabled = false; btn.textContent = 'Try again'; });
+          });
+
+          // Keep the page-only offer alive while this page is open, and end it
+          // when the page is left.
+          if (all.state !== 'active') return;
+          var timer = setInterval(function () {
+            call('ping').then(function (res) {
+              if (res.state && res.state !== 'active' && all.state === 'active') { all.state = res.state; clearInterval(timer); paintDeal(); }
+            }).catch(function () {});
+          }, (all.pingSeconds || 60) * 1000);
+          function leave() {
+            if (claimedFor || all.state !== 'active') return;
+            all.state = 'ended'; clearInterval(timer);
+            try {
+              var c = window.coldSupabase, key = c.supabaseKey;
+              var base = (c.functions && c.functions.url) || (c.supabaseUrl + '/functions/v1');
+              fetch(base + '/get-post-purchase-upsell', {
+                method: 'POST', keepalive: true,
+                headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + key },
+                body: JSON.stringify(Object.assign({ action: 'leave' }, ref))
+              }).catch(function () {});
+            } catch (e) {}
+          }
+          window.addEventListener('pagehide', leave);
+          // Back from another page out of the browser's page cache: the offer was ended on the way out.
+          window.addEventListener('pageshow', function (e) { if (e.persisted && !claimedFor) paintDeal(); });
+        }).catch(function () {});
       }
 
       var resellerOverlay = document.getElementById('resellerOverlay');
