@@ -13,6 +13,16 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/private/cdn-lib.php';
 
+// coldd.dev may read the download by script (still only with a valid signed link), so the
+// site can tell the buyer "Download complete" once the file is saved. Error replies carry
+// the header too, so the page can show the real message.
+$origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+if ($origin === 'https://coldd.dev' || $origin === 'https://www.coldd.dev') {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Access-Control-Expose-Headers: Content-Length, Content-Disposition');
+    header('Vary: Origin');
+}
+
 $cfg = cdn_cfg();
 $secret = (string)($cfg['secret'] ?? '');
 $privRoot = rtrim((string)($cfg['private_root'] ?? dirname(__DIR__) . '/private/files'), '/');

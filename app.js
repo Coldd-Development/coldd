@@ -246,6 +246,104 @@
       else window.__syncRobuxCards(document);
     })();
 
+    // Small notice in the top-right corner that slides in and leaves by itself after a
+    // few seconds (a thin bar shows the time left). window.__coldToast(title, detail, ms).
+    window.__coldToast = (function () {
+      var box = null;
+      var TICK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+      var DOWN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+      function ensure() {
+        if (box && box.isConnected) return box;
+        if (!document.getElementById('cold-toast-css')) {
+          var css = document.createElement('style');
+          css.id = 'cold-toast-css';
+          css.textContent =
+            '.cold-toasts{position:fixed;top:calc(env(safe-area-inset-top,0px) + 84px);right:16px;z-index:10001;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}' +
+            '.cold-toast{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(360px,calc(100vw - 32px));padding:12px 18px 12px 12px;border-radius:14px;' +
+            'background:var(--bg-2,#191b21);border:1px solid var(--hairline,rgba(255,255,255,.09));box-shadow:0 18px 40px -16px rgba(0,0,0,.65);color:var(--fg,#f4f6f9);' +
+            'transform:translateX(24px);opacity:0;transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .26s ease}' +
+            '.cold-toast.in{transform:none;opacity:1}' +
+            '.cold-toast.out{transform:translateX(24px);opacity:0}' +
+            '.cold-toast-ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(34,197,94,.14);color:#22c55e}' +
+            '.cold-toast.is-info .cold-toast-ic{background:rgba(255,255,255,.08);color:var(--fg,#f4f6f9)}' +
+            '.cold-toast-txt{min-width:0}' +
+            '.cold-toast-t{font-size:14px;font-weight:700;line-height:1.3}' +
+            '.cold-toast-d{font-size:12.5px;color:var(--fg-3,#8b93a1);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:290px}' +
+            '.cold-toast-bar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:#22c55e;opacity:.55;transform-origin:left;animation:coldToastBar linear forwards}' +
+            '.cold-toast.is-info .cold-toast-bar{background:var(--fg-3,#8b93a1)}' +
+            '@keyframes coldToastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}' +
+            '@media (max-width:600px){.cold-toasts{top:calc(env(safe-area-inset-top,0px) + 72px);right:12px;left:12px;align-items:stretch}.cold-toast{width:auto;max-width:none}}' +
+            '@media (prefers-reduced-motion:reduce){.cold-toast,.cold-toast.out{transform:none;transition:opacity .2s}.cold-toast-bar{display:none}}';
+          document.head.appendChild(css);
+        }
+        box = document.createElement('div');
+        box.className = 'cold-toasts';
+        box.setAttribute('role', 'status');
+        box.setAttribute('aria-live', 'polite');
+        document.body.appendChild(box);
+        return box;
+      }
+      return function (title, detail, ms, kind) {
+        ms = ms || 4500;
+        var t = document.createElement('div');
+        t.className = 'cold-toast' + (kind === 'info' ? ' is-info' : '');
+        t.innerHTML = '<span class="cold-toast-ic">' + (kind === 'info' ? DOWN : TICK) + '</span><div class="cold-toast-txt"><div class="cold-toast-t"></div><div class="cold-toast-d"></div></div><span class="cold-toast-bar"></span>';
+        t.querySelector('.cold-toast-t').textContent = title;
+        var d = t.querySelector('.cold-toast-d');
+        if (detail) { d.textContent = detail; d.title = detail; } else d.remove();
+        t.querySelector('.cold-toast-bar').style.animationDuration = ms + 'ms';
+        ensure().appendChild(t);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { t.classList.add('in'); }); });
+        setTimeout(function () {
+          t.classList.add('out');
+          setTimeout(function () { t.remove(); if (box && !box.children.length) { box.remove(); box = null; } }, 360);
+        }, ms);
+      };
+    })();
+
+    // Saves a purchased file (dashboard, success page, add-ons) and says so in the corner.
+    // Supabase Storage links are fetched by script (their CORS allows it), so "Download
+    // complete" shows when the file is actually saved. cdn.coldd.dev links (download.php)
+    // are saved by the browser itself, which the page can't watch finish, so until
+    // download.php sends CORS headers (CDN_STREAM) the notice says the download started.
+    // Fetching by script holds the file in memory, so anything over STREAM_MAX_BYTES is
+    // handed to the browser instead.
+    (function () {
+      var CDN_STREAM = false;
+      var STREAM_MAX_BYTES = 1024 * 1024 * 1024;
+      function viaBrowser(url, name) {
+        var a = document.createElement('a');
+        a.href = url; a.rel = 'noopener';
+        document.body.appendChild(a); a.click(); a.remove();
+        window.__coldToast('Download started', name ? name + ' is saving in your browser.' : 'Your browser is saving the file.', 4500, 'info');
+      }
+      window.__coldDownload = function (url, filename) {
+        var host = '';
+        try { host = new URL(url, location.href).hostname; } catch (e) {}
+        var name = filename || '';
+        var scriptable = /\.supabase\.co$/.test(host) || (CDN_STREAM && host === 'cdn.coldd.dev');
+        if (!scriptable) { viaBrowser(url, name); return Promise.resolve(); }
+        var ctrl = window.AbortController ? new AbortController() : null;
+        return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (res) {
+          if (!res.ok) throw new Error('Download failed.');
+          var len = Number(res.headers.get('content-length')) || 0;
+          if (len > STREAM_MAX_BYTES) { if (ctrl) ctrl.abort(); throw new Error('Too big to fetch.'); }
+          return res.blob();
+        }).then(function (blob) {
+          var objectUrl = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = objectUrl; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 4000);
+          window.__coldToast('Download complete', name || 'Your file is saved.');
+        }, function (err) {
+          // A blocked or failed fetch still has a working link: hand it to the browser.
+          if (err && err.message === 'Download failed.') throw err;
+          viaBrowser(url, name);
+        });
+      };
+    })();
+
     (function () {
       // Header cart pill: its hover highlight covered the divider between the currency
       // switch and the cart (the divider sits inside the button), so the box showed a stray
@@ -5362,34 +5460,8 @@
       // URL ever visible anywhere is a blob: one, which carries THIS
       // page's own coldd.dev origin, not the signed URL's real host.
       // Files on our own CDN (cdn.coldd.dev) download straight from the link:
-      // download.php sends Content-Disposition: attachment, so the browser saves
-      // the file and stays on this page. Fetching them by script failed for
-      // every buyer ("Failed to fetch"): download.php sends no CORS header, and
-      // a blob would also hold a whole pack in memory and lose resuming.
-      function openDownloadLink(url) {
-        var a = document.createElement('a');
-        a.href = url; a.rel = 'noopener';
-        document.body.appendChild(a); a.click(); a.remove();
-      }
-      function triggerFileDownload(url, filename) {
-        var host = '';
-        try { host = new URL(url, location.href).hostname; } catch (e) {}
-        if (!/\.supabase\.co$/.test(host)) { openDownloadLink(url); return Promise.resolve(); }
-        return fetch(url).then(function (res) {
-          if (!res.ok) throw new Error('Download failed.');
-          return res.blob();
-        }).then(function (blob) {
-          var objectUrl = URL.createObjectURL(blob);
-          var a = document.createElement('a');
-          a.href = objectUrl; a.download = filename || '';
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 4000);
-        }, function (err) {
-          // A blocked or failed fetch still has a working link: open it directly.
-          if (err && err.message === 'Download failed.') throw err;
-          openDownloadLink(url);
-        });
-      }
+      // Saving the file and the corner notice: window.__coldDownload (top of app.js).
+      function triggerFileDownload(url, filename) { return window.__coldDownload(url, filename); }
       function requestDownload(slug, btn) {
         // Swap only the label span's text when present (icon buttons like
         // .dp-btn), so a loading/error state doesn't wipe out the icon by
@@ -8458,34 +8530,8 @@
       // URL ever visible anywhere is a blob: one, which carries THIS
       // page's own coldd.dev origin, not the signed URL's real host.
       // Files on our own CDN (cdn.coldd.dev) download straight from the link:
-      // download.php sends Content-Disposition: attachment, so the browser saves
-      // the file and stays on this page. Fetching them by script failed for
-      // every buyer ("Failed to fetch"): download.php sends no CORS header, and
-      // a blob would also hold a whole pack in memory and lose resuming.
-      function openDownloadLink(url) {
-        var a = document.createElement('a');
-        a.href = url; a.rel = 'noopener';
-        document.body.appendChild(a); a.click(); a.remove();
-      }
-      function triggerFileDownload(url, filename) {
-        var host = '';
-        try { host = new URL(url, location.href).hostname; } catch (e) {}
-        if (!/\.supabase\.co$/.test(host)) { openDownloadLink(url); return Promise.resolve(); }
-        return fetch(url).then(function (res) {
-          if (!res.ok) throw new Error('Download failed.');
-          return res.blob();
-        }).then(function (blob) {
-          var objectUrl = URL.createObjectURL(blob);
-          var a = document.createElement('a');
-          a.href = objectUrl; a.download = filename || '';
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 4000);
-        }, function (err) {
-          // A blocked or failed fetch still has a working link: open it directly.
-          if (err && err.message === 'Download failed.') throw err;
-          openDownloadLink(url);
-        });
-      }
+      // Saving the file and the corner notice: window.__coldDownload (top of app.js).
+      function triggerFileDownload(url, filename) { return window.__coldDownload(url, filename); }
 
       var itemsEl = document.getElementById('successItems');
       var titleEl = document.getElementById('successTitle');
