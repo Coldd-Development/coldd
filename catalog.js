@@ -541,7 +541,10 @@
 
     if (fiatBtn) fiatBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      mode = 'fiat'; apply();
+      // Coming from Robux, a tap on the currency only switches back to it. The list opens
+      // on a tap while the currency is already selected, or on the arrow at any time.
+      var onArrow = !!(e.target && e.target.closest && e.target.closest('svg'));
+      if (mode !== 'fiat') { mode = 'fiat'; apply(); if (!onArrow) return; }
       menu && menu.hidden ? openMenu() : closeMenu();
     });
     if (robuxBtn) robuxBtn.addEventListener('click', function () { mode = 'robux'; apply(); closeMenu(); });

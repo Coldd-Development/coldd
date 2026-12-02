@@ -247,6 +247,22 @@
     })();
 
     (function () {
+      // Header cart pill: its hover highlight covered the divider between the currency
+      // switch and the cart (the divider sits inside the button), so the box showed a stray
+      // line at its left edge. On desktop (where the divider shows) the highlight starts
+      // just after it. Below 1101px the divider is hidden and the old highlight is right.
+      if (document.getElementById('cart-fab-hover-css')) return;
+      var css = document.createElement('style');
+      css.id = 'cart-fab-hover-css';
+      css.textContent = '@media (min-width:1101px){' +
+        '.cart-fab:hover{background:transparent}' +
+        '.cart-fab::before{content:"";position:absolute;top:0;bottom:0;left:14px;right:4px;border-radius:10px;background:rgba(255,255,255,.06);opacity:0;transition:opacity .2s cubic-bezier(.2,.8,.2,1);pointer-events:none}' +
+        '.cart-fab:hover::before,.cart-fab:focus-visible::before{opacity:1}' +
+        '.cart-fab-total{position:relative}}';
+      document.head.appendChild(css);
+    })();
+
+    (function () {
       // Wishlist heart on every product card (home, shop, related products), so
       // saving something no longer needs a trip to its product page. Same store
       // as the product page's button: localStorage coldd_wish_v1, mirrored to
