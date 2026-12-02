@@ -3063,13 +3063,24 @@
       function save() {
         // Bundle prices depend on what else is in the cart, so re-derive them on every change.
         if (window.__coldRepriceCart) window.__coldRepriceCart(cart);
+        stampRobux();
         try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) {}
         try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'drawer' } })); } catch (_) {}
       }
-      window.addEventListener('coldd:cart-sync', function (e) {
-        if (e.detail && e.detail.source === 'drawer') return;
+      function reloadCart() {
         try { cart = normalizeCart(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (_) { cart = []; }
         updateBadge(); renderCart();
+      }
+      window.addEventListener('coldd:cart-sync', function (e) {
+        if (e.detail && e.detail.source === 'drawer') return;
+        reloadCart();
+      });
+      // Another tab changed the cart (a purchase emptied it on /success, or an
+      // item was added there). Product pages open in new tabs, so a tab left
+      // open on the shop kept the bought items in memory and wrote them back
+      // into the cart with its next Add to cart.
+      window.addEventListener('storage', function (e) {
+        if (e.key === KEY || e.key === null) reloadCart();
       });
       function money(n) { return window.__money ? window.__money(n) : ('$' + n); }
       function count() { return cart.reduce(function (s, i) { return s + i.qty; }, 0); }
@@ -3142,15 +3153,28 @@
         }
         return ' <s class="ci-was">' + txt + '</s>';
       }
+      // One line's Robux price, the way create-robux-order charges it: the
+      // product's own robux_price, else the flat conversion of its price.
+      // The total used to fall back to converting the WHOLE cart's USD the
+      // moment one line had no robux_price, so the mini cart could read
+      // R$ 479 for a R$ 1,600 pack.
+      function lineRobux(i) {
+        if (i.addonOnly) return 0;
+        var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
+        return rbx != null ? rbx : Math.round((Number(i.price) || 0) * ROBUX_PER_USD_FALLBACK);
+      }
+      // Kept on each saved line so the inline script on every page can show the
+      // right Robux total before this file has loaded.
+      function stampRobux(list) {
+        if (!window.__CATALOG_OK) return;
+        (list || cart).forEach(function (i) { i.rbx = Math.round(lineRobux(i)); });
+      }
+      window.__coldStampCart = stampRobux;
       function subtotalMoney() {
         if (window.__currencyMode && window.__currencyMode() === 'robux') {
-          var total = 0, allPriced = true;
-          cart.forEach(function (i) {
-            var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
-            if (rbx == null) { allPriced = false; return; }
-            total += rbx * i.qty;
-          });
-          if (allPriced) return 'R$ ' + Math.round(total + addonsRobux()).toLocaleString('en-US');
+          var total = 0;
+          cart.forEach(function (i) { total += lineRobux(i) * i.qty; });
+          return 'R$ ' + Math.round(total + addonsRobux()).toLocaleString('en-US');
         }
         return money(subtotal() + addonsUsd());
       }
@@ -3301,6 +3325,11 @@
         if (fab) fab.classList.toggle('has-items', c > 0);
       }
       window.addEventListener('currencychange', function () { updateBadge(); renderCart(); });
+      // Replace the inline script's early estimate straight away, before the
+      // product page code below runs (an error there used to leave it showing).
+      stampRobux();
+      try { if (cart.length) localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) {}
+      updateBadge();
       function clearCart() { cart = []; save(); updateBadge(); renderCart(); }
       function add(item) {
         var productSlug = String(item.id || '').replace(/--(resell|bundle|crosssell|addons)$/, '');
@@ -6447,6 +6476,7 @@
       function save(c) {
         // Bundle prices depend on what else is in the cart, so re-derive them on every change.
         if (window.__coldRepriceCart) window.__coldRepriceCart(c);
+        if (window.__coldStampCart) window.__coldStampCart(c);
         try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch (e) {}
         scheduleCartSnapshot();
         try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'checkout' } })); } catch (e) {}
@@ -6462,6 +6492,16 @@
       window.addEventListener('coldd:cart-sync', function (e) {
         if (e.detail && e.detail.source === 'checkout') return;
         cart = load();
+        render();
+      });
+      // Another tab changed the cart: re-read it without writing back (two tabs
+      // writing on each other's storage events could ping-pong).
+      window.addEventListener('storage', function (e) {
+        if (e.key !== CART_KEY && e.key !== null) return;
+        try {
+          var c = JSON.parse(localStorage.getItem(CART_KEY) || '[]') || [];
+          cart = (window.__coldRepriceCart ? window.__coldRepriceCart(c) : c).map(function (i) { i.qty = 1; return i; });
+        } catch (err) { cart = []; }
         render();
       });
 
@@ -8372,6 +8412,10 @@
       if (!robuxOrderIdParam) robuxOrderIdParam = paypalOrderIdParam || cryptoOrderIdParam;
 
       try { localStorage.setItem('coldd_cart_v1', '[]'); } catch (e) {}
+      // The cart drawer on this page read the cart before it was emptied: make
+      // it re-read, or the bought items stayed in the drawer and the next save
+      // from it wrote them back into the cart.
+      try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'success' } })); } catch (e) {}
       window.dispatchEvent(new Event('currencychange'));
 
       function renderItems(items) {
