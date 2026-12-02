@@ -16,6 +16,13 @@
 
   <link rel="stylesheet" href="/styles.css?v=adm20261201d" />
   <link rel="stylesheet" href="/admin-agency.css?v=adm20261201d" />
+  <style id="adm-row-dd">
+    /* Table rows keep their fade-in (fill-mode both), so each row is its own layer and an open
+       dropdown went under the rows after it. Lift the row with the open menu, and let the table
+       wrapper show a menu that drops below the last row instead of cutting it off. */
+    .dash-table tbody tr:has(.adm-dd.open) { position: relative; z-index: 6; }
+    .dash-tablewrap:has(.adm-dd.open) { overflow: visible; }
+  </style>
 </head>
 <body class="adm-body">
   <div class="backdrop"></div>
@@ -1814,6 +1821,7 @@
               <button type="button" class="adm-tab adm-sitemgmt-btn" data-view="staff">Staff &amp; Whitelist</button>
               <button type="button" class="adm-tab adm-sitemgmt-btn" data-view="users">Users</button>
               <button type="button" class="adm-tab adm-sitemgmt-btn" data-view="alerts">Phone alerts</button>
+              <button type="button" class="adm-tab adm-sitemgmt-btn" data-view="gst">GST</button>
               <button type="button" class="adm-tab adm-sitemgmt-btn" data-view="audit">Audit Log</button>
             </div>
 
@@ -1958,6 +1966,21 @@
               </div>
             </div>
 
+<div id="admSiteMgmtGstView" hidden>
+              <div class="adm-hp adm-sd-card">
+                <div class="dash-card-head">
+                  <h2>GST</h2>
+                  <span class="dt-badge" id="admGstState">Loading…</span>
+                </div>
+                <p class="adm-hint">Prices include GST and never change. From the start date, an Australian buyer's receipt is a tax invoice with your ABN and the GST inside the total (1/11 of what they paid); everyone else's says GST-free export, and Robux orders say neither. Leave the date empty to keep GST off. Only the owner can see or change this.</p>
+                <div class="adm-alert-grid">
+                  <label class="adm-field"><span>GST start date</span><input type="date" id="admGstStart" class="adm-input" /></label>
+                  <label class="adm-field"><span>ABN</span><input type="text" inputmode="numeric" maxlength="14" id="admGstAbn" class="adm-input" placeholder="11 digits" autocomplete="off" spellcheck="false" /></label>
+                </div>
+                <button class="btn btn-primary adm-btn-sm" id="admGstSave" type="button" style="margin-top:14px;">Save</button>
+                <div class="adm-edit-msg" id="admGstMsg"></div>
+              </div>
+            </div>
 <div id="admSiteMgmtAlertsView" hidden>
               <div class="adm-hp adm-sd-card">
                 <div class="dash-card-head">

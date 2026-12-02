@@ -11484,7 +11484,47 @@
     $('admSiteMgmtUsersView').hidden = view !== 'users';
     $('admSiteMgmtAuditView').hidden = view !== 'audit';
     $('admSiteMgmtAlertsView').hidden = view !== 'alerts';
+    var gstView = $('admSiteMgmtGstView'); if (gstView) gstView.hidden = view !== 'gst';
     if (view === 'alerts') loadAlerts();
+    if (view === 'gst') loadGst();
+  });
+
+  /* ---- GST (Site Management) ----
+     gst_settings holds the GST start date and the ABN (owner-only, finance_allowed()). The
+     payment functions read them: from the start date an Australian buyer's order carries
+     gst_aud and a tax invoice, everyone else's a GST-free export line (_shared/gst.ts). */
+  function gstMsg(text, ok) { var m = $('admGstMsg'); if (m) { m.textContent = text || ''; m.className = 'adm-edit-msg' + (text ? (ok ? ' ok' : ' err') : ''); } }
+  function gstBadge(row) {
+    var b = $('admGstState'); if (!b) return;
+    var today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+    var on = row && row.gst_start_date && row.gst_start_date <= today;
+    b.className = 'dt-badge ' + (on ? 'ok' : row && row.gst_start_date ? 'warn' : '');
+    b.textContent = on ? 'Charging GST' : row && row.gst_start_date ? 'Starts ' + row.gst_start_date : 'Off';
+  }
+  function loadGst() {
+    gstMsg('');
+    window.coldSupabase.from('gst_settings').select('gst_start_date, abn').eq('id', 1).maybeSingle().then(function (res) {
+      if (res.error || !res.data) { gstBadge(null); $('admGstState').textContent = 'Owner only'; gstMsg('Only the owner can see or change the GST settings.'); $('admGstSave').disabled = true; return; }
+      $('admGstSave').disabled = false;
+      $('admGstStart').value = res.data.gst_start_date || '';
+      $('admGstAbn').value = res.data.abn || '';
+      gstBadge(res.data);
+    });
+  }
+  var gstSaveBtn = $('admGstSave');
+  if (gstSaveBtn) gstSaveBtn.addEventListener('click', function () {
+    var start = $('admGstStart').value || null;
+    var abn = String($('admGstAbn').value || '').replace(/\D/g, '') || null;
+    if (abn && abn.length !== 11) { gstMsg('An ABN has 11 digits.'); return; }
+    if (start && !abn) { gstMsg('Add your ABN before turning GST on: tax invoices must show it.'); return; }
+    gstSaveBtn.disabled = true; gstMsg('');
+    window.coldSupabase.from('gst_settings').update({ gst_start_date: start, abn: abn, updated_at: new Date().toISOString() }).eq('id', 1).select('gst_start_date, abn').maybeSingle().then(function (res) {
+      gstSaveBtn.disabled = false;
+      if (res.error || !res.data) { gstMsg('Could not save. Only the owner can change the GST settings.'); return; }
+      gstBadge(res.data);
+      gstMsg('Saved.', true);
+      logAudit('Set GST ' + (start ? 'start date to ' + start : 'off') + (abn ? ', ABN on file' : ''));
+    });
   });
 
   /* ---- Phone alerts (Site Management) ----
