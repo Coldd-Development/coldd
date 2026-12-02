@@ -7124,7 +7124,6 @@
         var disc = computeDiscount(sub);
         var total = Math.max(0, sub - disc);
         var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
-        set('coSubtotal', subtotalMoney());
         // Robux mode now evaluates and combines the discount entirely in
         // Robux terms (computeRobuxDiscount, matching create-robux-order's
         // spendTierDiscountRobux) rather than converting a USD figure -
@@ -7133,22 +7132,31 @@
         var useRobux = robuxMode && cart.length > 0;
         var rbxSub = useRobux ? robuxSubtotalRaw() : null;
         var rr = rbxSub != null ? computeRobuxDiscount(rbxSub) : null;
-        var discLine = document.getElementById('coDiscLine');
-        var showsDiscount = rr ? rr.discount > 0 : disc > 0;
-        if (discLine) {
-          discLine.hidden = !showsDiscount;
-          if (showsDiscount) {
-            var tierPctNow = rr ? rr.tierPct : (currentSpendTier(sub) ? currentSpendTier(sub).pct : 0);
-            var saleNow = (saleEventDiscountUsd() > 0) ? (window.__saleEvent && window.__saleEvent()) : null;
-            var dParts = [];
-            if (appliedCoupon) dParts.push(appliedCoupon.code);
-            if (saleNow) dParts.push(saleNow.label + ' ' + saleNow.pct + '%');
-            if (tierPctNow) dParts.push(tierPctNow + '%' + (dParts.length ? '' : ' off'));
-            var discLabel = dParts.length ? ('Discount (' + dParts.join(' + ') + ')') : 'Discount';
-            set('coDiscLabel', discLabel);
-            set('coDiscAmt', rr ? ('-R$ ' + rr.discount.toLocaleString('en-US')) : ('-' + fiatMoney(disc)));
-          }
+        // Subtotal is the full price of the products, before any saving. "You save" sits
+        // right under it and covers everything taken off: sale and bundle prices on the lines
+        // plus the order discount (code, sale event, spend tier), named in its label. Store
+        // credit is the buyer's own money, so it is not a saving.
+        var lineSaved = cart.reduce(function (n, i) { return n + lineSaving(i); }, 0);
+        var orderDisc = rr ? rr.discount : disc;
+        var saved = lineSaved + orderDisc;
+        set('coSubtotal', rr ? 'R$ ' + Math.round(rbxSub + lineSaved).toLocaleString('en-US') : fiatMoney(Math.round((sub + lineSaved) * 100) / 100));
+        var saveParts = [];
+        if (lineSaved > 0) saveParts.push(cart.some(function (i) { return i.bundlePct > 0 && lineSaving(i) > 0; }) ? 'bundle and sale prices' : 'sale prices');
+        if (orderDisc > 0) {
+          var tierPctNow = rr ? rr.tierPct : (currentSpendTier(sub) ? currentSpendTier(sub).pct : 0);
+          var saleNow = (saleEventDiscountUsd() > 0) ? (window.__saleEvent && window.__saleEvent()) : null;
+          if (appliedCoupon) saveParts.push(appliedCoupon.code);
+          if (saleNow) saveParts.push(saleNow.label + ' ' + saleNow.pct + '%');
+          if (tierPctNow) saveParts.push(tierPctNow + '% spend tier');
         }
+        var saveLine = document.getElementById('coSaveLine');
+        if (saveLine) {
+          saveLine.hidden = !(saved > 0);
+          set('coSaveLabel', saveParts.length ? 'You save (' + saveParts.join(' + ') + ')' : 'You save');
+          set('coSaveAmt', '-' + (rr ? 'R$ ' + Math.round(saved).toLocaleString('en-US') : fiatMoney(Math.round(saved * 100) / 100)));
+        }
+        var discLine = document.getElementById('coDiscLine');
+        if (discLine) discLine.hidden = true;
         // Tax is not currently charged on any order. The row stays hidden
         // rather than showing a permanent zero; when tax does apply, set the
         // value and unhide in one place.
@@ -7166,14 +7174,6 @@
           set('coTotal', 'R$ ' + (rr.finalTotal + addonsR).toLocaleString('en-US'));
         } else {
           set('coTotal', fiatMoney(total + addonsU));
-        }
-        // Total saved: bundle and sale prices on the lines plus the order discount. Store credit
-        // is the buyer's own money, so it is not counted. Hidden when there is nothing saved.
-        var saved = cart.reduce(function (n, i) { return n + lineSaving(i); }, 0) + (rr ? rr.discount : disc);
-        var saveLine = document.getElementById('coSaveLine');
-        if (saveLine) {
-          saveLine.hidden = !(saved > 0);
-          set('coSaveAmt', rr ? 'R$ ' + Math.round(saved).toLocaleString('en-US') : fiatMoney(Math.round(saved * 100) / 100));
         }
         // A setup add-on starts with a support ticket - say so before they pay, not after.
         var setupNote = document.getElementById('coSetupNote');
