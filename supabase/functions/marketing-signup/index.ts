@@ -8,9 +8,17 @@ import { queueEmail, drainEmailQueue } from "../_shared/email_delivery.ts";
 // "get 10% off for your email" popup (source=popup). The signup checkbox
 // (source=signup) and the checkout box (source=checkout) are
 // consent-only - they record the opt-in and mint no code. Auth is
-// optional: a signed-out visitor can claim a popup code just by typing an
-// email; a signed-in one also gets profiles.notification_prefs.promotions
+// optional; a signed-in one also gets profiles.notification_prefs.promotions
 // synced so it shows up in their own Notifications settings.
+//
+// The popup code is only revealed for an email the visitor has shown they
+// own (2026-12-02: made-up addresses were collecting codes):
+//   - signed in, and the typed email is the account's own email with
+//     profiles.email_verified (verified through coldd's emailed code; a
+//     Discord, Google or Roblox sign-up alone does not count), or
+//   - a 6-digit code emailed to the address (first call, no `verifyCode`)
+//     and sent back (second call, `verifyCode`). marketing_email_codes keeps
+//     its hash for VERIFY_MINUTES, MAX_ATTEMPTS tries, RESEND_SECONDS apart.
 //
 // Re-submitting the same email returns the SAME code it already has
 // (marketing_optins.discount_code) rather than minting a new one every
@@ -25,10 +33,24 @@ import { queueEmail, drainEmailQueue } from "../_shared/email_delivery.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { mintOneTimeCoupon } from "../_shared/discount_codes.ts";
 import { escapeHtml, sendSingle, wrapTransactionalEmail } from "../_shared/email.ts";
+import { codeEmailHtml } from "../_shared/email_design.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const DISCOUNT_PCT = 10;
 const CODE_VALID_DAYS = 14;
+const VERIFY_MINUTES = 10;
+const MAX_ATTEMPTS = 5;
+const RESEND_SECONDS = 30;
+
+function sixDigits(): string {
+  const b = new Uint32Array(1);
+  crypto.getRandomValues(b);
+  return String(b[0] % 1_000_000).padStart(6, "0");
+}
+async function sha256(v: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v));
+  return Array.from(new Uint8Array(d)).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
 
 // Emails the discount code to the address the visitor typed. Best-effort:
 // a Resend failure (or RESEND_API_KEY not set) must never fail the signup -
@@ -92,7 +114,8 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey);
 
     const ip = (req.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
-    const { data: allowed, error: rateError } = await admin.rpc('check_rate_limit', { p_key: 'marketing-signup:'+ip, p_max: 5, p_window_seconds: 3600 });
+    // Two calls per claim now (send the code, then check it), plus a resend or two.
+    const { data: allowed, error: rateError } = await admin.rpc('check_rate_limit', { p_key: 'marketing-signup:'+ip, p_max: 12, p_window_seconds: 3600 });
     if (rateError || allowed === false) return json({ ok: false, error: 'Please wait before requesting another code.' }, 429);
     const body = await req.json().catch(() => ({}));
     const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
@@ -104,11 +127,12 @@ Deno.serve(async (req: Request) => {
     // Optional session - only used to sync notification_prefs for a
     // signed-in visitor. A guest claiming a code is completely normal here.
     let userId: string | null = null;
+    let userEmail = "";
     const authHeader = req.headers.get("Authorization") ?? "";
     if (authHeader) {
       const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
       const { data: userData } = await userClient.auth.getUser();
-      if (userData?.user) userId = userData.user.id;
+      if (userData?.user) { userId = userData.user.id; userEmail = String(userData.user.email || "").toLowerCase(); }
     }
 
     // Sync the signed-in visitor's own Notifications setting so the opt-in
@@ -139,8 +163,48 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, code: null, alreadySubscribed: !!existing });
     }
 
-    // Popup path. A repeat submission re-sends the code they already have
-    // rather than minting a fresh single-use one every time.
+    // Popup path. First: does this visitor own the email?
+    let owned = false;
+    if (userId && userEmail === email) {
+      const { data: prof } = await admin.from("profiles").select("email_verified").eq("id", userId).maybeSingle();
+      owned = !!prof?.email_verified;
+    }
+    if (!owned) {
+      const typed = String(body.verifyCode || "").replace(/D/g, "");
+      const { data: pending } = await admin.from("marketing_email_codes").select("*").eq("email", email).maybeSingle();
+      if (!typed) {
+        // Send (or resend) the 6-digit code to the address.
+        if (pending && (Date.now() - new Date(pending.sent_at).getTime()) / 1000 < RESEND_SECONDS) {
+          return json({ ok: false, needsCode: true, error: "We just sent a code. Wait a moment before asking for another." }, 429);
+        }
+        const verify = sixDigits();
+        const { error: saveErr } = await admin.from("marketing_email_codes").upsert({
+          email, code_hash: await sha256(email + ":" + verify), sent_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + VERIFY_MINUTES * 60_000).toISOString(), attempts: 0,
+        });
+        if (saveErr) return json({ ok: false, error: "Could not send a code right now. Please try again." }, 500);
+        const key = "mkt-verify/" + crypto.randomUUID();
+        const sent = await queueEmail(admin, {
+          dedupe_key: key, kind: "service", category: "verification_code", recipient: email,
+          subject: "Your coldd verification code",
+          html: codeEmailHtml("Confirm your email", "Enter this code on coldd.dev to get your " + DISCOUNT_PCT + "% off code.", verify, VERIFY_MINUTES),
+        });
+        if (!sent.ok) return json({ ok: false, error: "Could not send a code to that address. Check it and try again." }, 500);
+        await drainEmailQueue(admin, key);
+        return json({ ok: true, needsCode: true });
+      }
+      if (!pending) return json({ ok: false, needsCode: true, error: "That code has expired. Send a new one." });
+      if (new Date(pending.expires_at).getTime() < Date.now()) return json({ ok: false, needsCode: true, error: "That code has expired. Send a new one." });
+      if (pending.attempts >= MAX_ATTEMPTS) return json({ ok: false, needsCode: true, error: "Too many tries. Send a new code." });
+      if ((await sha256(email + ":" + typed)) !== pending.code_hash) {
+        await admin.from("marketing_email_codes").update({ attempts: pending.attempts + 1 }).eq("email", email);
+        return json({ ok: false, needsCode: true, error: "That code is not right. Check the email and try again." });
+      }
+      await admin.from("marketing_email_codes").delete().eq("email", email);
+    }
+
+    // The email is theirs. A repeat claim gets the code it already has
+    // rather than a fresh single-use one every time.
     if (existing?.discount_code) {
       await admin.from("marketing_optins").update({ unsubscribed_at: null }).eq("email", email);
       await syncPromotions();
