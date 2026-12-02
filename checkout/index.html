@@ -15,6 +15,11 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261126v" />
+  <style id="co-settle-under-total">
+    /* The USD note sits under the order total now (it was spaced for the payment list). */
+    .co-totals .co-pay-settle { margin: 6px 0 2px; text-align: right; }
+    .co-totals .co-pay-settle[hidden] { display: none; }
+  </style>
 </head>
 <body>
   <div class="backdrop"></div>
@@ -182,11 +187,6 @@
                create-checkout-session) since most of these are region-locked
                and can't take USD at all. -->
           <button type="button" class="co-more-methods-bar" id="coMoreMethodsBtn">More payment methods</button>
-          <!-- The one honest line about what actually leaves the account.
-               Every method settles the same flat USD amount; the figures above
-               are that amount expressed in each method's own unit. -->
-          <p class="co-pay-settle" id="coPaySettle"></p>
-
           <div id="payCard" class="co-pay-panel" data-method-panel="stripe">
             <p class="co-hint">You'll complete your purchase in a secure checkout via Stripe</p>
           </div>
@@ -255,7 +255,10 @@
           </div>
           <div class="co-coupon-msg" id="coCouponMsg"></div>
           <div class="co-totals">
+            <!-- Subtotal is the full price before any saving; "You save" (sale and
+                 bundle prices plus the order discount, named in its label) comes off it. -->
             <div class="co-line"><span>Subtotal</span><span id="coSubtotal">$0</span></div>
+            <div class="co-line co-disc co-save" id="coSaveLine" hidden><span id="coSaveLabel">You save</span><span id="coSaveAmt">-$0</span></div>
             <div class="co-line" id="coAddonsLine" hidden><span>Add-ons</span><span id="coAddonsAmt">$0</span></div>
             <div class="co-line co-disc" id="coDiscLine" hidden><span id="coDiscLabel">Discount</span><span id="coDiscAmt">-$0</span></div>
             <!-- Hidden unless tax is actually charged. A permanent "Tax (est.)
@@ -263,12 +266,11 @@
                  not, which is a question raised and never answered. -->
             <div class="co-line" id="coTaxLine" hidden><span>Tax</span><span id="coTax">$0</span></div>
             <div class="co-line co-grand"><span>Order total</span><span id="coTotal">$0</span></div>
-            <div class="co-line co-disc co-save" id="coSaveLine" hidden><span>You save</span><span id="coSaveAmt">$0</span></div>
+            <!-- What actually leaves the account: every method settles the same USD amount.
+                 Shown only with card or PayPal while a non-USD currency is on screen. -->
+            <p class="co-pay-settle" id="coPaySettle" hidden></p>
             <div class="co-line co-disc" id="coCreditLine" hidden><span>Store credit</span><span id="coCreditApplied">$0</span></div>
             <div class="co-line co-grand" id="coDueLine" hidden><span>Remaining to pay</span><span id="coAmountDue">$0</span></div>
-            <!-- The settle line under the payment methods now states what is
-                 actually charged, in context and next to the choice it affects.
-                 Repeating it here said the same thing twice. -->
           </div>
           <!-- Shown only while the cart holds a setup add-on (any add-on with "setup"
                in its title): the work starts with a support ticket, not the payment. -->
@@ -545,7 +547,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261014d"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261202e" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261202f" data-then="/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
