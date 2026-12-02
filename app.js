@@ -5150,7 +5150,20 @@
       // download. Fetching it and saving the blob instead means the only
       // URL ever visible anywhere is a blob: one, which carries THIS
       // page's own coldd.dev origin, not the signed URL's real host.
+      // Files on our own CDN (cdn.coldd.dev) download straight from the link:
+      // download.php sends Content-Disposition: attachment, so the browser saves
+      // the file and stays on this page. Fetching them by script failed for
+      // every buyer ("Failed to fetch"): download.php sends no CORS header, and
+      // a blob would also hold a whole pack in memory and lose resuming.
+      function openDownloadLink(url) {
+        var a = document.createElement('a');
+        a.href = url; a.rel = 'noopener';
+        document.body.appendChild(a); a.click(); a.remove();
+      }
       function triggerFileDownload(url, filename) {
+        var host = '';
+        try { host = new URL(url, location.href).hostname; } catch (e) {}
+        if (!/\.supabase\.co$/.test(host)) { openDownloadLink(url); return Promise.resolve(); }
         return fetch(url).then(function (res) {
           if (!res.ok) throw new Error('Download failed.');
           return res.blob();
@@ -5160,6 +5173,10 @@
           a.href = objectUrl; a.download = filename || '';
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 4000);
+        }, function (err) {
+          // A blocked or failed fetch still has a working link: open it directly.
+          if (err && err.message === 'Download failed.') throw err;
+          openDownloadLink(url);
         });
       }
       function requestDownload(slug, btn) {
@@ -8228,7 +8245,20 @@
       // download. Fetching it and saving the blob instead means the only
       // URL ever visible anywhere is a blob: one, which carries THIS
       // page's own coldd.dev origin, not the signed URL's real host.
+      // Files on our own CDN (cdn.coldd.dev) download straight from the link:
+      // download.php sends Content-Disposition: attachment, so the browser saves
+      // the file and stays on this page. Fetching them by script failed for
+      // every buyer ("Failed to fetch"): download.php sends no CORS header, and
+      // a blob would also hold a whole pack in memory and lose resuming.
+      function openDownloadLink(url) {
+        var a = document.createElement('a');
+        a.href = url; a.rel = 'noopener';
+        document.body.appendChild(a); a.click(); a.remove();
+      }
       function triggerFileDownload(url, filename) {
+        var host = '';
+        try { host = new URL(url, location.href).hostname; } catch (e) {}
+        if (!/\.supabase\.co$/.test(host)) { openDownloadLink(url); return Promise.resolve(); }
         return fetch(url).then(function (res) {
           if (!res.ok) throw new Error('Download failed.');
           return res.blob();
@@ -8238,6 +8268,10 @@
           a.href = objectUrl; a.download = filename || '';
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 4000);
+        }, function (err) {
+          // A blocked or failed fetch still has a working link: open it directly.
+          if (err && err.message === 'Download failed.') throw err;
+          openDownloadLink(url);
         });
       }
 
