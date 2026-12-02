@@ -469,6 +469,21 @@
       }
 
       function buildPopup() {
+        if (!document.getElementById('mkt-verify-css')) {
+          var vcss = document.createElement('style');
+          vcss.id = 'mkt-verify-css';
+          vcss.textContent =
+            '.mkt-popup-form[hidden]{display:none}' +
+            '.mkt-popup-modal .mkt-popup-sent{font-size:14px;color:var(--fg-2);line-height:1.55;margin:0 0 4px}' +
+            '.mkt-popup-modal .mkt-popup-sent strong{color:var(--fg);font-weight:700;word-break:break-all}' +
+            '#mktPopupCode{letter-spacing:.3em;font-variant-numeric:tabular-nums;font-weight:700}' +
+            '#mktPopupCode::placeholder{letter-spacing:normal;font-weight:400}' +
+            '.mkt-popup-modal .mkt-popup-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 0;font-size:13px;color:var(--fg-3)}' +
+            '.mkt-popup-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--fg-2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}' +
+            '.mkt-popup-link:hover{color:var(--fg)}' +
+            '.mkt-popup-modal .mkt-popup-msg.note{color:var(--fg-2)}';
+          document.head.appendChild(vcss);
+        }
         var overlay = document.createElement('div');
         overlay.className = 'confirm-overlay';
         overlay.innerHTML =
@@ -480,6 +495,15 @@
           '<input type="email" id="mktPopupEmail" placeholder="you@example.com" aria-label="Email address" required />' +
           '<button class="btn btn-primary" type="submit"><span class="btn-label">Get my discount</span><span class="btn-spinner" hidden></span></button>' +
           '</div>' +
+          '</form>' +
+          // Step two for an email we can't vouch for yet: the 6-digit code sent to it.
+          '<form class="mkt-popup-form" id="mktPopupVerify" hidden>' +
+          '<p class="mkt-popup-sent">We sent a 6-digit code to <strong id="mktPopupSentTo"></strong>. Enter it to get your 10% code.</p>' +
+          '<div class="mkt-popup-field">' +
+          '<input type="text" id="mktPopupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" aria-label="Verification code" required />' +
+          '<button class="btn btn-primary" type="submit"><span class="btn-label">Verify</span><span class="btn-spinner" hidden></span></button>' +
+          '</div>' +
+          '<p class="mkt-popup-links"><button type="button" class="mkt-popup-link" id="mktPopupResend">Send a new code</button><span aria-hidden="true">·</span><button type="button" class="mkt-popup-link" id="mktPopupChange">Use a different email</button></p>' +
           '</form>' +
           '<p class="mkt-popup-msg" id="mktPopupMsg"></p>' +
           '<p class="mkt-popup-fine">By continuing you agree to receive marketing emails from coldd. No spam, unsubscribe any time.</p>' +
@@ -509,33 +533,74 @@
         overlay.querySelector('#mktPopupNo').addEventListener('click', decline);
 
         var form = overlay.querySelector('#mktPopupForm');
+        var verifyForm = overlay.querySelector('#mktPopupVerify');
+        var codeInput = overlay.querySelector('#mktPopupCode');
         var msgEl = overlay.querySelector('#mktPopupMsg');
+        var pendingEmail = '';
+        function say(text, ok) { msgEl.className = 'mkt-popup-msg' + (ok ? ' note' : ' err'); msgEl.textContent = text || ''; }
+        function busy(b, on) { var sp = b && b.querySelector('.btn-spinner'); if (b) b.disabled = on; if (sp) sp.hidden = !on; }
+        // marketing-signup answers 4xx with a JSON body; supabase-js puts it on error.context.
+        function ask(body) {
+          return window.coldSupabase.functions.invoke('marketing-signup', { body: body }).then(function (res) {
+            if (res && res.data) return res.data;
+            var ctx = res && res.error && res.error.context;
+            if (ctx && typeof ctx.json === 'function') return ctx.json().catch(function () { return {}; });
+            return {};
+          });
+        }
+        function showCode(code) {
+          lsSet(CODE_KEY, code);
+          hideTab(true);
+          form.hidden = true; verifyForm.hidden = true;
+          var no = overlay.querySelector('#mktPopupNo'); if (no) no.hidden = true;
+          msgEl.className = 'mkt-popup-msg ok';
+          msgEl.innerHTML = '<span class="mkt-popup-code"></span>Use this at checkout - we\'ve emailed it to you and saved it to this browser.';
+          msgEl.querySelector('.mkt-popup-code').textContent = code;
+        }
+        function showVerify(email) {
+          pendingEmail = email;
+          form.hidden = true; verifyForm.hidden = false;
+          overlay.querySelector('#mktPopupSentTo').textContent = email;
+          codeInput.value = ''; say('');
+          setTimeout(function () { codeInput.focus(); }, 30);
+        }
         form.addEventListener('submit', function (e) {
           e.preventDefault();
           var email = overlay.querySelector('#mktPopupEmail').value.trim();
           if (!email || !window.coldSupabase) return;
           var btn = form.querySelector('button[type="submit"]');
-          var spinner = btn.querySelector('.btn-spinner');
-          btn.disabled = true; if (spinner) spinner.hidden = false;
-          window.coldSupabase.functions.invoke('marketing-signup', { body: { email: email, source: 'popup' } }).then(function (res) {
-            btn.disabled = false; if (spinner) spinner.hidden = true;
-            var data = res && res.data;
-            if (res.error || !data || !data.ok || !data.code) {
-              msgEl.className = 'mkt-popup-msg err';
-              msgEl.textContent = (data && data.error) || 'Could not generate a code. Please try again.';
-              return;
-            }
-            lsSet(CODE_KEY, data.code);
-            hideTab(true);
-            form.hidden = true;
-            var no = overlay.querySelector('#mktPopupNo'); if (no) no.hidden = true;
-            msgEl.className = 'mkt-popup-msg ok';
-            msgEl.innerHTML = '<span class="mkt-popup-code">' + data.code + '</span>Use this at checkout - we\'ve emailed it to you and saved it to this browser.';
-          }).catch(function () {
-            btn.disabled = false; if (spinner) spinner.hidden = true;
-            msgEl.className = 'mkt-popup-msg err';
-            msgEl.textContent = 'Could not generate a code. Please try again.';
-          });
+          busy(btn, true); say('');
+          ask({ email: email, source: 'popup' }).then(function (data) {
+            busy(btn, false);
+            if (data && data.ok && data.code) { showCode(data.code); return; }
+            if (data && data.needsCode && (data.ok || /wait/i.test(data.error || ''))) { showVerify(email); if (!data.ok) say(data.error); return; }
+            say((data && data.error) || 'Could not send a code. Please try again.');
+          }).catch(function () { busy(btn, false); say('Could not send a code. Please try again.'); });
+        });
+        codeInput.addEventListener('input', function () { codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6); });
+        verifyForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var typed = codeInput.value.replace(/\D/g, '');
+          if (typed.length !== 6) { say('Enter the 6-digit code from the email.'); return; }
+          var btn = verifyForm.querySelector('button[type="submit"]');
+          busy(btn, true); say('');
+          ask({ email: pendingEmail, source: 'popup', verifyCode: typed }).then(function (data) {
+            busy(btn, false);
+            if (data && data.ok && data.code) { showCode(data.code); return; }
+            say((data && data.error) || 'Could not check that code. Please try again.');
+          }).catch(function () { busy(btn, false); say('Could not check that code. Please try again.'); });
+        });
+        overlay.querySelector('#mktPopupResend').addEventListener('click', function () {
+          say('');
+          ask({ email: pendingEmail, source: 'popup' }).then(function (data) {
+            if (data && data.ok && data.code) { showCode(data.code); return; }
+            if (data && data.ok) { codeInput.value = ''; say('A new code is on its way.', true); return; }
+            say((data && data.error) || 'Could not send a new code. Please try again.');
+          }).catch(function () { say('Could not send a new code. Please try again.'); });
+        });
+        overlay.querySelector('#mktPopupChange').addEventListener('click', function () {
+          verifyForm.hidden = true; form.hidden = false; say('');
+          overlay.querySelector('#mktPopupEmail').focus();
         });
       }
 
