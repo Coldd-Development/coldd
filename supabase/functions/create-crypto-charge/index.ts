@@ -19,6 +19,7 @@ import { isSiteInMaintenance } from "../_shared/maintenance.ts";
 import { genClaimToken, sha256Hex } from "../_shared/order_access.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
+import { cleanCountry } from "../_shared/gst.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -57,6 +58,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json().catch(() => ({}));
+    // The buyer's country, picked at checkout (no prefill, no IP guess): GST needs it.
+    // Saved as declared_country; the gateway's own country is checked after payment.
+    const declaredCountry = cleanCountry(body.country);
+    if (!declaredCountry) return json({ ok: false, error: "Choose your country to continue." }, 400);
     const admin = createClient(supabaseUrl, serviceKey);
 
     // See create-checkout-session's identical check for why this exists -
@@ -152,6 +157,7 @@ Deno.serve(async (req: Request) => {
         sale_event_slug: saleEvent && saleDisc > 0 ? saleEvent.slug : null,
         receipt_email: customerEmail,
         payment_provider: "crypto",
+        declared_country: declaredCountry,
         crypto_provider: provider.name,
         campaign_code: campaignCode,
         marketing_opt_in: marketingOptIn,

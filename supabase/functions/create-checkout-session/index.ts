@@ -40,6 +40,7 @@ import { isSiteInMaintenance } from "../_shared/maintenance.ts";
 import { genClaimToken, sha256Hex } from "../_shared/order_access.ts";
 import { usdTo } from "../_shared/fx.ts";
 import { priceAddons, insertOrderAddons, addonLineName } from "../_shared/addons.ts";
+import { cleanCountry } from "../_shared/gst.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -130,6 +131,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json().catch(() => ({}));
+    // The buyer's country, picked at checkout (no prefill, no IP guess): GST needs it.
+    // Saved as declared_country; the gateway's own country is checked after payment.
+    const declaredCountry = cleanCountry(body.country);
+    if (!declaredCountry) return json({ ok: false, error: "Choose your country to continue." }, 400);
     const admin = createClient(supabaseUrl, serviceKey);
 
     // The maintenance overlay (site-gate.js) is a client-side visual gate
@@ -221,6 +226,7 @@ Deno.serve(async (req: Request) => {
         purchased_by_user_id: giftRecipientId ? user!.id : null,
         status: "pending",
         payment_provider: "stripe",
+        declared_country: declaredCountry,
         subtotal_usd: Math.round((subtotal + addonsUsd) * 100) / 100,
         discount_usd: discount,
         total_usd: total,
