@@ -376,7 +376,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261014d"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261201e" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261202a" data-then="/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
@@ -398,8 +398,16 @@
         if (fab) fab.classList.toggle('has-items', count > 0);
         var totalEl = document.getElementById('cartFabTotal');
         if (totalEl && window.__money) {
-          var subtotal = cart.reduce(function (s, i) { return s + (Number(i.price) || 0); }, 0);
-          totalEl.textContent = window.__money(subtotal);
+          // Robux: each line's own Robux price (app.js saves it as rbx), never the
+          // USD total converted at 80:1; left blank for app.js when a line has none.
+          var robux = window.__currencyMode && window.__currencyMode() === 'robux';
+          var subtotal = 0, rbx = 0, rbxKnown = true;
+          cart.forEach(function (i) {
+            subtotal += Number(i.price) || 0;
+            if (i.rbx == null) rbxKnown = false; else rbx += Number(i.rbx) || 0;
+            (i.addons || []).forEach(function (a) { subtotal += Number(a.usd) || 0; rbx += a.robux != null ? Number(a.robux) : Math.round((Number(a.usd) || 0) * 80); });
+          });
+          totalEl.textContent = !robux ? window.__money(subtotal) : (rbxKnown ? 'R$ ' + Math.round(rbx).toLocaleString('en-US') : '');
         }
       } catch (e) {}
     })();
