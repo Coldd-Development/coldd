@@ -2761,25 +2761,6 @@
           const first = Math.max(1, Math.min(page - 1, pages - span + 1));
           for (let i = first; i < first + span; i++) pager.appendChild(btn(String(i), i, { active: i === page }));
           pager.appendChild(btn('›', page + 1, { disabled: page === pages }));
-          // Type a page number to jump straight there (38 pages is a lot of clicking).
-          if (pages > span) {
-            const jump = document.createElement('form');
-            jump.className = 'pg-jump';
-            jump.innerHTML = '<label><span>Page</span><input type="number" inputmode="numeric" min="1" max="' + pages + '" value="' + page + '" aria-label="Go to page (1 to ' + pages + ')"><span>of ' + pages + '</span></label>';
-            const input = jump.querySelector('input');
-            input.addEventListener('focus', function () { input.select(); });
-            jump.addEventListener('submit', function (e) {
-              e.preventDefault();
-              const n = Math.round(Number(input.value));
-              if (!n) { input.value = page; return; }
-              const target = Math.max(1, Math.min(pages, n));
-              if (target === page) { input.value = page; return; }
-              page = target; refilter(false);
-              try { window.scrollTo({ top: Math.max(0, shop.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' }); } catch (_) {}
-            });
-            input.addEventListener('change', function () { if (typeof jump.requestSubmit === 'function') jump.requestSubmit(); else jump.dispatchEvent(new Event('submit', { cancelable: true })); });
-            pager.appendChild(jump);
-          }
         }
         // The Resell filter shows the same cards as their real category
         // (resell is cross-cutting, not its own set of products - see
