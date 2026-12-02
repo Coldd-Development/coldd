@@ -594,6 +594,18 @@
       });
     } catch (e) {}
   })();
+  // The site dropdown (csel.js) turns every <select> on storefront pages into the site's
+  // own list. Loaded at once, not after the catalog data, so a select never shows the
+  // browser's list first. Versioned with this file, like app.js. Admin has its own dropdowns.
+  (function loadSiteDropdown() {
+    try {
+      if (window.__coldSelect || /^\/admin(\/|$)/.test(location.pathname)) return;
+      var v = ((thisScript && thisScript.src || '').match(/[?&]v=([^&]+)/) || [])[1] || '1';
+      var s = document.createElement('script');
+      s.src = '/csel.js?v=' + v;
+      document.head.appendChild(s);
+    } catch (e) {}
+  })();
   function loadDependents() {
     var target = thisScript && thisScript.parentNode ? thisScript.parentNode : document.body;
     var scripts = dependentScripts();
