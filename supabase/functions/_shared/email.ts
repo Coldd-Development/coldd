@@ -312,7 +312,7 @@ export async function buildOrderReceipt(
 <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#ffffff;">Tax invoice</p>
 <p style="margin:0;">coldd Development${tax.abn ? ` &middot; ABN ${escapeHtml(formatAbn(tax.abn))}` : ""}</p>
 <p style="margin:0;">Invoice #${shortId} &middot; issued ${issued}</p>
-<p style="margin:8px 0 0;color:#ffffff;">Total includes GST of A${tax.gstAud.toFixed(2)}</p>
+<p style="margin:8px 0 0;color:#ffffff;">Total includes GST of A$${tax.gstAud.toFixed(2)}</p>
 </td></tr></table>`
     : `<p style="margin:0 0 28px;font-size:13px;color:#aab2c0;">GST-free export.</p>`;
 
