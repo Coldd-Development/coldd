@@ -83,7 +83,12 @@ Deno.serve(async (req: Request) => {
             const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge.balance_transaction"] });
             const ch = pi.latest_charge as Stripe.Charge | null;
             const d = ch?.payment_method_details;
-            const bt = ch?.balance_transaction as Stripe.BalanceTransaction | string | null | undefined;
+            let bt = ch?.balance_transaction as Stripe.BalanceTransaction | string | null | undefined;
+            if (!(bt && typeof bt === "object")) {
+              // The balance transaction can appear a moment after the charge: try once more.
+              await new Promise((r) => setTimeout(r, 1500));
+              bt = ((await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge.balance_transaction"] })).latest_charge as Stripe.Charge | null)?.balance_transaction as Stripe.BalanceTransaction | string | null | undefined;
+            }
             const method = d ? (d.type === "card" && d.card?.wallet?.type ? d.card.wallet.type : d.type) : null;
             const patch: Record<string, unknown> = {};
             if (method) patch.payment_method = method;

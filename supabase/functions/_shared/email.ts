@@ -241,10 +241,11 @@ export async function buildOrderReceipt(
   admin: any,
   orderId: string,
   guestEmail?: string | null,
+  opts?: { gstSettings?: { gst_start_date: string | null; abn: string | null } },
 ): Promise<{ ok: true; to: string; subject: string; html: string } | { ok: false; error: string; code?: string }> {
   const { data: order, error: orderErr } = await admin
     .from("orders")
-    .select("id, user_id, purchased_by_user_id, receipt_email, total_usd, total_robux, currency, stripe_charge_currency, stripe_charge_amount, store_credit_applied, payment_provider, is_test, created_at, paid_at, gst_applies, gst_aud, buyer_country")
+    .select("id, user_id, purchased_by_user_id, receipt_email, total_usd, total_robux, currency, stripe_charge_currency, stripe_charge_amount, store_credit_applied, payment_provider, is_test, created_at, paid_at, gst_applies, gst_aud, total_aud, buyer_country")
     .eq("id", orderId)
     .single();
   if (orderErr || !order) return { ok: false, error: "Order not found for receipt." };
@@ -305,7 +306,7 @@ export async function buildOrderReceipt(
 
   // GST: an Australian buyer gets a tax invoice (ABN, GST included), anyone else a GST-free
   // export line, Robux orders and orders before GST started neither (see _shared/gst.ts).
-  const tax = receiptTax(order, await gstSettings(admin));
+  const tax = receiptTax(order, opts?.gstSettings ?? await gstSettings(admin));
   const issued = new Date(order.paid_at || order.created_at).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "long", year: "numeric" });
   const taxBlock = !tax ? "" : tax.kind === "tax_invoice"
     ? `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;"><tr><td style="padding:16px 18px;background:#1f2127;border:1px solid #33363f;border-radius:6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#d7d7d7;">

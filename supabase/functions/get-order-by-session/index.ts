@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
 
     const query = admin
       .from("orders")
-      .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, payment_provider, gst_applies, gst_aud, buyer_country, order_items(product_slug, title, qty, licence)");
+      .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, payment_provider, gst_applies, gst_aud, total_aud, buyer_country, order_items(product_slug, title, qty, licence)");
     const { data: order, error } = await (orderId ? query.eq("id", orderId) : query.eq("stripe_checkout_session_id", sessionId)).maybeSingle();
     if (error) return json({ ok: false, error: "Could not look up order." }, 500);
     if (!order) return json({ ok: false, error: "Order not found." }, 404);

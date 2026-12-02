@@ -97,7 +97,8 @@ export type GatewayMoney = { totalAud: number; fxRate: number; fxSource: string 
 // Works out and saves the order's country and GST columns. `money` is the gateway's own AUD
 // figure when it has one; otherwise the paid amount (total_usd - store credit) is converted
 // at the day's rate. Never throws: a failure is logged and the order keeps its other data.
-export async function applyOrderGst(admin: Admin, orderId: string, evidence: Omit<CountryEvidence, "declared">, money?: GatewayMoney | null) {
+// `opts.settings` replaces gst_settings for one call (the self-test); payments never pass it.
+export async function applyOrderGst(admin: Admin, orderId: string, evidence: Omit<CountryEvidence, "declared">, money?: GatewayMoney | null, opts?: { settings?: { gst_start_date: string | null; abn: string | null } }) {
   try {
     const { data: o } = await admin.from("orders")
       .select("id, status, payment_provider, total_usd, total_robux, store_credit_applied, declared_country, paid_at, created_at")
@@ -119,7 +120,7 @@ export async function applyOrderGst(admin: Admin, orderId: string, evidence: Omi
         totalAud = round2(paidUsd * fx.rate); fxRate = fx.rate; fxSource = fx.source;
       } else { totalAud = 0; fxRate = null; fxSource = null; }
     }
-    const settings = await gstSettings(admin);
+    const settings = opts?.settings ?? await gstSettings(admin);
     const gst = gstAmount(totalAud, decision.gst_applies, paidAt, settings.gst_start_date);
     const patch = { ...decision, total_aud: totalAud, fx_rate_aud: fxRate, fx_source: fxSource, gst_aud: gst };
     const { error } = await admin.from("orders").update(patch).eq("id", orderId);
@@ -162,8 +163,10 @@ export async function recordGstRefund(admin: Admin, opts: { orderId: string; ext
 // What a receipt says about tax: a tax invoice with the ABN for an Australian buyer, a
 // GST-free export line for anyone else, nothing for Robux or before GST starts.
 export type ReceiptTax = { kind: "tax_invoice"; abn: string | null; gstAud: number } | { kind: "export" } | null;
-export function receiptTax(order: { gst_applies?: boolean | null; gst_aud?: number | null; buyer_country?: string | null; payment_provider?: string | null; paid_at?: string | null; created_at?: string | null }, settings: { gst_start_date: string | null; abn: string | null }): ReceiptTax {
+export function receiptTax(order: { gst_applies?: boolean | null; gst_aud?: number | null; total_aud?: number | null; buyer_country?: string | null; payment_provider?: string | null; paid_at?: string | null; created_at?: string | null }, settings: { gst_start_date: string | null; abn: string | null }): ReceiptTax {
   if (order.payment_provider === "robux" || order.gst_applies == null) return null;
+  // A free order (nothing paid) is not a taxable sale: no tax invoice, no export line.
+  if (order.total_aud != null && !(Number(order.total_aud) > 0)) return null;
   if (!settings.gst_start_date) return null;
   const paidDay = sydneyDay(new Date(order.paid_at || order.created_at || Date.now()));
   if (paidDay < settings.gst_start_date) return null;
