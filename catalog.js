@@ -451,6 +451,8 @@
     // Checkout needs to know WHICH fiat is selected, not just how to format
     // it - a conversion note is noise when the buyer is already on USD.
     window.__fiatCode = function () { return fiatCode; };
+    // Units of a currency per 1 USD at the site's display rates (checkout's GST estimate uses AUD).
+    window.__fxRate = function (code) { var f = byCode[String(code || '').toUpperCase()]; return f ? f.rate : null; };
 
     const switchEl = document.getElementById('curSwitch');
     const fiatBtn = document.getElementById('curFiat');

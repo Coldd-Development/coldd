@@ -12,6 +12,7 @@
  * - The open menu floats above the page (moved to <body>, position fixed), so
  *   no section, card or animated row after the dropdown can draw over it.
  *   It opens upward when there is more room above, and right-aligns at the edge.
+ * - Long lists (over SEARCH_FROM options, e.g. countries) get a search box at the top.
  * - Loaded on its own (sign-up) and by catalog.js on every storefront page.
  *   Styles are .csel* in styles.css.
  */
@@ -20,7 +21,17 @@
   var openMenu = null;
   var CHEV = '<svg class="csel-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var TICK = '<svg class="csel-tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+  var SEARCH_FROM = 30;
   document.addEventListener('click', function () { if (openMenu) openMenu(); });
+  function addCss() {
+    if (document.getElementById('csel-search-css')) return;
+    var st = document.createElement('style');
+    st.id = 'csel-search-css';
+    st.textContent = '.csel-search{position:sticky;top:-6px;z-index:1;display:block;width:100%;margin:-6px 0 6px;padding:11px 12px;border:0;border-bottom:1px solid var(--hairline,rgba(255,255,255,.09));' +
+      'background:var(--bg-2,#191b21);color:var(--fg,#f4f6f9);font:inherit;font-size:13.5px;outline:none;border-radius:12px 12px 0 0}' +
+      '.csel-search::placeholder{color:var(--fg-3,#8b93a1)}.csel-opt[hidden]{display:none}.csel-none{padding:10px 12px;font-size:13px;color:var(--fg-3,#8b93a1)}';
+    document.head.appendChild(st);
+  }
 
   function enhance(sel) {
     if (!sel || sel.__csel || sel.multiple || sel.hasAttribute('data-native')) return;
@@ -62,8 +73,20 @@
     }
     function onMove(e) { if (e && e.target === menu) return; place(); }
 
+    var search = null, noneEl = null;
+    function filter() {
+      var q = search ? search.value.trim().toLowerCase() : '';
+      var shown = 0;
+      Array.prototype.forEach.call(menu.querySelectorAll('.csel-opt'), function (b) {
+        var hit = !q || b.textContent.toLowerCase().indexOf(q) !== -1;
+        b.hidden = !hit; if (hit) shown++;
+      });
+      if (noneEl) noneEl.hidden = shown > 0;
+    }
     function build() {
+      var q = search ? search.value : '';
       menu.innerHTML = '';
+      search = null; noneEl = null;
       var n = 0;
       Array.prototype.forEach.call(sel.options, function (o) {
         if (o.disabled || o.hidden) return; // e.g. a "Choose..." placeholder option
@@ -79,6 +102,24 @@
         menu.appendChild(b);
         n++;
       });
+      if (n > SEARCH_FROM) {
+        addCss();
+        search = document.createElement('input');
+        search.type = 'text'; search.className = 'csel-search'; search.placeholder = 'Search';
+        search.setAttribute('aria-label', 'Search ' + (label || 'options'));
+        search.autocomplete = 'off'; search.value = q;
+        search.addEventListener('input', filter);
+        search.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+          else if (e.key === 'Enter') { e.preventDefault(); var first = menu.querySelector('.csel-opt:not([hidden])'); if (first) { pick(first.getAttribute('data-value')); close(); btn.focus(); } }
+          else if (e.key === 'Escape') { close(); btn.focus(); }
+        });
+        menu.insertBefore(search, menu.firstChild);
+        noneEl = document.createElement('div');
+        noneEl.className = 'csel-none'; noneEl.textContent = 'No match'; noneEl.hidden = true;
+        menu.appendChild(noneEl);
+        filter();
+      }
       // Long lists (years, days) scroll inside the menu instead of running off the page.
       listMax = n > 8 ? 296 : 0;
       menu.style.overflowY = 'auto';
@@ -87,7 +128,7 @@
       if (!menu.hidden) place();
     }
     function sync() {
-      Array.prototype.forEach.call(menu.children, function (b) {
+      Array.prototype.forEach.call(menu.querySelectorAll('.csel-opt'), function (b) {
         var on = b.getAttribute('data-value') === sel.value;
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -112,6 +153,7 @@
       place();
       window.addEventListener('scroll', onMove, true);
       window.addEventListener('resize', onMove);
+      if (search) { search.value = ''; filter(); setTimeout(function () { search.focus(); }, 0); }
       var on = menu.querySelector('.csel-opt.active');
       if (on && menu.scrollHeight > menu.clientHeight) menu.scrollTop = on.offsetTop - menu.clientHeight / 2 + on.offsetHeight / 2;
     }
@@ -124,7 +166,7 @@
       if (menu.parentNode !== wrap) wrap.appendChild(menu);
     }
     function step(dir) {
-      var opts = Array.prototype.slice.call(menu.querySelectorAll('.csel-opt'));
+      var opts = Array.prototype.slice.call(menu.querySelectorAll('.csel-opt:not([hidden])'));
       if (!opts.length) return;
       var i = opts.indexOf(document.activeElement);
       if (i < 0) i = opts.indexOf(menu.querySelector('.csel-opt.active'));
@@ -144,6 +186,7 @@
       pick(b.getAttribute('data-value')); close(); btn.focus();
     });
     menu.addEventListener('keydown', function (e) {
+      if (e.target === search) return;
       if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
       else if (e.key === 'Escape' || e.key === 'Tab') { close(); if (e.key === 'Escape') btn.focus(); }

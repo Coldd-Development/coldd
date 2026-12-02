@@ -7049,6 +7049,36 @@
         var c = err && err.errCode;
         return c ? '<span class="co-msg-ref">Reference <strong>' + esc(c) + '</strong> - quote this if you contact us.</span>' : '';
       }
+      // Country (GST): required before paying, with no prefill and no IP guess. The list is
+      // ISO 3166 alpha-2 (the same list the payment functions check), named in English.
+      // gst_active() says whether GST is being charged yet; only then does an Australian
+      // buyer see "Includes GST" under the total.
+      var coCountrySel = document.getElementById('coCountry');
+      var coGstActive = false;
+      var COUNTRY_MSG = 'Choose your country first.';
+      function coCountryValue() { return coCountrySel && coCountrySel.value ? coCountrySel.value : ''; }
+      if (coCountrySel && coCountrySel.options.length < 2) {
+        var regionNames = null;
+        try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+        'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ').map(function (c) {
+          var n = c; try { n = (regionNames && regionNames.of(c)) || c; } catch (e) {}
+          return { c: c, n: n };
+        }).sort(function (a, b) { return a.n.localeCompare(b.n); }).forEach(function (o) {
+          var opt = document.createElement('option'); opt.value = o.c; opt.textContent = o.n; coCountrySel.appendChild(opt);
+        });
+        coCountrySel.addEventListener('change', function () {
+          var m = document.getElementById('coMsg');
+          if (m && m.textContent === COUNTRY_MSG) { m.className = 'co-msg'; m.textContent = ''; }
+          syncPlaceButtonToCart(); renderTotals();
+        });
+      }
+      if (coCountrySel && window.coldSupabase) {
+        window.coldSupabase.rpc('gst_active').then(function (r) {
+          coGstActive = !!(r && r.data === true);
+          renderTotals();
+        }, function () {});
+      }
+
       // The place-order button used to stay fully enabled and styled as the
       // primary action on an empty cart, while its handler bailed out on
       // `if (!cart.length) return;` - so clicking it did nothing at all and
@@ -7062,7 +7092,10 @@
         if (!cart.length) {
           btn.disabled = true;
           btn.textContent = 'Your cart is empty';
-        } else if (btn.textContent === 'Your cart is empty') {
+        } else if (coCountrySel && !coCountryValue()) {
+          btn.disabled = true;
+          btn.textContent = 'Choose your country';
+        } else if (btn.textContent === 'Your cart is empty' || btn.textContent === 'Choose your country') {
           btn.disabled = false;
           btn.textContent = 'Place order';
         }
@@ -7194,6 +7227,16 @@
         var creditLine=document.getElementById('coCreditLine'),dueLine=document.getElementById('coDueLine');if(creditLine)creditLine.hidden=!(useCredit&&applied>0);if(dueLine)dueLine.hidden=!(useCredit&&applied>0);
         set('coCreditApplied','-'+nativeAmount(applied));set('coAmountDue',nativeAmount(due));
         if(useCredit){var tile=document.querySelector('[data-pay-amt="'+payMethod+'"]');if(tile)tile.textContent=nativeAmount(due);var settle=document.getElementById('coPaySettle');if(settle)settle.hidden=true;}
+
+        // GST: an Australian buyer's total includes 1/11 GST (the price itself never changes).
+        // Shown in A$ at the site's display rate; the tax invoice uses the gateway's own figure.
+        var gstLine = document.getElementById('coGstLine');
+        if (gstLine) {
+          var audPerUsd = window.__fxRate ? window.__fxRate('AUD') : null;
+          var showGst = !!(coGstActive && coCountryValue() === 'AU' && !rr && payMethod !== 'robux' && audPerUsd && due > 0);
+          gstLine.hidden = !showGst;
+          if (showGst) set('coGstAmt', 'A$' + (Math.round(due * audPerUsd / 11 * 100) / 100).toFixed(2));
+        }
 
         return total;
       }
@@ -8382,6 +8425,12 @@
 
       if (placeBtn) placeBtn.addEventListener('click', function () {
         if (!cart.length) return;
+        if (coCountrySel && !coCountryValue()) {
+          if (msg) { msg.className = 'co-msg err show'; msg.textContent = COUNTRY_MSG; }
+          var cb = coCountrySel.nextElementSibling && coCountrySel.nextElementSibling.querySelector('.csel-btn');
+          (cb || coCountrySel).focus();
+          return;
+        }
         // Card, PayPal and Robux all place an order from this button; they
         // differ only in what happens after. Crypto drives its own panel
         // and never reaches here.
@@ -8404,7 +8453,7 @@
         placeBtn.disabled = true; placeBtn.textContent = 'Redirecting to secure checkout…';
         if (msg) { msg.className = 'co-msg'; msg.textContent = ''; }
 
-        var checkoutBody = { items: cartToItems() };
+        var checkoutBody = { items: cartToItems(), country: coCountryValue() };
         checkoutBody.useStoreCredit=!!(document.getElementById('coUseCredit')||{}).checked;
         var creditValue=(document.getElementById('coCreditAmount')||{}).value;if(checkoutBody.useStoreCredit&&creditValue)checkoutBody.storeCreditAmount=Number(creditValue);
         if (appliedCoupon) checkoutBody.couponCode = appliedCoupon.code;
@@ -8693,6 +8742,23 @@
       // Add-ons bought with the order: each gets a card under the products. A setup-style add-on
       // (title contains "setup") needs the buyer to open a Discord ticket before any work starts,
       // so that instruction is the first thing shown; an add-on with a file gets its own download.
+      // Tax invoice for an Australian buyer (ABN, GST included) or a GST-free export line,
+      // straight under the order's items. get-order-by-session sends null for Robux orders
+      // and anything paid before GST started.
+      function renderTax(tax) {
+        var host = document.getElementById('successItems');
+        if (!host || !tax || (tax.kind !== 'tax_invoice' && tax.kind !== 'export')) return;
+        var box = document.getElementById('tyTax') || document.createElement('div');
+        box.id = 'tyTax'; box.className = 'ty-tax glass';
+        if (tax.kind === 'tax_invoice') {
+          box.innerHTML = '<p class="ty-tax-title">Tax invoice</p><p class="ty-tax-line"></p><p class="ty-tax-gst"></p>';
+          box.querySelector('.ty-tax-line').textContent = 'coldd Development' + (tax.abn ? ' · ABN ' + tax.abn : '');
+          box.querySelector('.ty-tax-gst').textContent = 'Total includes GST of A$' + Number(tax.gstAud || 0).toFixed(2);
+        } else {
+          box.innerHTML = '<p class="ty-tax-line">GST-free export</p>';
+        }
+        if (!box.parentNode) host.insertAdjacentElement('afterend', box);
+      }
       function renderAddons(addons) {
         if (!itemsEl || !addons || !addons.length) return;
         var catBy = {};
@@ -8863,6 +8929,7 @@
               confettiBurst();
               renderItems(data.items || []);
               renderAddons(data.addons || []);
+              renderTax(data.tax);
               if (data.guest) showGuestClaimNote();
               maybeShowResellerPopup(data.items || []);
               maybeShowHowHeard();
