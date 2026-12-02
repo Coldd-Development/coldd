@@ -16,6 +16,13 @@
 
   <link rel="stylesheet" href="/styles.css?v=adm20261201d" />
   <link rel="stylesheet" href="/admin-agency.css?v=adm20261201d" />
+  <style id="adm-row-dd">
+    /* Table rows keep their fade-in (fill-mode both), so each row is its own layer and an open
+       dropdown went under the rows after it. Lift the row with the open menu, and let the table
+       wrapper show a menu that drops below the last row instead of cutting it off. */
+    .dash-table tbody tr:has(.adm-dd.open) { position: relative; z-index: 6; }
+    .dash-tablewrap:has(.adm-dd.open) { overflow: visible; }
+  </style>
 </head>
 <body class="adm-body">
   <div class="backdrop"></div>
