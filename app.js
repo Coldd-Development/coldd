@@ -24,7 +24,8 @@
     // Where a review from another platform was left, for the product page's "Originally reviewed
     // on ..." line (Creator Store and Parcel both read as Roblox); coldd.dev's own say nothing.
     window.__reviewPlatform = function (src) {
-      if (!src || src === 'Website' || src === 'Other') return '';
+      // Reviews written here are saved with source 'coldd' (the column default).
+      if (!src || src === 'Website' || src === 'Other' || /^coldd(\.dev)?$/i.test(src)) return '';
       return src === 'Creator Store' || src === 'Parcel' ? 'Roblox' : String(src);
     };
     // A review that is less than glowing: under five stars, or text that complains or asks for
