@@ -15,6 +15,13 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261126v" />
+  <style id="ty-tax">
+    /* Tax invoice / GST-free export note under the order (renderTax in app.js). */
+    .ty-tax { margin: 18px 0 0; padding: 16px 18px; border-radius: 16px; text-align: left; }
+    .ty-tax p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--fg-2); }
+    .ty-tax .ty-tax-title { font-size: 15px; font-weight: 700; color: var(--fg); margin-bottom: 2px; }
+    .ty-tax .ty-tax-gst { color: var(--fg); font-weight: 600; margin-top: 4px; }
+  </style>
   <style id="ty-upsell-deal">
     /* "Build more for less": rows at 25% off each, then the page-only
        "Buy all for 50% off" box. */
@@ -443,7 +450,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261014d"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261202f" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261202g" data-then="/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that

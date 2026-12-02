@@ -19,6 +19,10 @@
     /* The USD note sits under the order total now (it was spaced for the payment list). */
     .co-totals .co-pay-settle { margin: 6px 0 2px; text-align: right; }
     .co-totals .co-pay-settle[hidden] { display: none; }
+    .co-country { margin: 0 0 18px; }
+    .co-country label { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--fg-2); }
+    .co-totals .co-gst { margin-top: -2px; font-size: 13px; color: var(--fg-3); }
+    .co-totals .co-gst[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -124,6 +128,13 @@
 
         <section class="co-sec glass">
           <h2>Payment</h2>
+          <!-- Where the buyer lives: required, with no prefill and no guess from the IP. GST
+               needs it (an Australian buyer's price includes GST); it never changes the price.
+               Paying stays disabled until one is picked. Options are filled by app.js. -->
+          <div class="auth-field co-country">
+            <label for="coCountry">Country</label>
+            <select id="coCountry" required><option value="" selected disabled>Choose your country</option></select>
+          </div>
           <!-- One row per method, each carrying the total in that method's own
                unit. The old tiles were centred icon+label with nowhere for a
                number to live, which is why the amount never appeared. -->
@@ -266,6 +277,8 @@
                  not, which is a question raised and never answered. -->
             <div class="co-line" id="coTaxLine" hidden><span>Tax</span><span id="coTax">$0</span></div>
             <div class="co-line co-grand"><span>Order total</span><span id="coTotal">$0</span></div>
+            <!-- Australian buyers only, while GST is being charged: the GST inside the total. -->
+            <div class="co-line co-gst" id="coGstLine" hidden><span>Includes GST</span><span id="coGstAmt">A$0.00</span></div>
             <!-- What actually leaves the account: every method settles the same USD amount.
                  Shown only with card or PayPal while a non-USD currency is on screen. -->
             <p class="co-pay-settle" id="coPaySettle" hidden></p>
@@ -547,7 +560,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261014d"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261202f" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261202g" data-then="/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
