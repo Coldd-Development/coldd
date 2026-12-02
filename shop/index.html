@@ -31,6 +31,17 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261126v" />
+  <style id="shop-page-jump">
+    /* "Page [17] of 38" box after the pager buttons. */
+    .shop-pager { flex-wrap: wrap; }
+    .shop-pager .pg-jump { margin: 0 0 0 10px; }
+    .shop-pager .pg-jump label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--fg-3); }
+    .shop-pager .pg-jump input { width: 58px; height: 38px; padding: 0 8px; text-align: center; font: inherit; font-size: 14px; font-weight: 600;
+      color: var(--fg); background: var(--bg-3); border: 1px solid var(--hairline); border-radius: 10px; color-scheme: dark; -moz-appearance: textfield; appearance: textfield; }
+    .shop-pager .pg-jump input::-webkit-outer-spin-button, .shop-pager .pg-jump input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .shop-pager .pg-jump input:focus { outline: none; border-color: rgba(255,77,68,0.5); }
+    @media (max-width: 520px) { .shop-pager .pg-jump { flex-basis: 100%; display: flex; justify-content: center; margin: 6px 0 0; } }
+  </style>
   <!-- ld:start -->
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://coldd.dev/"}, {"@type": "ListItem", "position": 2, "name": "Roblox", "item": "https://coldd.dev/shop"}]}</script>
   <!-- ld:end -->

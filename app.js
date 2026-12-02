@@ -2761,6 +2761,25 @@
           const first = Math.max(1, Math.min(page - 1, pages - span + 1));
           for (let i = first; i < first + span; i++) pager.appendChild(btn(String(i), i, { active: i === page }));
           pager.appendChild(btn('›', page + 1, { disabled: page === pages }));
+          // Type a page number to jump straight there (38 pages is a lot of clicking).
+          if (pages > span) {
+            const jump = document.createElement('form');
+            jump.className = 'pg-jump';
+            jump.innerHTML = '<label><span>Page</span><input type="number" inputmode="numeric" min="1" max="' + pages + '" value="' + page + '" aria-label="Go to page (1 to ' + pages + ')"><span>of ' + pages + '</span></label>';
+            const input = jump.querySelector('input');
+            input.addEventListener('focus', function () { input.select(); });
+            jump.addEventListener('submit', function (e) {
+              e.preventDefault();
+              const n = Math.round(Number(input.value));
+              if (!n) { input.value = page; return; }
+              const target = Math.max(1, Math.min(pages, n));
+              if (target === page) { input.value = page; return; }
+              page = target; refilter(false);
+              try { window.scrollTo({ top: Math.max(0, shop.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' }); } catch (_) {}
+            });
+            input.addEventListener('change', function () { if (typeof jump.requestSubmit === 'function') jump.requestSubmit(); else jump.dispatchEvent(new Event('submit', { cancelable: true })); });
+            pager.appendChild(jump);
+          }
         }
         // The Resell filter shows the same cards as their real category
         // (resell is cross-cutting, not its own set of products - see
@@ -2876,6 +2895,20 @@
           var id = card.getAttribute('data-id'), at = shownIds.indexOf(id);
           if (window.__queueClick) window.__queueClick({ id: id, pos: at >= 0 ? shownStart + at : null, list: 'shop' });
         }, true);
+        // The order is worked out once per set of results and kept while the
+        // visitor pages through it. Re-ranking on every page click let the
+        // order shift between pages (adding to cart or wishlisting feeds the
+        // interest places), so products from earlier pages came back later
+        // ("many double products") and others were never shown. A new
+        // filter, sort or search, or a ranking signal arriving, re-ranks.
+        var orderCache = { key: '', list: null };
+        function stableOrder(arr) {
+          var key = (sortMode || 'recommended') + '|' + (catalogDemand ? 1 : 0) + '|' +
+            (window.__coldOwned && window.__coldOwned.ready() ? 1 : 0) + '|' +
+            arr.map(function (p) { return p.getAttribute('data-id'); }).join(',');
+          if (orderCache.key !== key || !orderCache.list) orderCache = { key: key, list: sortMatches(arr) };
+          return orderCache.list;
+        }
         function refilter(resetPage) {
           if (resetPage) page = 1;
           if (curCat === 'bundles') {
@@ -2888,7 +2921,7 @@
             grid.style.display = ''; if (pager) pager.style.display = '';
             bundlesEl.hidden = true; if (empty) empty.textContent = 'No products match your filters.';
           }
-          const matched = sortMatches(products.filter(matches));
+          const matched = stableOrder(products.filter(matches));
           const pages = Math.max(1, Math.ceil(matched.length / PER_PAGE));
           if (page > pages) page = pages;
           const start = (page - 1) * PER_PAGE;
