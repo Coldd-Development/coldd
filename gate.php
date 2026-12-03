@@ -118,7 +118,19 @@ const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^
 
 // Page files are owner-only while closed, so the web server cannot hand them out by
 // their .html name; gate.php runs as the owner and still reads them.
-function gate_lock_pages(string $root, bool $lock): array {
+// A fresh copy renamed over the page: new inode, so nginx drops any handle it kept open.
+function gate_set_mode(string $p, int $want): bool {
+    $tmp = dirname($p) . '/.gate-' . bin2hex(random_bytes(4)) . '.tmp';
+    $mt = (int)filemtime($p);
+    if (!@copy($p, $tmp)) return false;
+    @chmod($tmp, $want);
+    @touch($tmp, $mt);
+    if (!@rename($tmp, $p)) { @unlink($tmp); return false; }
+    clearstatcache(true, $p);
+    return true;
+}
+
+function gate_lock_pages(string $root, bool $lock, bool $renew = false): array {
     $want = $lock ? 0600 : 0644;
     $changed = 0; $seen = 0; $skip = '#^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock|\.git|node_modules)(/|$)#';
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
@@ -129,9 +141,8 @@ function gate_lock_pages(string $root, bool $lock): array {
         if (preg_match($skip, $rel)) continue;
         $seen++;
         $p = $f->getPathname();
-        if ((fileperms($p) & 0777) === $want) continue;
-        if (!@chmod($p, $want)) continue;
-        clearstatcache(true, $p);
+        if (!$renew && (fileperms($p) & 0777) === $want) continue;
+        if (!gate_set_mode($p, $want)) continue;
         if ($first && $lock) {
             $first = false;
             $h = @fopen($p, 'rb');
@@ -154,7 +165,7 @@ if (isset($_GET['probe'])) {
         $wrote = @file_put_contents($ht, ($before !== null ? $before . "\n" : '') . GATE_HTACCESS) !== false;
     }
     $mode = gate_mode();
-    $pages = gate_lock_pages($root, $mode === 'maintenance');
+    $pages = gate_lock_pages($root, $mode === 'maintenance', isset($_GET['renew']));
     gate_json(200, ['ok' => true, 'wrote' => $wrote, 'mode' => $mode, 'pages' => $pages]);
 }
 
