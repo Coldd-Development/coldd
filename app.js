@@ -5542,7 +5542,8 @@
           card.innerHTML = '<div class="dp-thumb" style="background-image:url(\'' + img + '\')">' +
             (isResell ? '<span class="dp-lic-badge" aria-label="Resell licence">' + RESELL_ICON_SVG + '<span aria-hidden="true">Resell</span></span>' : '<span class="sr-only">Standard licence</span>') +
             '</div><div class="dp-body"><div class="dp-name"></div><div class="dp-actions"></div></div>';
-          card.querySelector('.dp-name').textContent = item.title;
+          // The Resell pill already says it: no "(Resell licence)" on the end of the name.
+          card.querySelector('.dp-name').textContent = isResell ? String(item.title || '').replace(/\s*\(Resell licen[cs]e\)\s*$/i, '') : item.title;
           var actions = card.querySelector('.dp-actions');
           actions.appendChild(downloadBtn(item, 'btn btn-tinted dp-btn'));
           var reviewLink = document.createElement('a');
@@ -6194,50 +6195,21 @@
         var form = document.getElementById('acSellerForm');
         var licBox = document.getElementById('acSellerLicenses');
         if (!tab || !form) return;
-        var contactInput = document.getElementById('acSellerContact');
-        var contactLabel = form.querySelector('.rs-field label');
+        var emailInput = document.getElementById('acSellerEmail');
+        var discordInput = document.getElementById('acSellerDiscord');
         var locWrap = document.getElementById('acSellerLocations');
         var notesEl = document.getElementById('acSellerNotes');
         var msgEl = document.getElementById('acSellerMsg');
         var saveBtn = document.getElementById('acSellerSave');
-        var switchEl = document.getElementById('acSellerContactSwitch');
-        var contactType = 'email';
         var loaded = false;
 
         window.__revealSellerTab = function () { tab.hidden = false; };
 
         function setMsg(t, ok) { if (!msgEl) return; msgEl.textContent = t || ''; msgEl.classList.toggle('ok', !!ok); }
-        function applyContactType(t) {
-          contactType = t === 'discord' ? 'discord' : 'email';
-          switchEl.querySelectorAll('.bt-opt').forEach(function (o) {
-            var on = o.getAttribute('data-ctype') === contactType;
-            o.classList.toggle('active', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
-          });
-          contactInput.type = contactType === 'email' ? 'email' : 'text';
-          contactInput.placeholder = contactType === 'email' ? 'you@example.com' : 'Your Discord username or server invite';
-        }
-        switchEl.addEventListener('click', function (e) {
-          var b = e.target.closest('.bt-opt'); if (!b) return;
-          applyContactType(b.getAttribute('data-ctype'));
-          contactInput.value = '';
-          if (contactLabel) contactLabel.textContent = 'Contact method';
-          var h = form.querySelector('.rs-prefill-note'); if (h) h.remove();
-        });
-
-        // Pre-fill from a linked email / Discord identity when the seller
-        // hasn't saved anything yet.
+        // Fill an empty Email / Discord from the account's linked email and Discord.
         function prefillContact(linked) {
-          var lt = linked.email ? 'email' : (linked.discord ? 'discord' : null);
-          if (!lt) { applyContactType('email'); return; }
-          applyContactType(lt);
-          contactInput.value = linked.email || linked.discord;
-          if (contactLabel) contactLabel.textContent = 'Is this contact method right?';
-          if (!form.querySelector('.rs-prefill-note')) {
-            var h = document.createElement('p');
-            h.className = 'rs-prefill-note';
-            h.textContent = 'Pre-filled from your linked ' + (lt === 'email' ? 'email' : 'Discord') + '. Confirm it by saving, or edit it if you sell under a different contact.';
-            contactInput.parentNode.appendChild(h);
-          }
+          if (emailInput && !emailInput.value && linked.email) emailInput.value = linked.email;
+          if (discordInput && !discordInput.value && linked.discord) discordInput.value = linked.discord;
         }
 
         function locRows() { return Array.prototype.slice.call(locWrap.querySelectorAll('.rs-loc-row')); }
@@ -6246,8 +6218,8 @@
           var row = document.createElement('div');
           row.className = 'rs-loc-row';
           row.innerHTML =
-            '<input type="text" class="rs-input rs-loc-platform" autocomplete="off" placeholder="Platform (eg: BuiltByBit, ClearlyDev, Discord)" />' +
-            '<input type="url" class="rs-input rs-loc-url" autocomplete="off" placeholder="Link to your store / profile" />' +
+            '<input type="text" class="rs-input rs-loc-platform" autocomplete="off" placeholder="Platform or Discord server" />' +
+            '<input type="url" class="rs-input rs-loc-url" autocomplete="off" placeholder="Store link or Discord invite" />' +
             '<button type="button" class="rs-loc-x" aria-label="Remove location"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
           if (platform) row.querySelector('.rs-loc-platform').value = platform;
           if (url) row.querySelector('.rs-loc-url').value = url;
@@ -6285,8 +6257,9 @@
             loaded = true;
             var p = d.profile;
             if (p) {
-              applyContactType(p.contactType);
-              contactInput.value = p.contactValue || '';
+              emailInput.value = p.email || (p.contactType !== 'discord' ? p.contactValue : '') || '';
+              discordInput.value = p.discord || (p.contactType === 'discord' ? p.contactValue : '') || '';
+              prefillContact((d.account) || {});
               notesEl.value = p.notes || '';
               locWrap.innerHTML = '';
               var locs = (p.sellingLocations || []).filter(function (l) { return l && (l.platform || l.url); });
@@ -6302,8 +6275,8 @@
 
         form.addEventListener('submit', function (e) {
           e.preventDefault();
-          var contactValue = contactInput.value.trim();
-          if (!contactValue) { setMsg(contactType === 'email' ? 'Enter a contact email.' : 'Enter your Discord.'); return; }
+          var emailVal = emailInput.value.trim(), discordVal = discordInput.value.trim();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) { setMsg('Enter your email.'); emailInput.focus(); return; }
           var locations = [], bad = false;
           locRows().forEach(function (r) {
             var pl = r.querySelector('.rs-loc-platform').value.trim();
@@ -6315,7 +6288,7 @@
           if (!locations.length) { setMsg('Add at least one place you sell, with a link.'); return; }
           saveBtn.disabled = true; setMsg('');
           window.coldSupabase.functions.invoke('reseller-profile', { body: {
-            action: 'update', contactType: contactType, contactValue: contactValue,
+            action: 'update', email: emailVal, discord: discordVal || null, contactType: 'email', contactValue: emailVal,
             sellingLocations: locations, notes: notesEl.value.trim() || null
           } }).then(function (res) {
             saveBtn.disabled = false;
@@ -9224,7 +9197,7 @@
         resellerOverlay.hidden = false;
         resellerLocked = true;
         document.body.style.overflow = 'hidden';
-        var first = document.getElementById('resellerContact');
+        var first = document.getElementById('resellerEmail');
         if (first) setTimeout(function () { first.focus(); }, 60);
       }
       // Genuinely no way out until it's submitted: Escape is swallowed, and
@@ -9240,50 +9213,20 @@
       });
 
       if (resellerOverlay && resellerForm) {
-        var rsContact = document.getElementById('resellerContact');
+        var rsEmail = document.getElementById('resellerEmail');
+        var rsDiscord = document.getElementById('resellerDiscord');
         var rsLocWrap = document.getElementById('resellerLocations');
-        var rsContactType = 'email';
 
-        var rsSwitch = document.querySelector('.rs-contact-switch');
-        if (rsSwitch) rsSwitch.addEventListener('click', function (e) {
-          var b = e.target.closest('.bt-opt'); if (!b) return;
-          rsContactType = b.getAttribute('data-ctype');
-          rsSwitch.querySelectorAll('.bt-opt').forEach(function (o) {
-            var on = o === b; o.classList.toggle('active', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
-          });
-          rsContact.type = rsContactType === 'email' ? 'email' : 'text';
-          rsContact.placeholder = rsContactType === 'email' ? 'you@example.com' : 'Your Discord username or server invite';
-          rsContact.value = '';
-          var lbl0 = resellerForm.querySelector('.rs-field label'); if (lbl0) lbl0.textContent = 'Contact method';
-          var h0 = resellerForm.querySelector('.rs-prefill-note'); if (h0) h0.remove();
-        });
-
-        // Pre-fill contact from a linked email / Discord identity, so a
-        // signed-in reseller can just confirm it.
+        // Fill the Email and Discord from the signed-in account, so a reseller can just confirm them.
         if (window.coldSupabase && window.coldSupabase.auth) {
           window.coldSupabase.auth.getUser().then(function (ur) {
-            var u = ur && ur.data && ur.data.user; if (!u || rsContact.value) return;
+            var u = ur && ur.data && ur.data.user; if (!u) return;
             var raw = String(u.email || '');
-            var email = (raw && !/@.*\.coldd\.internal$/i.test(raw)) ? raw : null;
+            if (rsEmail && !rsEmail.value && raw && !/@.*\.coldd\.internal$/i.test(raw)) rsEmail.value = raw;
             var di = (u.identities || []).filter(function (i) { return i.provider === 'discord'; })[0];
             var dd = (di && di.identity_data) || {}; var cc = dd.custom_claims || {};
-            var discord = cc.global_name || dd.full_name || dd.name || dd.user_name || null;
-            var lt = email ? 'email' : (discord ? 'discord' : null); if (!lt) return;
-            rsContactType = lt;
-            rsSwitch.querySelectorAll('.bt-opt').forEach(function (o) {
-              var on = o.getAttribute('data-ctype') === lt;
-              o.classList.toggle('active', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
-            });
-            rsContact.type = lt === 'email' ? 'email' : 'text';
-            rsContact.value = email || discord;
-            var lbl = resellerForm.querySelector('.rs-field label');
-            if (lbl) lbl.textContent = 'Is this contact method right?';
-            if (!resellerForm.querySelector('.rs-prefill-note')) {
-              var h = document.createElement('p');
-              h.className = 'rs-prefill-note';
-              h.textContent = 'Pre-filled from your linked ' + (lt === 'email' ? 'email' : 'Discord') + '. Confirm it by submitting, or edit it if you sell under a different contact.';
-              rsContact.parentNode.appendChild(h);
-            }
+            var discord = cc.global_name || dd.full_name || dd.name || dd.user_name || '';
+            if (rsDiscord && !rsDiscord.value && discord) rsDiscord.value = discord;
           }).catch(function () {});
         }
 
@@ -9300,8 +9243,8 @@
           var row = document.createElement('div');
           row.className = 'rs-loc-row';
           row.innerHTML =
-            '<input type="text" class="rs-input rs-loc-platform" autocomplete="off" placeholder="Platform (eg: BuiltByBit, ClearlyDev, Discord)" />' +
-            '<input type="url" class="rs-input rs-loc-url" autocomplete="off" placeholder="Link to your store / profile" />' +
+            '<input type="text" class="rs-input rs-loc-platform" autocomplete="off" placeholder="Platform or Discord server" />' +
+            '<input type="url" class="rs-input rs-loc-url" autocomplete="off" placeholder="Store link or Discord invite" />' +
             '<button type="button" class="rs-loc-x" aria-label="Remove location"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
           row.querySelector('.rs-loc-x').addEventListener('click', function () {
             if (resellerLocRows().length <= 1) return;
@@ -9321,8 +9264,8 @@
           var msgEl = document.getElementById('resellerMsg');
           var setMsg = function (t) { if (msgEl) msgEl.textContent = t || ''; };
 
-          var contactValue = rsContact.value.trim();
-          if (!contactValue) { setMsg(rsContactType === 'email' ? 'Enter a contact email.' : 'Enter your Discord.'); rsContact.focus(); return; }
+          var emailVal = rsEmail ? rsEmail.value.trim() : '', discordVal = rsDiscord ? rsDiscord.value.trim() : '';
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) { setMsg('Enter your email.'); if (rsEmail) rsEmail.focus(); return; }
 
           var locations = [];
           var bad = false;
@@ -9337,8 +9280,11 @@
           if (!locations.length) { setMsg('Add at least one place you’ll be selling, with a link.'); return; }
 
           var payload = {
-            contactType: rsContactType,
-            contactValue: contactValue,
+            email: emailVal,
+            discord: discordVal || null,
+            // Read by servers older than the email + Discord fields.
+            contactType: 'email',
+            contactValue: emailVal,
             sellingLocations: locations,
             notes: document.getElementById('resellerNotes').value.trim() || null
           };

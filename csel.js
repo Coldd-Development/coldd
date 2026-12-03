@@ -21,6 +21,19 @@
   var openMenu = null;
   var CHEV = '<svg class="csel-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var TICK = '<svg class="csel-tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+  // The real <select> (and the date picker's real <input>) stays in the page but takes no
+  // room. Form rules such as width: 100% beat .csel-native's own 1px box, which left 700px-wide
+  // invisible fields that widened pages; a sideways shift then left an open menu behind until
+  // the next scroll (2026-12-04). These win over any page rule.
+  (function () {
+    if (document.getElementById('csel-base-css')) return;
+    var st = document.createElement('style');
+    st.id = 'csel-base-css';
+    st.textContent = '.csel-native{position:absolute!important;width:1px!important;height:1px!important;min-width:0!important;max-width:1px!important;' +
+      'padding:0!important;margin:-1px!important;border:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;' +
+      'white-space:nowrap!important;opacity:0!important;pointer-events:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+  })();
   var SEARCH_FROM = 30;
   document.addEventListener('click', function () { if (openMenu) openMenu(); });
   function addCss() {
