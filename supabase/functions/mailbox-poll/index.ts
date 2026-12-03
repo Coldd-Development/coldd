@@ -14,7 +14,11 @@
 //   supabase functions deploy mailbox-poll --no-verify-jwt
 //   cron: mailbox-poll, every 10 minutes (cloned from creator-store-sync's job)
 //
-// Auth: the shared x-cron-secret (CRON_SECRET), or a signed-in admin.
+// Also runs the crypto payout job (action kraken_sweep, cron crypto-payout every 10 minutes;
+// kraken_check from Finances > Settings): see _shared/crypto_payout.ts.
+//
+// Auth: the shared x-cron-secret (CRON_SECRET), or a signed-in admin (the payout actions:
+// the cron or the owner only).
 // Secrets: MAILBOX_<NAME> = the password of <name>@coldd.dev, saved with
 // scripts/set-mailbox-secrets.cjs; optional MAILBOX_HOST (default imap.migadu.com).
 
@@ -22,6 +26,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import PostalMime from "npm:postal-mime@2";
 import { Imap, imapQuote, searchUids } from "../_shared/imap.ts";
 import { htmlToText } from "../_shared/clearlydev_email.ts";
+import { runCryptoPayout } from "../_shared/crypto_payout.ts";
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -88,7 +93,26 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
 
   const cronSecret = Deno.env.get("CRON_SECRET") || "";
-  if (!(cronSecret && req.headers.get("x-cron-secret") === cronSecret)) {
+  const fromCron = !!cronSecret && req.headers.get("x-cron-secret") === cronSecret;
+
+  // Crypto payouts (Kraken USDC -> AUD -> bank) ride on this function: the project is at its
+  // edge function limit. kraken_sweep is the 10-minute cron; kraken_check is the owner's
+  // "Check now" in Finances > Settings. Only the cron or the owner (finance_allowed) may run it.
+  if (body.action === "kraken_sweep" || body.action === "kraken_check") {
+    if (!fromCron) {
+      if (body.action === "kraken_sweep") return json({ ok: false, error: "Not allowed." }, 403);
+      const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+      const { data: allowed } = await userClient.rpc("finance_allowed");
+      if (allowed !== true) return json({ ok: false, error: "Only the owner can run payouts." }, 403);
+    }
+    try {
+      return json(await runCryptoPayout(admin, fromCron ? "cron" : "owner"));
+    } catch (e) {
+      return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);
+    }
+  }
+
+  if (!fromCron) {
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await userClient.auth.getUser();
     if (!u?.user) return json({ ok: false, error: "Please sign in." }, 401);
