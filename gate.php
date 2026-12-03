@@ -116,6 +116,8 @@ function gate_json(int $code, array $body): void {
     exit;
 }
 
+const GATE_ADMIN_ASSETS = ['admin.js', 'admin-agency.js', 'admin-finances.js', 'admin-crypto-payouts.js', 'admin-agency.css', 'admin-finances.css'];
+
 const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{REQUEST_URI} !^/(signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
 
 // Page files are owner-only while closed, so the web server cannot hand them out by
@@ -154,6 +156,13 @@ function gate_lock_pages(string $root, bool $lock, bool $renew = false): array {
         }
         $changed++;
     }
+    foreach (GATE_ADMIN_ASSETS as $a) {
+        $p = $root . '/' . $a;
+        if (!is_file($p)) continue;
+        $seen++;
+        if (!$renew && (fileperms($p) & 0777) === 0600) continue;
+        if (gate_set_mode($p, 0600)) $changed++;
+    }
     return ['seen' => $seen, 'changed' => $changed];
 }
 
@@ -191,6 +200,25 @@ if (isset($_GET['pass']) || isset($_GET['clear'])) {
     $p = b64u((string)json_encode(['u' => (string)($claims['sub'] ?? ''), 'e' => $exp, 'a' => $isAdmin ? 1 : 0]));
     gate_set_cookie($p . '.' . b64u(hash_hmac('sha256', $p, $key, true)), GATE_PASS_TTL);
     gate_json(200, ['ok' => true, 'exp' => $exp, 'admin' => $isAdmin]);
+}
+
+// GET /gate.php?asset=admin.js&v=<label>: admin scripts and styles, for admins only.
+if (isset($_GET['asset'])) {
+    $name = (string)$_GET['asset'];
+    if (!in_array($name, GATE_ADMIN_ASSETS, true)) { http_response_code(404); exit; }
+    header('X-Content-Type-Options: nosniff');
+    if (!gate_admin_ok()) { http_response_code(403); header('Cache-Control: private, no-store'); exit; }
+    $ar = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__));
+    $af = $ar ? $ar . '/' . $name : '';
+    if ($af === '' || !is_file($af)) { http_response_code(404); exit; }
+    header('Content-Type: ' . (substr($name, -4) === '.css' ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8'));
+    header(isset($_GET['v']) ? 'Cache-Control: private, max-age=31536000, immutable' : 'Cache-Control: private, no-cache');
+    $etag = '"' . md5($name . filemtime($af) . filesize($af)) . '"';
+    header('ETag: ' . $etag);
+    if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) { http_response_code(304); exit; }
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
+    readfile($af);
+    exit;
 }
 
 $uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
