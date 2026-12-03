@@ -14,7 +14,7 @@
 //   supabase functions deploy mailbox-poll --no-verify-jwt
 //   cron: mailbox-poll, every 10 minutes (cloned from creator-store-sync's job)
 //
-// Also runs the crypto payout job (action kraken_sweep, cron crypto-payout every 10 minutes;
+// Also runs the crypto payout job (action kraken_sweep, cron crypto-payout every minute;
 // kraken_check from Finances > Settings): see _shared/crypto_payout.ts.
 //
 // Auth: the shared x-cron-secret (CRON_SECRET), or a signed-in admin (the payout actions:
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
   const fromCron = !!cronSecret && req.headers.get("x-cron-secret") === cronSecret;
 
   // Crypto payouts (Kraken USDC -> AUD -> bank) ride on this function: the project is at its
-  // edge function limit. kraken_sweep is the 10-minute cron; kraken_check is the owner's
+  // edge function limit. kraken_sweep is the every-minute cron; kraken_check is the owner's
   // "Check now" in Finances > Settings. Only the cron or the owner (finance_allowed) may run it.
   if (body.action === "kraken_sweep" || body.action === "kraken_check") {
     if (!fromCron) {

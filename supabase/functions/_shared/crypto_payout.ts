@@ -10,8 +10,9 @@
 // mode "watch" does every read and asks Kraken to check the order (validate only) and the
 // withdrawal (WithdrawInfo) but places nothing. mode "live" is switched on by the owner only.
 //
-// Runs from mailbox-poll (action kraken_sweep by cron, kraken_check by the owner): the project
-// is at its edge function limit. A lock in the settings row keeps runs from overlapping.
+// Runs from mailbox-poll (action kraken_sweep by the cron every minute, kraken_check by the
+// owner): the project is at its edge function limit. A lock in the settings row keeps runs from
+// overlapping. A quiet minute costs one Kraken call (balances unchanged = nothing arrived).
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { KrakenError, krakenKeys, krakenPrivate, type KrakenKeys } from "./kraken.ts";
@@ -120,6 +121,22 @@ export async function runCryptoPayout(admin: SupabaseClient, trigger: "cron" | "
     const bal = await krakenPrivate<Obj>(keys, "Balance");
     const usdcBal = num(bal.USDC), audBal = num(bal.ZAUD ?? bal.AUD);
     state.balances = { usdc: usdcBal, aud: audBal };
+
+    // Quiet minute: one Kraken call. A deposit, sale or withdrawal always changes a balance, so
+    // when both match the last run and nothing was waiting or in flight there is nothing to do.
+    // A full run still happens every 15 minutes, and on every owner "Check now".
+    const prev: Obj = s.last_state || {};
+    if (trigger === "cron" && new Date().getUTCMinutes() % 15 !== 0 && s.last_ok === true && prev.balances
+        && num(prev.balances.usdc) === usdcBal && num(prev.balances.aud) === audBal
+        && prev.mode === s.mode && !(num(prev.pendingAud) > 0) && !(num(prev.pendingUsdc) >= MIN_SELL_USDC)) {
+      const { count } = await admin.from("crypto_payouts").select("id", { count: "exact", head: true })
+        .or("and(kind.eq.sell,status.eq.open),and(kind.eq.withdraw,status.eq.pending)");
+      if (!count) {
+        Object.assign(state, { pendingUsdc: prev.pendingUsdc, pendingAud: prev.pendingAud, bank: prev.bank, quiet: true });
+        if (s.last_note) notes.push(s.last_note);
+        return;
+      }
+    }
 
     state.depositsSeen = await recordDeposits(admin, keys, s.count_from);
     await refreshSells(admin, keys);

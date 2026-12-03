@@ -1,5 +1,5 @@
 /* Finances > Settings: Crypto payouts (Kraken USDC -> AUD -> bank). 2026-12-03.
-   The job itself runs every 10 minutes in mailbox-poll (_shared/crypto_payout.ts). This card
+   The job itself runs every minute in mailbox-poll (_shared/crypto_payout.ts). This card
    shows what it did and lets the owner switch it between Off, Watch only and Automatic.
    crypto_payout_settings / crypto_payouts are owner-only in the database (finance_allowed),
    so for anyone else the card stays empty. */
@@ -67,9 +67,9 @@
       if (r.kind === 'withdraw' && r.status !== 'failure') { sent += n(r.aud); fees += n(r.fee_aud); }
     });
     var modeHint = S.mode === 'live'
-      ? 'Every 10 minutes it sells the USDC that arrived from NOWPayments for AUD (from 5 USDC) and sends that AUD to ' + esc(S.withdraw_key || 'your bank') + ' (from ' + aud(S.min_withdraw_aud) + ').'
+      ? 'Every minute it sells the USDC that arrived from NOWPayments for AUD (from 5 USDC) and sends that AUD to ' + esc(S.withdraw_key || 'your bank') + ' (from ' + aud(S.min_withdraw_aud) + ').'
       : S.mode === 'watch'
-        ? 'Checks Kraken every 10 minutes and shows what it would do. Nothing is sold or sent.'
+        ? 'Checks Kraken every minute and shows what it would do. Nothing is sold or sent.'
         : 'Nothing runs.';
     box.innerHTML =
       '<div class="adm-hp-head"><div class="adm-hp-title"><h2>Crypto payouts</h2><span>Kraken, checked ' + esc(ago(S.last_run_at)) + '</span></div>' +
@@ -122,7 +122,7 @@
   function setMode(mode) {
     if (!S || mode === S.mode) return;
     if (mode === 'live' && !S.withdraw_key) { say('Add the bank name first.', true); return; }
-    if (mode === 'live' && !window.confirm('Turn on automatic payouts?\n\nEvery 10 minutes Kraken will sell the USDC that arrived from NOWPayments for AUD and send it to "' + S.withdraw_key + '".')) return;
+    if (mode === 'live' && !window.confirm('Turn on automatic payouts?\n\nEvery minute Kraken will sell the USDC that arrived from NOWPayments for AUD and send it to "' + S.withdraw_key + '".')) return;
     update({ mode: mode }, mode === 'live' ? 'Automatic payouts are on.' : mode === 'watch' ? 'Watch only: nothing is sold or sent.' : 'Payouts are off.');
   }
 
