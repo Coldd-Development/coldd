@@ -1623,7 +1623,7 @@
   /* ================================================================
      NAV / PANEL SWITCHING
      ================================================================ */
-  var PANELS = ['home', 'finances', 'tasks', 'site', 'social', 'analytics', 'marketing', 'marketplaces', 'products', 'unreleased', 'product-edit', 'product-update', 'orders', 'order-detail', 'giveaways', 'giveaway-detail', 'resellers', 'reseller-edit', 'reviews', 'sales', 'sitemgmt', 'content', 'commissions', 'commission', 'leads', 'devs', 'payouts', 'services'];
+  var PANELS = ['home', 'finances', 'legacy-finances', 'tasks', 'site', 'social', 'analytics', 'marketing', 'marketplaces', 'products', 'unreleased', 'product-edit', 'product-update', 'orders', 'order-detail', 'giveaways', 'giveaway-detail', 'resellers', 'reseller-edit', 'reviews', 'sales', 'sitemgmt', 'content', 'commissions', 'commission', 'leads', 'devs', 'payouts', 'services'];
   var curPanel = 'home';
 
   /* ---- URL routing ----
@@ -1638,7 +1638,7 @@
      own - those IDs are unbounded and not worth pre-rendering, so a hard
      refresh on one of those exact deep URLs falls back to its parent list. */
   var PANEL_PATH = {
-    home: '/admin/', finances: '/admin/finances/', tasks: '/admin/tasks/', site: '/admin/site/', social: '/admin/social/', products: '/admin/products/', sales: '/admin/sales/',
+    home: '/admin/', finances: '/admin/finances/', 'legacy-finances': '/admin/legacy-finances/', tasks: '/admin/tasks/', site: '/admin/site/', social: '/admin/social/', products: '/admin/products/', sales: '/admin/sales/',
     marketing: '/admin/marketing/', marketplaces: '/admin/marketplaces/', analytics: '/admin/analytics/', orders: '/admin/orders/',
     giveaways: '/admin/giveaways/', resellers: '/admin/resellers/', reviews: '/admin/reviews/', content: '/admin/content/',
     sitemgmt: '/admin/sitemgmt/',
@@ -1711,7 +1711,8 @@
   window.addEventListener('popstate', function () { routeFromLocation(); });
   function renderPanel(name) {
     if (name === 'home') renderHome();
-    else if (name === 'finances') renderFinances();
+    else if (name === 'legacy-finances') renderFinances();
+    else if (name === 'finances') { if (window.FINANCES) window.FINANCES.render(); }
     else if (name === 'tasks') renderWork();
     else if (name === 'analytics') renderAnalytics();
     else if (name === 'site') renderSite();
@@ -12944,7 +12945,7 @@
     if (FIN.access !== null || !window.coldSupabase) return Promise.resolve(FIN.access);
     return window.coldSupabase.rpc('finance_allowed').then(function (r) {
       FIN.access = !r.error && r.data === true;
-      var lock = $('admNavFinLock'); if (lock) lock.hidden = FIN.access;
+      ['admNavFinLock', 'admNavLegFinLock'].forEach(function (id) { var lock = $(id); if (lock) lock.hidden = FIN.access; });
       return FIN.access;
     });
   }
@@ -13054,7 +13055,7 @@
     var exps = FIN.expenses.filter(function (e) { return e.spent_on >= per.from && e.spent_on <= per.to; });
     var spent = exps.reduce(function (s, e) { return s + Number(e.amount); }, 0);
     var profit = net - spent, gross = finGross(per.from, per.to), res = finReserve(), eofy = finEofy();
-    if (gross == null && FIN.salesTries++ < 40) setTimeout(function () { if (curPanel === 'finances' && FIN.view === 'main') finRenderOverview(); }, 1500);
+    if (gross == null && FIN.salesTries++ < 40) setTimeout(function () { if (curPanel === 'legacy-finances' && FIN.view === 'main') finRenderOverview(); }, 1500);
     $('admFinKpis').innerHTML = [
       finKpi({ label: 'Net revenue', value: finK(net), sub: gross == null ? 'Loading gross…' : finK(gross) + ' gross', title: 'Gross: all platforms, before fees and payout delays' }),
       finKpi({ label: 'Expenses', value: finK(spent), sub: net > 0 ? finPct(spent / net) + ' of net revenue' : '' }),
@@ -13876,7 +13877,7 @@
     var th = Number(FIN.settings.gst_threshold) || 75000, t = finToday();
     var head = '<div class="adm-hp-head"><div class="adm-hp-title"><h2>GST tracker</h2><span>registration at ' + finM0(th) + ' a year</span></div>';
     if (!salesReady()) {
-      if (FIN.salesTries++ < 40) setTimeout(function () { if (curPanel === 'finances' && FIN.view === 'main') finRenderGst(); }, 1500);
+      if (FIN.salesTries++ < 40) setTimeout(function () { if (curPanel === 'legacy-finances' && FIN.view === 'main') finRenderGst(); }, 1500);
       box.innerHTML = head + '</div><p class="adm-empty">Loading sales…</p>';
       $('admFinGstChart').__chart = null; $('admFinGstChart').innerHTML = ''; $('admFinGstNote').textContent = '';
       return;
@@ -13995,7 +13996,7 @@
 
   /* ---- Wiring ---- */
   (function wireFinances() {
-    var panel = $('adm-panel-finances'); if (!panel) return;
+    var panel = $('adm-panel-legacy-finances'); if (!panel) return;
     finCheckAccess();
     wirePlatChart($('admFinChart'));
     wirePlatChart($('admFinExpChart'));

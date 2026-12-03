@@ -14,8 +14,9 @@
   <!-- meta:end -->
 
 
-  <link rel="stylesheet" href="/styles.css?v=adm20261204a" />
-  <link rel="stylesheet" href="/admin-agency.css?v=adm20261204a" />
+  <link rel="stylesheet" href="/styles.css?v=adm20261204b" />
+  <link rel="stylesheet" href="/admin-agency.css?v=adm20261204b" />
+  <link rel="stylesheet" href="/admin-finances.css?v=adm20261204b" />
   <style id="adm-row-dd">
     /* Table rows keep their fade-in (fill-mode both), so each row is its own layer and an open
        dropdown went under the rows after it. Lift the row with the open menu, and let the table
@@ -121,6 +122,7 @@
           <nav class="dash-nav adm-nav" aria-label="Admin">
               <a href="/admin/" data-panel="home" class="active"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Dashboard</span></a>
               <a href="/admin/finances/" data-panel="finances"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M21 12h-5a2 2 0 0 0 0 4h5v-4Z"/></svg><span>Finances</span><svg class="adm-nav-lock" id="admNavFinLock" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Locked" hidden><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>
+              <a href="/admin/legacy-finances/" data-panel="legacy-finances"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Legacy Finances</span><svg class="adm-nav-lock" id="admNavLegFinLock" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Locked" hidden><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>
               <a href="/admin/tasks/" data-panel="tasks"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Tasks</span><span class="adm-nav-count" id="admTaskNavCount" hidden></span></a>
               <a href="/admin/site/" data-panel="site"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span>Site</span></a>
               <span class="adm-nav-label">Store</span>
@@ -218,9 +220,26 @@
             </div>
           </section>
 
-          <section class="dash-panel adm-pg adm-fin" id="adm-panel-finances" hidden>
-            <div class="dash-head adm-home-head adm-fin-head">
+          <section class="dash-panel adm-pg adm-fin fin2" id="adm-panel-finances" hidden>
+            <div class="dash-head adm-home-head">
               <h1>Finances</h1>
+              <div class="adm-fin-tools" id="fin2Tools" hidden></div>
+            </div>
+
+            <div class="adm-hp adm-fin-lock" id="fin2Locked" hidden>
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              <h2>Finances is locked</h2>
+              <p>Only the owner's accounts can open this page.</p>
+            </div>
+
+            <div class="adm-seg fin2-tabs" id="fin2Tabs" role="group" aria-label="Finances pages" hidden></div>
+            <div id="fin2Body"></div>
+            <div id="fin2SettingsHost" hidden><div class="adm-hp" id="admFinCrypto" hidden></div></div>
+          </section>
+
+          <section class="dash-panel adm-pg adm-fin" id="adm-panel-legacy-finances" hidden>
+            <div class="dash-head adm-home-head adm-fin-head">
+              <h1>Legacy Finances</h1>
               <div class="adm-fin-tools" id="admFinHeadTools" hidden>
                 <div class="adm-seg" id="admFinRange" role="group" aria-label="Period">
                   <button type="button" data-fin-range="week">Last week</button>
@@ -233,7 +252,7 @@
 
             <div class="adm-hp adm-fin-lock" id="admFinLocked" hidden>
               <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-              <h2>Finances is locked</h2>
+              <h2>Legacy Finances is locked</h2>
               <p>Only the owner's accounts can open this page.</p>
             </div>
 
@@ -279,7 +298,6 @@
               </div>
 
               <div class="adm-fin-view" id="admFinSettingsView" hidden>
-                <div class="adm-hp" id="admFinCrypto" hidden></div>
                 <div class="adm-hp" id="admFinInst"></div>
                 <div class="adm-hp" id="admFinIncomeTax"></div>
                 <div class="adm-hp" id="admFinSettings"></div>
@@ -2219,8 +2237,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261014d"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/admin-crypto-payouts.js?v=20261203b"></script>
-  <script src="/admin-agency.js?v=adm20261204a"></script>
-  <script src="/catalog.js?v=adm20261204a" data-then="/app.js?v=20261026-credit,/reviews.js?v=20260729a,/admin.js?v=adm20261204a"></script>
+  <script src="/admin-finances.js?v=adm20261204b"></script>
+  <script src="/admin-crypto-payouts.js?v=20261204a"></script>
+  <script src="/admin-agency.js?v=adm20261204b"></script>
+  <script src="/catalog.js?v=adm20261204b" data-then="/app.js?v=20261026-credit,/reviews.js?v=20260729a,/admin.js?v=adm20261204b"></script>
 </body>
 </html>

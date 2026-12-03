@@ -168,8 +168,7 @@
     // Loads when Finances > Settings is open, then every 30 s while it stays open.
     // A refused read (not the owner) waits a minute before trying again.
     setInterval(function () {
-      var view = box.closest('.adm-fin-view'), body = $('admFinBody'), panel = $('adm-panel-finances');
-      var shown = view && !view.hidden && body && !body.hidden && panel && !panel.hidden;
+      var shown = !!box.parentNode && !box.parentNode.closest('[hidden]');
       if (shown && Date.now() - lastLoad > (S ? 30000 : lastLoad ? 60000 : 0)) load();
     }, 1000);
   }

@@ -16,6 +16,8 @@
 //
 // Also runs the crypto payout job (action kraken_sweep, cron crypto-payout every minute;
 // kraken_check from Finances > Settings): see _shared/crypto_payout.ts.
+// And the Finances sync (action fin_sync: RBA rates + Stripe; cron finance-sync hourly,
+// or the owner's "Sync now"): see _shared/finance_sync.ts.
 //
 // Auth: the shared x-cron-secret (CRON_SECRET), or a signed-in admin (the payout actions:
 // the cron or the owner only).
@@ -27,6 +29,7 @@ import PostalMime from "npm:postal-mime@2";
 import { Imap, imapQuote, searchUids } from "../_shared/imap.ts";
 import { htmlToText } from "../_shared/clearlydev_email.ts";
 import { runCryptoPayout } from "../_shared/crypto_payout.ts";
+import { runFinanceSync } from "../_shared/finance_sync.ts";
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -107,6 +110,19 @@ Deno.serve(async (req) => {
     }
     try {
       return json(await runCryptoPayout(admin, fromCron ? "cron" : "owner"));
+    } catch (e) {
+      return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);
+    }
+  }
+
+  if (body.action === "fin_sync") {
+    if (!fromCron) {
+      const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+      const { data: allowed } = await userClient.rpc("finance_allowed");
+      if (allowed !== true) return json({ ok: false, error: "Owner access required." }, 403);
+    }
+    try {
+      return json(await runFinanceSync(admin, String(body.what || "all")));
     } catch (e) {
       return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);
     }
