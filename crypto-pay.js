@@ -334,7 +334,7 @@
         (low ? ' aria-disabled="true"' : '') + '>' +
         '<span class="co-pay-ic">' + (c.logo ? '<img src="' + esc(c.logo) + '" alt="" width="26" height="26" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</span>' +
         '<span class="co-pay-tx"><span class="co-pay-name">' + esc(ticker(c)) + '</span><span class="co-pay-sub">' + esc(c.name) +
-        (c.network && netName(c.network).toLowerCase() !== String(c.name).toLowerCase() ? ' · ' + esc(netName(c.network)) : '') + '</span></span>' +
+        (c.network && String(c.name).toLowerCase().indexOf(netName(c.network).toLowerCase()) === -1 ? ' · ' + esc(netName(c.network)) : '') + '</span></span>' +
         '<span class="co-pay-amt">' + (low ? 'Min ' + usd(c.minUsd) : '') + '</span></button>';
     }).join('');
   }
