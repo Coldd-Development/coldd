@@ -30,7 +30,7 @@
 //          A BuiltByBit listing already in bbb_imports is skipped; a title that already exists is
 //          skipped unless force is set. A full BuiltByBit carousel (cover + 15) means the listing's
 //          description holds every image, so the description images become the gallery;
-//          repeated images (same bytes) are copied once.
+//          repeated images (same bytes) are copied once and the 3:1 store banner is left out.
 //   fill_images { items: [{ slug, urls? }], dry?, stage? }
 //          Adds the images a product is missing (see the action below).
 //   drop_staged { urls } - removes staged image copies that no product uses.
@@ -315,6 +315,32 @@ function sniff(b: Uint8Array): { ext: string; mime: string } | null {
   return null;
 }
 
+// Width and height from the file header (png, gif, jpeg, webp), null when unknown.
+function imageSize(b: Uint8Array, ext: string): { w: number; h: number } | null {
+  const u16 = (o: number) => (b[o] << 8) | b[o + 1], l16 = (o: number) => b[o] | (b[o + 1] << 8);
+  const u32 = (o: number) => ((b[o] << 24) >>> 0) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3];
+  if (ext === "png" && b.length > 24) return { w: u32(16), h: u32(20) };
+  if (ext === "gif" && b.length > 10) return { w: l16(6), h: l16(8) };
+  if (ext === "jpg") {
+    for (let o = 2; o + 9 < b.length;) {
+      if (b[o] !== 0xff) { o++; continue; }
+      const m = b[o + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: u16(o + 7), h: u16(o + 5) };
+      o += 2 + u16(o + 2);
+    }
+  }
+  if (ext === "webp" && b.length > 30) {
+    const chunk = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (chunk === "VP8X") return { w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
+    if (chunk === "VP8L") { const v = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24); return { w: 1 + (v & 0x3fff), h: 1 + ((v >>> 14) & 0x3fff) }; }
+    if (chunk === "VP8 ") return { w: l16(26) & 0x3fff, h: l16(28) & 0x3fff };
+  }
+  return null;
+}
+// The store banner (1500x500, the red coldd logo) closes many descriptions: it is not a product
+// picture, so 3:1 and wider images stay out of galleries.
+const isBanner = (img: Img) => { const s = imageSize(img.bytes, img.kind.ext); return !!s && s.h > 0 && s.w / s.h >= 2.8; };
+
 type Img = { bytes: Uint8Array; kind: { ext: string; mime: string }; base: string };
 // Downloads are spaced per host (BuiltByBit's own image host gets 1s between requests);
 // the CDN uploads that follow run alongside the next download.
@@ -487,12 +513,13 @@ Deno.serve(async (req: Request) => {
         if (l.gallery.length > MAX_GALLERY) warnings.push(`Only the first ${MAX_GALLERY} of ${l.gallery.length} gallery images were copied`);
         const pending: Array<Promise<{ sub: string; url?: string }>> = [];
         const seenBytes = new Set<string>();
-        let dupes = 0;
+        let dupes = 0, banners = 0;
         for (const j of jobs) {
           if (!useCdn) { pending.push(Promise.resolve({ sub: j.sub, url: j.url })); continue; }
           if (overBudget(15000)) { warnings.push("Ran short on time, some images were not copied"); break; }
           try {
             const img = await downloadImage(j.url, host);
+            if (j.sub === "gallery" && isBanner(img)) { banners++; continue; }
             const h = await sha256(img.bytes);
             if (seenBytes.has(h)) { dupes++; continue; }
             seenBytes.add(h);
@@ -504,6 +531,7 @@ Deno.serve(async (req: Request) => {
         const gallery = done.filter((d) => d.sub === "gallery" && d.url).map((d) => d.url as string);
         if (!image && gallery.length) { image = gallery.shift()!; warnings.push("No cover, used the first gallery image"); }
         if (dupes) warnings.push(`${dupes} repeated image${dupes === 1 ? "" : "s"} left out`);
+        if (banners) warnings.push("Store banner left out of the gallery");
 
         const price = it.price_usd != null ? Math.max(0, num(it.price_usd)) : l.list_price;
         const subcat = String(it.subcat || "").trim() || guessSubcat(String(it.cat), `${title} ${l.tags} ${l.summary}`);
@@ -654,6 +682,7 @@ Deno.serve(async (req: Request) => {
           if (overBudget(15000)) { warnings.push("Ran short on time, send it again for the rest"); break; }
           try {
             const img = await downloadImage(u, /^https?:\/\/(www\.)?builtbybit\.com\//i.test(u) ? "builtbybit" : host);
+            if (isBanner(img)) { warnings.push("Store banner left out"); continue; }
             const h = await sha256(img.bytes);
             if (seen.has(h)) { dupes++; continue; }
             seen.add(h);
