@@ -21,6 +21,12 @@
     .co-totals .co-pay-settle[hidden] { display: none; }
     .co-country { margin: 0 0 18px; }
     .co-country label { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--fg-2); }
+    .co-country.is-missing .csel-btn { border-color: var(--accent); }
+    .co-totals .co-save { align-items: flex-start; }
+    .co-totals .co-save-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .co-totals .co-save-l small { font-size: 12px; font-weight: 500; color: var(--fg-3); overflow-wrap: anywhere; }
+    .co-totals .co-save-l small[hidden] { display: none; }
+    .co-totals #coSaveAmt { white-space: nowrap; padding-left: 12px; }
     .co-totals .co-gst { margin-top: -2px; font-size: 13px; color: var(--fg-3); }
     .co-totals .co-gst[hidden] { display: none; }
   </style>
@@ -134,6 +140,7 @@
           <div class="auth-field co-country">
             <label for="coCountry">Country</label>
             <select id="coCountry" required><option value="" selected disabled>Choose your country</option></select>
+            <p class="auth-err" id="coCountryErr" role="alert"></p>
           </div>
           <!-- One row per method, each carrying the total in that method's own
                unit. The old tiles were centred icon+label with nowhere for a
@@ -269,7 +276,7 @@
             <!-- Subtotal is the full price before any saving; "You save" (sale and
                  bundle prices plus the order discount, named in its label) comes off it. -->
             <div class="co-line"><span>Subtotal</span><span id="coSubtotal">$0</span></div>
-            <div class="co-line co-disc co-save" id="coSaveLine" hidden><span id="coSaveLabel">You save</span><span id="coSaveAmt">-$0</span></div>
+            <div class="co-line co-disc co-save" id="coSaveLine" hidden><span class="co-save-l"><span>You save</span><small id="coSaveDetail" hidden></small></span><span id="coSaveAmt">-$0</span></div>
             <div class="co-line" id="coAddonsLine" hidden><span>Add-ons</span><span id="coAddonsAmt">$0</span></div>
             <div class="co-line co-disc" id="coDiscLine" hidden><span id="coDiscLabel">Discount</span><span id="coDiscAmt">-$0</span></div>
             <!-- Hidden unless tax is actually charged. A permanent "Tax (est.)
@@ -433,7 +440,7 @@
         <div class="foot-col">
           <h3>Contact</h3>
           <a href="/contact">Contact Form</a>
-          <a href="mailto:support@coldd.dev">Email</a>
+          <a href="mailto:support@coldd.dev">support@coldd.dev</a>
           <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a>
         </div>
 
