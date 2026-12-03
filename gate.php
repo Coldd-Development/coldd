@@ -7,7 +7,7 @@ const GATE_SB_KEY = 'sb_publishable_q5JwjFnMT_0Uhu5rAlAkQA_DEGnhwV7';
 const GATE_COOKIE = 'coldd_gate';
 const GATE_PASS_TTL = 43200;
 const GATE_MODE_TTL = 10;
-const GATE_OPEN_PATHS = '#^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)#';
+const GATE_OPEN_PATHS = '#^/(signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)#';
 
 function gate_dir(): string {
     static $dir = null;
@@ -85,16 +85,18 @@ function gate_mode(): string {
 function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 function b64u_dec(string $s): string { return (string)base64_decode(strtr($s, '-_', '+/')); }
 
-function gate_pass_ok(): bool {
+function gate_pass(): ?array {
     $c = (string)($_COOKIE[GATE_COOKIE] ?? '');
-    if ($c === '' || substr_count($c, '.') !== 1) return false;
+    if ($c === '' || substr_count($c, '.') !== 1) return null;
     $key = gate_key();
-    if ($key === '') return false;
+    if ($key === '') return null;
     [$p, $s] = explode('.', $c, 2);
-    if (!hash_equals(b64u(hash_hmac('sha256', $p, $key, true)), $s)) return false;
+    if (!hash_equals(b64u(hash_hmac('sha256', $p, $key, true)), $s)) return null;
     $j = json_decode(b64u_dec($p), true);
-    return is_array($j) && isset($j['e']) && (int)$j['e'] > time();
+    return (is_array($j) && isset($j['e']) && (int)$j['e'] > time()) ? $j : null;
 }
+function gate_pass_ok(): bool { return gate_pass() !== null; }
+function gate_admin_ok(): bool { $j = gate_pass(); return $j !== null && (int)($j['a'] ?? 0) === 1; }
 
 function gate_set_cookie(string $value, int $maxAge): void {
     setcookie(GATE_COOKIE, $value, [
@@ -114,7 +116,7 @@ function gate_json(int $code, array $body): void {
     exit;
 }
 
-const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{REQUEST_URI} !^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
+const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{REQUEST_URI} !^/(signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
 
 // Page files are owner-only while closed, so the web server cannot hand them out by
 // their .html name; gate.php runs as the owner and still reads them.
@@ -132,7 +134,7 @@ function gate_set_mode(string $p, int $want): bool {
 
 function gate_lock_pages(string $root, bool $lock, bool $renew = false): array {
     $want = $lock ? 0600 : 0644;
-    $changed = 0; $seen = 0; $skip = '#^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock|\.git|node_modules)(/|$)#';
+    $changed = 0; $seen = 0; $skip = '#^/(signin|signup|forgot|reset|callback|roblox-callback|lock|\.git|node_modules)(/|$)#';
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     $first = true;
     foreach ($it as $f) {
@@ -141,9 +143,10 @@ function gate_lock_pages(string $root, bool $lock, bool $renew = false): array {
         if (preg_match($skip, $rel)) continue;
         $seen++;
         $p = $f->getPathname();
-        if (!$renew && (fileperms($p) & 0777) === $want) continue;
-        if (!gate_set_mode($p, $want)) continue;
-        if ($first && $lock) {
+        $w = preg_match('#^/admin(/|$)#', $rel) ? 0600 : $want;
+        if (!$renew && (fileperms($p) & 0777) === $w) continue;
+        if (!gate_set_mode($p, $w)) continue;
+        if ($first && $w === 0600) {
             $first = false;
             $h = @fopen($p, 'rb');
             if ($h === false) { @chmod($p, 0644); return ['seen' => $seen, 'changed' => 0, 'error' => 'unreadable']; }
@@ -161,8 +164,8 @@ if (isset($_GET['probe'])) {
     $ht = $root . '/.htaccess';
     $before = is_file($ht) ? (string)file_get_contents($ht) : null;
     $wrote = false;
-    if ($before === null || strpos($before, 'gate.php') === false) {
-        $wrote = @file_put_contents($ht, ($before !== null ? $before . "\n" : '') . GATE_HTACCESS) !== false;
+    if ($before !== GATE_HTACCESS) {
+        $wrote = @file_put_contents($ht, GATE_HTACCESS) !== false;
     }
     $mode = gate_mode();
     $pages = gate_lock_pages($root, $mode === 'maintenance', isset($_GET['renew']));
@@ -175,15 +178,19 @@ if (isset($_GET['pass']) || isset($_GET['clear'])) {
     if (isset($_GET['clear'])) { gate_set_cookie('', 0); gate_json(200, ['ok' => true]); }
     $t = (string)($_POST['t'] ?? '');
     if ($t === '' || strlen($t) > 8192 || substr_count($t, '.') !== 2) gate_json(400, ['ok' => false]);
-    $r = gate_http('POST', '/rest/v1/rpc/site_gate_allowed', ['Authorization: Bearer ' . $t, 'Content-Type: application/json'], '{}');
-    if (!$r || $r['code'] !== 200 || trim($r['body']) !== 'true') { gate_set_cookie('', 0); gate_json(403, ['ok' => false]); }
+    $ra = gate_http('POST', '/rest/v1/rpc/is_admin', ['Authorization: Bearer ' . $t, 'Content-Type: application/json'], '{}');
+    $isAdmin = $ra && $ra['code'] === 200 && trim($ra['body']) === 'true';
+    if (!$isAdmin) {
+        $r = gate_http('POST', '/rest/v1/rpc/site_gate_allowed', ['Authorization: Bearer ' . $t, 'Content-Type: application/json'], '{}');
+        if (!$r || $r['code'] !== 200 || trim($r['body']) !== 'true') { gate_set_cookie('', 0); gate_json(403, ['ok' => false]); }
+    }
     $claims = json_decode(b64u_dec(explode('.', $t)[1]), true);
     $key = gate_key();
     if ($key === '') gate_json(500, ['ok' => false]);
     $exp = time() + GATE_PASS_TTL;
-    $p = b64u((string)json_encode(['u' => (string)($claims['sub'] ?? ''), 'e' => $exp]));
+    $p = b64u((string)json_encode(['u' => (string)($claims['sub'] ?? ''), 'e' => $exp, 'a' => $isAdmin ? 1 : 0]));
     gate_set_cookie($p . '.' . b64u(hash_hmac('sha256', $p, $key, true)), GATE_PASS_TTL);
-    gate_json(200, ['ok' => true, 'exp' => $exp]);
+    gate_json(200, ['ok' => true, 'exp' => $exp, 'admin' => $isAdmin]);
 }
 
 $uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
@@ -208,6 +215,43 @@ function gate_serve(string $file, bool $private): void {
 }
 
 if (preg_match(GATE_OPEN_PATHS, $path)) gate_serve($file, false);
+
+// Admin pages: only for accounts the database says are admins, whatever the site mode.
+if (preg_match('#^/admin(/|$)#', $path)) {
+    if (gate_admin_ok()) gate_serve($file, true);
+    $html = (string)@file_get_contents($file);
+    $pk = function (string $re, string $fallback) use ($html): string { return preg_match($re, $html, $m) ? $m[0] : $fallback; };
+    $css = $pk('#<link rel="stylesheet" href="/styles\.css[^"]*"\s*/?>#', '<link rel="stylesheet" href="/styles.css?v=20261126v" />');
+    $sdk = $pk('#<script src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@[^>]*></script>#', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>');
+    $init = $pk('#<script src="/supabase-init\.js[^"]*"></script>#', '<script src="/supabase-init.js?v=20261014d"></script>');
+    http_response_code(403);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: private, no-store');
+    header('X-Robots-Tag: noindex');
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" />'
+        . '<title>coldd Development</title><link rel="icon" type="image/png" href="/logo.png" />' . $css . '</head><body>'
+        . '<div class="gate-overlay"><div class="gate-card glass"><img class="gate-logo" src="/logo.png" alt="coldd" /><h2>Staff only</h2>'
+        . '<p class="gate-msg" id="admGateMsg">Checking your account...</p>'
+        . '<div id="admGateBtns" style="display:none;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px">'
+        . '<button class="auth-oauth" type="button" id="admGateDiscord">Sign in with Discord</button>'
+        . '<button class="auth-oauth" type="button" id="admGateRoblox">Sign in with Roblox</button></div></div></div>'
+        . $sdk . $init
+        . '<script>(function(){var m=document.getElementById("admGateMsg"),b=document.getElementById("admGateBtns");'
+        . 'function out(t){m.textContent=t;b.style.display="flex";}'
+        . 'document.getElementById("admGateDiscord").onclick=function(){if(window.coldAuth)window.coldAuth.signInDiscord();};'
+        . 'document.getElementById("admGateRoblox").onclick=function(){if(window.coldAuth)window.coldAuth.signInRoblox(location.pathname+location.search);};'
+        . 'var c=window.coldSupabase;if(!c){out("Sign in with a staff account.");return;}var k="coldd_admgate_try",n=Date.now();'
+        . 'c.auth.getSession().then(function(r){var s=r&&r.data&&r.data.session;if(!s){out("Sign in with a staff account.");return;}'
+        . 'return fetch("/gate.php?pass=1",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"t="+encodeURIComponent(s.access_token)}).then(function(x){return x.json().catch(function(){return {};});}).then(function(j){'
+        . 'var last=0;try{last=Number(sessionStorage.getItem(k)||0);}catch(e){}'
+        . 'if(j&&j.admin&&n-last>30000){try{sessionStorage.setItem(k,String(n));}catch(e){}location.reload();return;}'
+        . 'out("This account is not staff.");});'
+        . '}).catch(function(){out("Sign in with a staff account.");});})();</script>'
+        . '</body></html>';
+    exit;
+}
+
 $mode = gate_mode();
 
 // After the response is sent: keep the page locks in step with the mode (deploys add
