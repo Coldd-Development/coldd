@@ -1,33 +1,8 @@
-// site-gate.js
-//
-// Loaded on every page, right after supabase-init.js. Checks the
-// site-wide mode (open / maintenance) and gates accordingly.
-//
-// FAIL-SAFE BY DESIGN: any error, missing data, or unexpected response
-// while checking site_status is treated as "open" (do nothing). This
-// must never be able to lock out the whole site because of a network
-// hiccup or a misconfigured row - the failure mode is "gate didn't
-// apply", never "gate applied when it shouldn't have".
 (function () {
-  // Release the pre-paint visibility hold that the inline <head> snippet
-  // puts on <html> whenever the last known site mode was "maintenance".
-  // That snippet hides the page before first paint so a visitor can't
-  // network-freeze the tab in the gap before this script runs and read a
-  // stale, non-functional copy of the storefront underneath - the
-  // maintenance overlay used to be injected only AFTER the page had
-  // already rendered, so a well-timed pause in the Network panel showed
-  // the whole site with nothing covering it. This function is the only
-  // thing that clears the hold other than its own 10s fail-open timeout,
-  // so every code path that decides "this visitor may see the page" has
-  // to call it. It is a harmless no-op on pages that were never held.
   function releaseGateHold() {
     try { if (window.__coldGateHold) { clearTimeout(window.__coldGateHold); window.__coldGateHold = null; } } catch (e) {}
     try { document.documentElement.style.visibility = ''; } catch (e) {}
   }
-  // Cache the current mode so the inline <head> snippet on the NEXT page
-  // load knows whether to hold. Only ever written from a definitive
-  // answer - never from an errored/timed-out check, which must not be
-  // able to downgrade a real "maintenance" to "open".
   function rememberMode(mode) {
     try { localStorage.setItem('coldd_site_mode', mode === 'maintenance' ? 'maintenance' : 'open'); } catch (e) {}
   }
@@ -35,17 +10,8 @@
   if (!window.coldSupabase) { releaseGateHold(); return; }
 
   var path = location.pathname.replace(/\/+$/, '') || '/';
-  // Never gate:
-  //  - the shared-password unlock page itself
-  //  - the admin panel (its own Discord-whitelist gate; must stay reachable
-  //    so an admin can turn maintenance back off)
-  //  - the auth pages - otherwise a whitelisted tester who isn't already
-  //    signed in has no way to sign in (the overlay would cover the form),
-  //    so "tester access" is unreachable during maintenance.
   var AUTH_PATHS = ['/signin', '/signup', '/forgot', '/reset', '/callback', '/roblox-callback', '/lock'];
   if (AUTH_PATHS.indexOf(path) !== -1 || AUTH_PATHS.indexOf(path.replace(/\.html$/, '')) !== -1 || path.indexOf('/admin') === 0) {
-    // These paths are excluded from the inline hold too (they must stay
-    // reachable during maintenance) - this is just belt-and-braces.
     releaseGateHold();
     return;
   }
@@ -65,27 +31,9 @@
   var PREVIEW_KEY = 'coldd_maint_preview';
   var WHITELIST_DISMISS_KEY = 'coldd_whitelist_banner_dismissed';
 
-  // Both blocking overlays below append to document.documentElement (a
-  // sibling of <body>, not a child of it), specifically so this can hide
-  // the real page - every product, every button, everything - without
-  // touching the overlay itself. Before this, the overlay was the ONLY
-  // thing standing between a visitor and a fully working site: deleting
-  // that one <div> in DevTools (or just never loading a browser at all -
-  // calling an Edge Function directly skips this file completely) left a
-  // completely normal, completely functional storefront underneath. This
-  // doesn't make that impossible - nothing client-side on a static site
-  // ever can - but it's no longer a single element away, and the checkout
-  // functions themselves now independently refuse to run during
-  // maintenance regardless of what this script did or didn't manage to
-  // hide (see _shared/maintenance.ts) - that's the part that actually
-  // matters; this is just not handing out the storefront for free too.
   function lockBody() { document.body.style.setProperty('display', 'none', 'important'); }
   function unlockBody() { document.body.style.removeProperty('display'); }
 
-  // adminPreview: true when a whitelisted staff member has opted to see
-  // the public-facing screen rather than being auto-bypassed. Swaps the
-  // lock/sign-in control for an "Exit preview" pill that hands them
-  // straight back to showWhitelistBanner - no reload, no re-auth.
   function showMaintenanceOverlay(status, adminPreview) {
     if (document.getElementById('siteMaintenanceOverlay')) return;
     var endsAt = status.maintenance_ends_at ? new Date(status.maintenance_ends_at).getTime() : null;
@@ -154,17 +102,11 @@
         if (window.coldAuth) window.coldAuth.signInDiscord();
       });
       document.getElementById('siteMaintRoblox').addEventListener('click', function () {
-        // Roblox-only staff accounts (e.g. coldd_analytics) have no Discord to
-        // sign in with. Come back to the page they were on - site-gate re-runs
-        // on load and grants the bypass view once the session exists.
         if (window.coldAuth) window.coldAuth.signInRoblox(location.pathname + location.search);
       });
     });
   }
 
-  // Bypassed staff view: the real page renders underneath, with a bar
-  // making clear maintenance is still on for everyone else and a way to
-  // see exactly what they see, without signing out or losing the session.
   function showWhitelistBanner(status, isTester) {
     var existing = document.getElementById('siteWhitelistBanner');
     if (existing) return;
@@ -183,14 +125,6 @@
       banner.remove();
       showMaintenanceOverlay(status, true);
     });
-    // This is a static multi-page site, not an SPA - every click to a
-    // different page re-runs this whole script and re-creates the banner
-    // from nothing, so without remembering the dismissal a staff member
-    // had to close this same banner again on every single page they
-    // visited during maintenance ("why does this keep coming back").
-    // sessionStorage persists it across pages but clears when the tab
-    // closes, so it's a per-page-view choice, not a permanent opt-out of
-    // ever being reminded maintenance mode is on.
     document.getElementById('siteMaintBannerX').addEventListener('click', function () {
       try { sessionStorage.setItem(WHITELIST_DISMISS_KEY, '1'); } catch (e) {}
       banner.remove();
@@ -203,27 +137,13 @@
   }
 
   function runMaintenanceCheck() {
-   // Explicit columns: the tester allowlist is not publicly readable.
    window.coldSupabase.from('site_status').select('id, mode, maintenance_message, maintenance_ends_at, updated_at').eq('id', true).maybeSingle().then(function (res) {
-    if (res && res.error) { releaseGateHold(); return; } // fail open, don't touch the cached mode
+    if (res && res.error) { releaseGateHold(); return; }
     var status = res && res.data;
     if (!status || status.mode === 'open') { rememberMode('open'); releaseGateHold(); return; }
 
     if (status.mode === 'maintenance') {
       rememberMode('maintenance');
-      // Do NOT release the hold here. Which of the two paths below applies
-      // (overlay for visitors, banner for bypassed staff) is only known
-      // after the async session/admin check below resolves - releasing the
-      // hold before that point used to let the real, fully-functional page
-      // paint and sit visible for the length of that round trip, every
-      // single load, before the overlay finally covered it. The hold is
-      // only lifted at the point content actually gets covered (by the
-      // overlay) or is deliberately shown (the bypass banner path).
-      // Bypassed view: the real page renders, with the "still in maintenance
-      // for everyone else" banner (or the preview overlay if they asked for
-      // it). Granted to staff (checkIsAdmin) and to any non-admin account on
-      // the per-user allowlist (site_status.maintenance_allow_user_ids -
-      // edited from the admin Site Access panel; empty = nobody extra).
       var grantBypassView = function (isTester) {
         var previewing = false;
         try { previewing = sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch (e) {}
@@ -235,12 +155,7 @@
       };
       window.coldSupabase.auth.getSession().then(function (sres) {
         var session = sres && sres.data ? sres.data.session : null;
-        // If a tester's bypass is pulled while they sit on the page (removed
-        // from the allowlist, or maintenance just came on), the stale
-        // "tester access" banner has to go before the real overlay drops.
         if (!session) { dropBanner(); showMaintenanceOverlay(status); releaseGateHold(); return; }
-        // The allowlist itself is private; the database only says whether THIS
-        // account is on it. An error counts as "not a tester" (admin check next).
         Promise.resolve(window.coldSupabase.rpc('is_maintenance_tester')).then(function (r) {
           return !!(r && !r.error && r.data === true);
         }, function () { return false; }).then(function (isTester) {
@@ -251,23 +166,15 @@
           });
         });
       }).catch(function () {
-        // Session check itself failed - fail open per file header, but
-        // still cover with the overlay first so a network hiccup here
-        // doesn't hand out the real page during a known maintenance window.
         showMaintenanceOverlay(status);
         releaseGateHold();
       });
     }
    }).catch(function () {
     releaseGateHold();
-    // Fail open - see file header.
    });
   }
 
-  // Separate, independent check: a banned account gets signed out and
-  // told why, no matter which page it's on. Also fails open on any
-  // error - a check that couldn't complete must never itself look like
-  // a ban.
   function runBanCheck() {
     if (document.getElementById('siteBannedOverlay')) return;
     window.coldSupabase.auth.getSession().then(function (sres) {
@@ -300,14 +207,6 @@
   runMaintenanceCheck();
   runBanCheck();
 
-  // Revocation used to only take effect on the next full page load - a
-  // banned user or a tester whose access was pulled kept browsing until
-  // they happened to navigate. Re-run both checks on a short interval
-  // (paused while the tab is hidden, re-checked the moment it's focused
-  // again) so it lands within ~45s instead of "whenever they reload".
-  // Matches the polling the notification bell already uses - no realtime
-  // channel wiring anywhere in this codebase. Still fully fail-open: a
-  // check that errors does nothing.
   var REVOKE_POLL_MS = 45000;
   var pollId = setInterval(function () {
     if (document.hidden) return;

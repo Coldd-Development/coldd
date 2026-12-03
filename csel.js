@@ -1,30 +1,8 @@
-/* coldd site dropdown (window.__coldSelect).
- *
- * The browser's own <select> list can't be styled to match the site, so every
- * <select> on a page gets the site dropdown: the real element stays in the DOM
- * (form submit, no-JS fallback, existing listeners) but visually hidden, and a
- * styled button + menu drives it, dispatching a real bubbling 'change'.
- *
- * - Enhances every select on the page, including ones added later, except
- *   <select multiple> and <select data-native> (opt-out).
- * - Follows the native select: options added or removed (the sign-up day list),
- *   hidden / disabled, and form.reset().
- * - The open menu floats above the page (moved to <body>, position fixed), so
- *   no section, card or animated row after the dropdown can draw over it.
- *   It opens upward when there is more room above, and right-aligns at the edge.
- * - Long lists (over SEARCH_FROM options, e.g. countries) get a search box at the top.
- * - Loaded on its own (sign-up) and by catalog.js on every storefront page.
- *   Styles are .csel* in styles.css.
- */
 (function () {
   if (window.__coldSelect) return;
   var openMenu = null;
   var CHEV = '<svg class="csel-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var TICK = '<svg class="csel-tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
-  // The real <select> (and the date picker's real <input>) stays in the page but takes no
-  // room. Form rules such as width: 100% beat .csel-native's own 1px box, which left 700px-wide
-  // invisible fields that widened pages; a sideways shift then left an open menu behind until
-  // the next scroll (2026-12-04). These win over any page rule.
   (function () {
     if (document.getElementById('csel-base-css')) return;
     var st = document.createElement('style');
@@ -66,7 +44,6 @@
     menu.hidden = true;
     var listMax = 0;
 
-    // Fixed to the viewport while open, next to the button.
     function place() {
       if (menu.hidden) return;
       if (!wrap.isConnected) { close(); return; }
@@ -102,7 +79,7 @@
       search = null; noneEl = null;
       var n = 0;
       Array.prototype.forEach.call(sel.options, function (o) {
-        if (o.disabled || o.hidden) return; // e.g. a "Choose..." placeholder option
+        if (o.disabled || o.hidden) return;
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'csel-opt';
@@ -133,7 +110,6 @@
         menu.appendChild(noneEl);
         filter();
       }
-      // Long lists (years, days) scroll inside the menu instead of running off the page.
       listMax = n > 8 ? 296 : 0;
       menu.style.overflowY = 'auto';
       menu.style.overscrollBehavior = 'contain';
@@ -164,8 +140,6 @@
       menu.style.position = 'fixed'; menu.style.right = 'auto'; menu.style.zIndex = '10000';
       menu.hidden = false; wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); openMenu = close;
       place();
-      // Measure again once the page has laid the menu out (the referral dropdown first opened at
-      // the far left until a scroll re-measured it; 2026-12-04).
       requestAnimationFrame(function () { place(); requestAnimationFrame(place); });
       setTimeout(place, 160);
       window.addEventListener('scroll', onMove, true);
@@ -209,9 +183,7 @@
       else if (e.key === 'Escape' || e.key === 'Tab') { close(); if (e.key === 'Escape') btn.focus(); }
     });
     sel.addEventListener('change', sync);
-    // form.reset() sets the value back without firing 'change'.
     if (sel.form) sel.form.addEventListener('reset', function () { setTimeout(sync, 0); });
-    // Options added or removed later, and hidden/disabled toggles.
     if (window.MutationObserver) {
       new MutationObserver(function () { build(); }).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'label', 'value'] });
     }

@@ -116,7 +116,7 @@ function gate_json(int $code, array $body): void {
     exit;
 }
 
-const GATE_ADMIN_ASSETS = ['admin.js', 'admin-agency.js', 'admin-finances.js', 'admin-crypto-payouts.js', 'admin-agency.css', 'admin-finances.css'];
+const GATE_ADMIN_ASSETS = ['admin.js', 'admin-agency.js', 'admin-finances.js', 'admin-crypto-payouts.js', 'admin-agency.css', 'admin-finances.css', 'cloudflare-worker-og.js'];
 
 const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{REQUEST_URI} !^/(signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
 

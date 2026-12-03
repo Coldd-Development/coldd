@@ -1,7 +1,3 @@
-/* window.__REVIEWS is populated by catalog.js (fetched from the real
-   `reviews` table, approved-only, alongside the product catalog, before
-   this script runs) - this just exposes the productReviews(id) lookup
-   API app.js expects. */
 (function () {
   function allReviews() { return window.__REVIEWS || []; }
 

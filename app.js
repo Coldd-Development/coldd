@@ -1,9 +1,3 @@
-    // Google Material Symbols (Outlined, 24dp) shipped as inline SVG geometry
-    // rather than the icon webfont. The font renders icons as ligature TEXT,
-    // which DESIGN.md's "draw every icon" rule exists specifically to prevent -
-    // and it would add a render-blocking external request that fails closed to
-    // visible glyph names. Paths are lifted verbatim from Google's own SVGs, so
-    // the 0 -960 960 960 viewBox is theirs, not a mistake.
     window.MSYM = {
       thumb_up: 'M720-120H280v-520l280-280 50 50q7 7 11.5 19t4.5 23v14l-44 174h258q32 0 56 24t24 56v80q0 7-2 15t-4 15L794-168q-9 20-30 34t-44 14Zm-360-80h360l120-280v-80H480l54-220-174 174v406Zm0-406v406-406Zm-80-34v80H160v360h120v80H80v-520h200Z',
       thumb_down: 'M240-840h440v520L400-40l-50-50q-7-7-11.5-19t-4.5-23v-14l44-174H120q-32 0-56-24t-24-56v-80q0-7 2-15t4-15l120-282q9-20 30-34t44-14Zm360 80H240L120-480v80h360l-54 220 174-174v-406Zm0 406v-406 406Zm80 34v-80h120v-360H680v-80h200v520H680Z',
@@ -11,8 +5,6 @@
       download: 'M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z',
       reviews: 'm363-390 117-71 117 71-31-133 104-90-137-11-53-126-53 126-137 11 104 90-31 133ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z'
     };
-    // Decorative by default: these sit beside a text label, so announcing them
-    // would just double-read the button.
     window.msym = function (name, size) {
       var d = window.MSYM[name];
       if (!d) return '';
@@ -21,16 +13,10 @@
         '" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
     };
 
-    // Where a review from another platform was left, for the product page's "Originally reviewed
-    // on ..." line (Creator Store and Parcel both read as Roblox); coldd.dev's own say nothing.
     window.__reviewPlatform = function (src) {
-      // Reviews written here are saved with source 'coldd' (the column default).
       if (!src || src === 'Website' || src === 'Other' || /^coldd(\.dev)?$/i.test(src)) return '';
       return src === 'Creator Store' || src === 'Parcel' ? 'Roblox' : String(src);
     };
-    // A review that is less than glowing: under five stars, or text that complains or asks for
-    // more ("but", "however", "doesn't work", "please add"). The homepage leaves these out and
-    // /reviews shows them after the rest.
     var REVIEW_CRITICAL = /\b(however|but|although|though|unfortunately|sadly|wish|would be (nice|better|good)|could (be|use|have)|should (be|have)|needs? (to|more|a|some)|lacking|missing|excessive|overpriced|too (much|many|expensive|pricey|big|small|heavy|laggy)|hard to (use|edit|set ?up|install|understand|move)|(does|did|is|was)n'?t work|not work(ing)?|broken|bugg?y|bugs|glitch(y|es)?|crash(es|ed)?|disappoint\w*|refund|pls add|please add|plz add)\b/i;
     window.__reviewCritical = function (r) {
       if (r.stars > 0 && r.stars < 5) return true;
@@ -38,7 +24,6 @@
       var t = String(r.text || '');
       return REVIEW_CRITICAL.test(t) || /жаль|но\s/i.test(t);
     };
-    // What a review with no text says instead: its rating in words ("Five stars").
     var STAR_WORDS = ['One', 'Two', 'Three', 'Four', 'Five'];
     window.__reviewText = function (r) {
       var t = String(r.text || '').trim();
@@ -46,7 +31,6 @@
       var s = Math.round(Number(r.stars) || 0);
       return s >= 1 && s <= 5 ? STAR_WORDS[s - 1] + (s === 1 ? ' star' : ' stars') : '';
     };
-    // A review's rating: stars, or a Creator Store review's thumbs up or down (it has no stars).
     window.__reviewRatingHtml = function (r, starSvg) {
       if (r.stars > 0) {
         var h = '';
@@ -57,24 +41,18 @@
       return '<div class="rv-thumb ' + (r.recommended ? 'up' : 'down') + '">' + window.msym(r.recommended ? 'thumb_up' : 'thumb_down', 15) +
         (r.recommended ? 'Recommends this' : 'Doesn\'t recommend this') + '</div>';
     };
-    // One review card for the homepage and /reviews (window.__REVIEWS rows, see catalog.js). Where it
-    // was left only shows on the product page.
     window.__reviewCardHtml = function (r, product) {
       function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
       var star = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.1l2.95 5.98 6.6.96-4.78 4.66 1.13 6.57L12 17.16l-5.9 3.11 1.13-6.57L2.45 9.04l6.6-.96z"/></svg>';
       var initial = String(r.user || '?').trim().charAt(0).toUpperCase() || '?';
       var img = /^(https:\/\/|\/(?!\/))[^\s"'<>]+$/.test(String(r.avatar || '')) ? r.avatar : '';
       var av = img ? '<img class="ra" src="' + e(img) + '" alt="" width="38" height="38" loading="lazy" referrerpolicy="no-referrer" />' : '<span class="ra">' + e(initial) + '</span>';
-      // A review whose product is not on the site yet names the product it was left on, unlinked.
       var sub = product ? '<a class="rv-prod" href="/product/' + encodeURIComponent(product.id) + '">' + e(product.title) + '</a>' : r.byline ? e(r.byline) : r.listingName ? e(r.listingName) : '';
       return '<article class="glass review reveal">' + window.__reviewRatingHtml(r, star) +
         '<p>' + e(window.__reviewText(r)) + '</p>' +
         '<div class="review-by">' + av + '<span class="rn">' + e(r.user) + (sub ? '<small>' + sub + '</small>' : '') + '</span></div></article>';
     };
 
-    // Browser alert()/confirm()/prompt() windows break the visual system and
-    // cannot be reviewed, styled, or operated consistently. This single
-    // asynchronous dialog is used by the storefront and the admin panel.
     (function () {
       var overlay, titleEl, messageEl, inputWrap, inputEl, acceptBtn, cancelBtn;
       var resolveCurrent, previousFocus;
@@ -148,9 +126,6 @@
     })();
 
     (function () {
-      // Shared "which products does the signed-in user own" cache - both
-      // the product page and the shop/catalog grid need this, so it's
-      // loaded once here instead of each page querying Supabase itself.
       var cache = null, pending = null;
       function load() {
         if (cache) return Promise.resolve(cache);
@@ -165,14 +140,6 @@
             .eq('user_id', session.user.id)
             .eq('status', 'paid')
             .then(function (r) {
-              // Keyed by slug + licence, same composite key the cart itself
-              // uses (see add() below) - a resell licence is a materially
-              // different, separately-purchasable sale from the personal
-              // one, not a quantity of the same thing. Keying purely by
-              // slug marked a product "Owned" (and disabled Buy/Add) for
-              // EVERY licence once a buyer owned any one of them, including
-              // blocking someone who only owns the personal licence from
-              // ever buying the resell licence on the same product.
               var owned = {};
               ((r && r.data) || []).forEach(function (o) {
                 (o.order_items || []).forEach(function (i) {
@@ -193,12 +160,6 @@
     })();
 
     (function () {
-      // Robux prices on product cards. A product's Robux price is its own
-      // robux_price, and sales (weekly deals, was prices) never change it -
-      // create-robux-order charges robux_price as set. In Robux mode a card
-      // used to show the USD sale price flat-converted next to the real Robux
-      // price ("R$ 399 R$ 1,100" under a -40% badge). With a real Robux price
-      // the card now shows just that price, with no struck price and no badge.
       function sync(card, byId, robux) {
         if (card.classList.contains('bundle-tile') || card.getAttribute('data-lic-mode') === 'resell') return;
         var p = byId[card.getAttribute('data-id')];
@@ -220,8 +181,6 @@
         Array.prototype.forEach.call(cards, function (card) { sync(card, byId, robux); });
       };
       window.addEventListener('currencychange', function () { window.__syncRobuxCards(document); });
-      // Cards are drawn by many grids (home, shop, related, wishlist); catch
-      // them all as they appear instead of patching every renderer.
       var queued = [], pending = false;
       function flush() {
         pending = false;
@@ -246,8 +205,6 @@
       else window.__syncRobuxCards(document);
     })();
 
-    // Small notice in the top-right corner that slides in and leaves by itself after a
-    // few seconds (a thin bar shows the time left). window.__coldToast(title, detail, ms).
     window.__coldToast = (function () {
       var box = null;
       var TICK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
@@ -301,13 +258,6 @@
       };
     })();
 
-    // Saves a purchased file (dashboard, success page, add-ons) and says so in the corner.
-    // Supabase Storage links are fetched by script (their CORS allows it), so "Download
-    // complete" shows when the file is actually saved. cdn.coldd.dev links (download.php)
-    // are saved by the browser itself, which the page can't watch finish, so until
-    // download.php sends CORS headers (CDN_STREAM) the notice says the download started.
-    // Fetching by script holds the file in memory, so anything over STREAM_MAX_BYTES is
-    // handed to the browser instead.
     (function () {
       var CDN_STREAM = false;
       var STREAM_MAX_BYTES = 1024 * 1024 * 1024;
@@ -337,7 +287,6 @@
           setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 4000);
           window.__coldToast('Download complete', name || 'Your file is saved.');
         }, function (err) {
-          // A blocked or failed fetch still has a working link: hand it to the browser.
           if (err && err.message === 'Download failed.') throw err;
           viaBrowser(url, name);
         });
@@ -345,10 +294,6 @@
     })();
 
     (function () {
-      // Header cart pill: its hover highlight covered the divider between the currency
-      // switch and the cart (the divider sits inside the button), so the box showed a stray
-      // line at its left edge. On desktop (where the divider shows) the highlight starts
-      // just after it. Below 1101px the divider is hidden and the old highlight is right.
       if (document.getElementById('cart-fab-hover-css')) return;
       var css = document.createElement('style');
       css.id = 'cart-fab-hover-css';
@@ -361,11 +306,6 @@
     })();
 
     (function () {
-      // Wishlist heart on every product card (home, shop, related products), so
-      // saving something no longer needs a trip to its product page. Same store
-      // as the product page's button: localStorage coldd_wish_v1, mirrored to
-      // wishlist_items for signed-in buyers by __wishSync. Owned cards show
-      // their Owned badge in that corner instead.
       var KEY = 'coldd_wish_v1';
       var HEART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
       function read() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
@@ -412,8 +352,6 @@
         Array.prototype.forEach.call(cards, function (c) { add(c, list); });
       }
       window.__wishPaint = function () { scan(document); };
-      // Capture phase, so the card's own click handler (open the product page)
-      // never sees a heart click.
       document.addEventListener('click', function (e) {
         var btn = e.target.closest && e.target.closest('.p-wish');
         if (!btn) return;
@@ -453,13 +391,6 @@
     })();
 
     (function () {
-      // Best-effort mirror of a wishlist add/remove into wishlist_items, so
-      // it's visible to anything running outside the buyer's own browser
-      // (a sale-price update deciding who to notify, say) - localStorage
-      // stays the instant-read source of truth the UI itself uses, this is
-      // purely a write-behind copy. Silently no-ops signed out, since
-      // there's no user_id to attach it to and the wishlist already works
-      // fine locally without an account.
       window.__wishSync = function (slug, added) {
         if (!window.coldSupabase) return;
         window.coldSupabase.auth.getSession().then(function (res) {
@@ -477,10 +408,6 @@
       };
     })();
 
-    // /contact page's form - posts straight to send-contact-message, which
-    // holds the reason->destination-email mapping server-side (never trust
-    // a client-supplied "send this to X" address). No-ops everywhere else
-    // on the site since #contactForm only exists on that one page.
     (function () {
       var form = document.getElementById('contactForm');
       if (!form) return;
@@ -516,31 +443,20 @@
       });
     })();
 
-    // Site-wide "get 10% off for your email" popup - the discount used to
-    // be tied to the checkout marketing checkbox, which wasn't the right
-    // place for it (a purchase already in progress isn't the moment to be
-    // asking for an email in exchange for a discount on that same order).
-    // This is the dedicated version: shows once, independent of checkout,
-    // and mints a real one-time code via marketing-signup rather than a
-    // discount that only ever existed as a checkbox label.
     (function () {
-      var SEEN_KEY = 'coldd_mkt_popup_seen';       // set on an explicit "No thanks" - full 30-day snooze
-      var CODE_KEY = 'coldd_mkt_popup_code';        // set once a code is claimed - never ask again
-      var MIN_KEY = 'coldd_mkt_popup_min';          // set when the popup is X'd - stays as a corner tab
+      var SEEN_KEY = 'coldd_mkt_popup_seen';
+      var CODE_KEY = 'coldd_mkt_popup_code';
+      var MIN_KEY = 'coldd_mkt_popup_min';
       var SNOOZE_DAYS = 30;
       var SHOW_DELAY_MS = 20000;
 
-      // Never on checkout (mid-purchase is the wrong moment to interrupt
-      // with an unrelated offer), any account/admin flow, or the prize claim
-      // portal (winners are there to collect a prize, not to be sold to).
       if (/^\/(checkout|dashboard|admin|signin|signup|forgot|reset|lock|claim)(\/|$)/.test(location.pathname)) return;
 
       var minimized = false;
       try {
-        if (localStorage.getItem(CODE_KEY)) return; // already claimed a code, never ask again
+        if (localStorage.getItem(CODE_KEY)) return;
         minimized = localStorage.getItem(MIN_KEY) === '1';
         var seenAt = parseInt(localStorage.getItem(SEEN_KEY) || '0', 10);
-        // An explicit "No thanks" snoozes everything, tab included.
         if (seenAt && (Date.now() - seenAt) / 86400000 < SNOOZE_DAYS) return;
       } catch (e) {}
 
@@ -549,8 +465,6 @@
       function markSeen() { lsSet(SEEN_KEY, String(Date.now())); lsDel(MIN_KEY); }
 
       var tabEl = null;
-      // The corner tab: what an X'd popup collapses to. Persists across
-      // pages (MIN_KEY) and only goes away on "No thanks" or a claimed code.
       function showTab() {
         lsSet(MIN_KEY, '1');
         if (tabEl) return;
@@ -594,7 +508,6 @@
           '<button class="btn btn-primary" type="submit"><span class="btn-label">Get my discount</span><span class="btn-spinner" hidden></span></button>' +
           '</div>' +
           '</form>' +
-          // Step two for an email we can't vouch for yet: the 6-digit code sent to it.
           '<form class="mkt-popup-form" id="mktPopupVerify" hidden>' +
           '<p class="mkt-popup-sent">We sent a 6-digit code to <strong id="mktPopupSentTo"></strong>. Enter it to get your 10% code.</p>' +
           '<div class="mkt-popup-field">' +
@@ -609,11 +522,6 @@
           '</div>';
         document.body.appendChild(overlay);
 
-        // Autofill for a signed-in visitor who already has a real email on
-        // file - a Roblox-only account has none (its profile.email is ''),
-        // so this naturally leaves the field blank for them instead of
-        // filling in the synthetic @roblox.coldd.internal address. Still a
-        // normal editable field either way, not locked to the prefill.
         try {
           var knownProfile = window.coldAuth && window.coldAuth.getProfile && window.coldAuth.getProfile();
           var knownEmail = knownProfile && knownProfile.email;
@@ -622,9 +530,6 @@
           }
         } catch (e) {}
 
-        // Click-outside = minimize to the corner tab. There is no X - the
-        // only way past the popup is "I don't want a discount" (a real
-        // dismissal) or claiming a code.
         function minimize() { overlay.remove(); showTab(); }
         function decline() { overlay.remove(); hideTab(false); markSeen(); }
         overlay.addEventListener('click', function (e) { if (e.target === overlay) minimize(); });
@@ -637,7 +542,6 @@
         var pendingEmail = '';
         function say(text, ok) { msgEl.className = 'mkt-popup-msg' + (ok ? ' note' : ' err'); msgEl.textContent = text || ''; }
         function busy(b, on) { var sp = b && b.querySelector('.btn-spinner'); if (b) b.disabled = on; if (sp) sp.hidden = !on; }
-        // marketing-signup answers 4xx with a JSON body; supabase-js puts it on error.context.
         function ask(body) {
           return window.coldSupabase.functions.invoke('marketing-signup', { body: body }).then(function (res) {
             if (res && res.data) return res.data;
@@ -702,17 +606,12 @@
         });
       }
 
-      // Already X'd once on a previous page - come back as the tab straight
-      // away, no 20s wait, no auto-reopen of the full popup.
       if (minimized) { showTab(); return; }
 
       var popupTriggered = false;
       function maybeShowPopup() {
         if (popupTriggered) return;
         popupTriggered = true;
-        // A signed-in visitor who's already opted into promotions doesn't
-        // need to be asked again just because this browser hasn't seen the
-        // popup before.
         if (window.coldSupabase) {
           window.coldSupabase.auth.getSession().then(function (res) {
             var session = res && res.data && res.data.session;
@@ -728,28 +627,16 @@
         }
       }
 
-      // Primary trigger: a fixed delay after load.
       setTimeout(maybeShowPopup, SHOW_DELAY_MS);
 
-      // Addition, not a replacement: if the pointer leaves through the top
-      // of the window (heading for the tab bar / back button) before that
-      // timer fires, show the offer now rather than losing the visitor. One
-      // shot - maybeShowPopup's own guard makes the two triggers race
-      // harmlessly, whichever lands first wins.
       document.addEventListener('mouseout', function (e) {
         if (popupTriggered) return;
-        if (e.relatedTarget || e.toElement) return;   // moved onto another element, still in the page
-        if ((e.clientY || 0) > 8) return;             // only a real exit through the top edge
+        if (e.relatedTarget || e.toElement) return;
+        if ((e.clientY || 0) > 8) return;
         maybeShowPopup();
       });
     })();
 
-    // Theme picker (dashboard > Appearance). The actual theme application
-    // happens in an early inline <head> script on every page (reads
-    // localStorage before paint, sets data-theme on <html>) so there is no
-    // flash of the wrong theme on pages other than dashboard; this block
-    // only has to sync the segmented control and handle live changes,
-    // including live-following the OS when "Sync" is selected.
     (function () {
       var KEY = 'coldd_theme';
       var wrap = document.getElementById('themeSwitch');
@@ -792,11 +679,6 @@
       });
     })();
 
-    // Back to top - mobile only (see .back-to-top's max-width:1100px gate in
-    // styles.css, matching the site's nav breakpoint). Desktop pages are
-    // short enough with a persistent floating nav that this is redundant
-    // there; on mobile the nav collapses into a hamburger with no equivalent
-    // quick return-to-top path.
     (function () {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -820,15 +702,6 @@
       });
     })();
 
-    // Currency conversion (window.__money/__usd/__robux/__fiat/__currencyMode,
-    // the #curSwitch dropdown) moved to catalog.js. It used to live here, but
-    // app.js only loads once catalog.js's Supabase fetch resolves (see
-    // catalog.js's loadDependents/data-then), which is a couple seconds on a
-    // cold load - every price on the page painted in USD from the static
-    // markup and then visibly snapped to the visitor's real stored currency
-    // once this file finally showed up. catalog.js runs synchronously as
-    // soon as its <script> tag is reached, before that fetch resolves, so
-    // moving the conversion there makes the first paint already correct.
 
     (function () {
       const bar = document.getElementById('announce');
@@ -836,27 +709,12 @@
       var DISMISS_KEY = 'coldd_ann_dismissed';
       function hide() { document.documentElement.setAttribute('data-ann', 'off'); window.dispatchEvent(new Event('resize')); }
       const x = document.getElementById('announceX');
-      // This is a static multi-page site, not an SPA - every click to a
-      // different page re-runs this whole script from scratch, so without
-      // remembering the dismissal a visitor had to close the same banner
-      // again on every single page they visited ("why does this keep
-      // coming back"). sessionStorage (not a cookie or localStorage) keyed
-      // on the specific sale's id: it survives normal browsing but clears
-      // when the tab closes, and a NEW sale event still gets shown once
-      // even if an old one was dismissed earlier.
       if (x) x.addEventListener('click', function () {
         var sale = window.__ACTIVE_SALE;
         if (sale && sale.id) { try { sessionStorage.setItem(DISMISS_KEY, sale.id); } catch (e) {} }
         hide();
       });
 
-      // Starts hidden (see the <html> tag - data-ann has no "on" baked in
-      // by default anymore) so there's nothing to flash. This branch is the
-      // only thing that ever turns it on, and only once a real active sale
-      // is confirmed - previously the static markup shipped a hardcoded
-      // "on" state plus placeholder promo copy, which meant every visitor
-      // saw stale/wrong text for one frame before this code caught up and
-      // hid it again.
       const sale = window.__ACTIVE_SALE;
       if (!sale) { hide(); return; }
       var dismissed = null;
@@ -869,8 +727,6 @@
         const escText = String(sale.message || sale.title || '').replace(/[&<>"']/g, function (c) {
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
-        // Sale events end at the close of endDate (a YYYY-MM-DD, no time),
-        // so day-granular urgency is all that's honest here - no live ticker.
         var endsIn = '';
         if (sale.endDate) {
           var end = new Date(sale.endDate + 'T23:59:59');
@@ -904,14 +760,6 @@
 
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const els = document.querySelectorAll('.reveal');
-    // This only ever ran once, over whatever .reveal elements existed at the
-    // moment app.js executed. Pages whose content loads after app.js (e.g.
-    // reviews-page.js, chained behind app.js in catalog.js's data-then so
-    // the review count is known first) inject .reveal cards that never got
-    // observed - html.js .reveal defaults to opacity:0 until the observer
-    // adds .in, so those cards sat fully rendered in the DOM but invisible,
-    // forever. Exposed so any script rendering .reveal content after load
-    // can register it - reviews-page.js calls this once after its render().
     window.__scanReveal = function (root) {
       var scope = root || document;
       var found = scope.querySelectorAll('.reveal');
@@ -962,15 +810,6 @@
         nums.forEach(function (el) { io2.observe(el); });
       }
 
-      // About page's "Discord members" stat - same live proxied count the
-      // homepage hero uses. If this figure sits above the fold it can
-      // already be observed/animated (using the static fallback) before
-      // this fetch resolves - a real (if unlikely) race, not just a
-      // hypothetical one, since it's a network round trip against a
-      // scroll-into-view that can already be true at page load. Updating
-      // data-count alone doesn't repaint text that already finished
-      // animating, so re-paint directly with the live count when that
-      // happened instead of leaving the stale fallback on screen.
       var aboutDiscordEl = document.getElementById('aboutStatDiscord');
       if (aboutDiscordEl && window.coldSupabase) {
         window.coldSupabase.functions.invoke('public-site-stats', { body: {} }).then(function (res) {
@@ -990,7 +829,6 @@
       const nums = Array.prototype.slice.call(wrap.querySelectorAll('.hn[data-target]'));
       if (!nums.length) return;
 
-      // Products: real, exact catalog count (both platforms).
       const productsEl = document.getElementById('heroStatProducts');
       if (productsEl) {
         const count = (window.__CATALOG || []).length;
@@ -1000,14 +838,7 @@
         }
       }
 
-      // Discord: the real, live (unrounded) member count - proxied through
-      // our own function since Discord's API doesn't send CORS headers for
-      // direct browser fetches (same reason admin-discord-stats exists).
-      // Waited on below so the animation always plays with the real number
-      // instead of the static fallback baked into the HTML.
       const discordEl = document.getElementById('heroStatDiscord');
-      // Purchases: the real, live total from every platform (coldd.dev,
-      // BuiltByBit, Creator Store, ClearlyDev, Payhip, Parcel).
       const purchasesEl = document.getElementById('heroStatPurchases');
       function applyStats(res) {
         var d = (res && res.data) || {};
@@ -1023,8 +854,6 @@
       const discordReady = ((discordEl || purchasesEl) && window.coldSupabase)
         ? window.coldSupabase.functions.invoke('public-site-stats', { body: {} }).then(applyStats).catch(function () {})
         : Promise.resolve();
-      // Live: re-read every minute while the tab is visible; a new sale ticks
-      // the number up in place once the count-up animation has finished.
       if (purchasesEl && window.coldSupabase) {
         setInterval(function () {
           if (document.hidden || !played) return;
@@ -1035,13 +864,6 @@
         }, 60000);
       }
 
-      // Reveal the numbers (see styles.css's .hs-loading, which keeps them
-      // invisibility:hidden but laid out) the moment both real figures are
-      // known, independent of the count-up animation's own scroll-gated
-      // timing below - a visitor who never scrolls the hero into view
-      // (unlikely, it's above the fold, but the animation code already
-      // treats that as possible) shouldn't be stuck looking at a
-      // permanently blanked-out stat forever.
       discordReady.then(function () { wrap.classList.remove('hs-loading'); });
 
       function setFinal(el) {
@@ -1051,25 +873,17 @@
 
       var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      // Count-up runs on the REAL resolved figure, never on the static fallback
-      // baked into the markup - otherwise the number visibly climbs to 850 and
-      // then snaps to the true catalog count, which reads as broken. The
-      // tabular-nums lock in CSS keeps the digits from reflowing mid-count.
       function countUp(el) {
         var target = Number(el.getAttribute('data-target')) || 0;
         var suffix = el.getAttribute('data-suffix') || '';
         if (reduced || target <= 0) { setFinal(el); return; }
 
-        // Longer for bigger numbers, but bounded - a visitor should never wait
-        // on a decoration to read a figure they came for.
         var dur = Math.min(1600, 700 + Math.log10(Math.max(target, 10)) * 260);
         var start = 0;
 
         function frame(now) {
           if (!start) start = now;
           var t = Math.min((now - start) / dur, 1);
-          // easeOutExpo: fast out of the gate, long settle. Reads as an odometer
-          // landing rather than a linear tick.
           var eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
           el.textContent = Math.round(target * eased).toLocaleString('en-US') + suffix;
           if (t < 1) requestAnimationFrame(frame);
@@ -1078,8 +892,6 @@
         requestAnimationFrame(frame);
       }
 
-      // Only animate once, and only while the stats are actually on screen -
-      // counting up in a scrolled-past viewport is motion nobody sees.
       var played = false;
       function play() {
         if (played) return;
@@ -1095,13 +907,6 @@
       }, { threshold: 0.4 });
       statIo.observe(wrap);
 
-      // Truth outranks the animation. The markup ships a static fallback (850
-      // products) that the live catalog count replaces, so if the observer
-      // never fires - zero-height viewport, a browser that reports no
-      // intersection, the section never scrolled to - the visitor would be
-      // left reading a stale, wrong number indefinitely. Print the real
-      // figures regardless once they resolve; if the count-up has already
-      // started this is a no-op, since play() is latched.
       discordReady.then(function () {
         setTimeout(function () {
           if (played) return;
@@ -1116,20 +921,12 @@
       if (!track) return;
       const dotsWrap = document.getElementById('nrDots');
 
-      // The section ships with static placeholder slides. Replace them with
-      // the actual newest live products (by real created_at) once the
-      // Supabase-backed catalog has loaded.
       const newest = (window.__CATALOG || []).slice().sort(function (a, b) {
         return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
       }).slice(0, 6);
       if (newest.length) {
         function escNr(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
         track.innerHTML = newest.map(function (p) {
-          // The image lives on its own .nr-bg layer so the drift animation can
-          // scale the photograph without dragging the caption and button with
-          // it. The static placeholder slides in the markup keep their inline
-          // background on .nr-slide, which still renders if the catalog fetch
-          // never resolves.
           return '<div class="nr-slide"><span class="nr-bg" style="background-image:url(\'' + p.image + '\')"></span><div class="nr-cap"><span class="nr-chip">New</span><span class="nr-title">' + escNr(p.title) + '</span><a class="btn nr-view" href="/product/' + encodeURIComponent(p.id) + '">View product</a></div></div>';
         }).join('');
         if (dotsWrap) dotsWrap.innerHTML = newest.map(function () { return '<span class="nr-dot"></span>'; }).join('');
@@ -1139,24 +936,15 @@
       if (slides <= 1) { var sec = track.closest('section'); if (sec) sec.hidden = true; return; }
       const dots = Array.prototype.slice.call(document.querySelectorAll('#nrDots .nr-dot'));
       const DELAY = 3500;
-      // Reduced-motion users still get auto-advance (WCAG-friendly cadence, no forced motion
-      // to opt into); the CSS's own reduced-motion rule already strips the slide transition,
-      // so this just becomes an instant cut instead of a smooth slide.
       let i = 0, timer = null;
       const slideEls = Array.prototype.slice.call(track.children);
       function go(n) {
         i = (n % slides + slides) % slides;
         track.style.transform = 'translateX(' + (-i * 100) + '%)';
         dots.forEach(function (d, idx) { d.classList.toggle('active', idx === i); });
-        // Drives the drift + caption stagger in CSS. The class is removed and
-        // re-added rather than left on, so returning to a slide replays its
-        // entrance instead of showing an already-finished animation.
         slideEls.forEach(function (s, idx) {
           if (idx === i) {
             s.classList.remove('is-active');
-            // Reading offsetWidth forces a style flush between the remove and
-            // the add; without it the browser coalesces both into one frame and
-            // the animation never restarts.
             void s.offsetWidth;
             s.classList.add('is-active');
           } else {
@@ -1180,9 +968,6 @@
       start();
       document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
 
-      // Without this, the slide can auto-advance out from under the cursor
-      // between the user reading a slide and clicking it, sending them to
-      // whatever product rotated in next instead of the one they saw.
       var frame = track.closest('.nr-frame') || track;
       frame.addEventListener('mouseenter', stop);
       frame.addEventListener('mouseleave', start);
@@ -1319,10 +1104,6 @@
               '<span class="sresult-price">' + esc(priceStr(p.price)) + '</span>';
             b.addEventListener('mousedown', function (e) { e.preventDefault(); });
             b.addEventListener('click', function () {
-              // Opens the real product page in a new tab, matching what a
-              // catalog card already does. This was the last caller of the
-              // retired quick-view modal, which is why that panel could still
-              // appear from search long after it was removed everywhere else.
               var a = document.createElement('a');
               a.href = '/product/' + encodeURIComponent(p.id);
               a.target = '_blank'; a.rel = 'noopener';
@@ -1335,8 +1116,6 @@
         showPanel();
       }
 
-      // Log a search once the query settles (1.4s idle) or on Enter, not
-      // per keystroke - and never the same query twice in a row.
       var lastLoggedQuery = '', searchLogTimer = null;
       function logSearch() {
         var q = input.value.trim();
@@ -1370,12 +1149,6 @@
     })();
 
     (function () {
-      // .menu-btn is the hamburger shown <=900px (see styles.css) once
-      // .nav-links itself is hidden - it previously had no click handler
-      // anywhere in the codebase, so there was no way to reach Home/Shop/
-      // About from the header on mobile at all. Reuses .nav-links
-      // (search bar included) as a full-screen overlay instead of building
-      // separate markup.
       const menuBtn = document.querySelector('.menu-btn');
       const links = document.querySelector('.nav-links');
       if (!menuBtn || !links) return;
@@ -1383,10 +1156,6 @@
       const CLOSE_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
       function isMenuOpen() { return links.classList.contains('mobile-open'); }
 
-      // The currency switcher is hidden from .tc below 900px: the nav pill and
-      // .tc cannot both fit a full control set at 375px, and currency is the
-      // low-frequency one. Move (not clone, so its listeners survive) the live
-      // node into the menu panel while open, and put it back on close.
       const curSwitch = document.getElementById('curSwitch');
       const curHome = curSwitch && curSwitch.parentElement;
       function stowCurrency() {
@@ -1418,9 +1187,6 @@
       menuBtn.addEventListener('click', function () { isMenuOpen() ? closeMenu() : openMenu(); });
       links.addEventListener('click', function (e) { if (e.target.closest('a')) closeMenu(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
-      // Must match the nav collapse breakpoint in styles.css: past it the
-      // links return to the pill and the panel has to give the currency
-      // switcher back to .tc.
       window.addEventListener('resize', function () { if (window.innerWidth > 1100) closeMenu(); });
     })();
 
@@ -1437,14 +1203,6 @@
         mega.style.left = left + 'px';
         mega.style.top = (r.bottom + 12) + 'px';
       }
-      // Mobile Safari fires a synthetic mouseenter on the first tap of any
-      // element with hover listeners (its long-standing hover-before-click
-      // compatibility shim) - so tapping "Shop" inside the mobile hamburger
-      // panel opened this fixed, z-index:150 flyout on top of that panel
-      // instead of just following the link. The desktop hover flyout has no
-      // mobile equivalent (categories there live behind /shop' filter
-      // panel instead), so it should never open without a real hover
-      // device to begin with.
       function canHover() {
         return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
       }
@@ -1479,8 +1237,6 @@
         }
         if (mega.classList.contains('open')) position();
       }
-      // Click only, not hover - a hover-triggered switch used to swap the
-      // panel out from under the cursor on the way to a category.
       tabs.forEach(function (t) {
         t.addEventListener('click', function () { setPlatform(t.getAttribute('data-platform')); });
       });
@@ -1498,12 +1254,6 @@
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     })();
 
-    // Ratings render from the live catalog only. Product cards used to carry
-    // hardcoded stars and counts that no database row backed, so a card
-    // advertising "(214)" opened onto a product page reading "Reviews (0)" -
-    // and the sort read data-reviews, which those cards never set, so it
-    // ranked them as 0 while displaying 214. Shared because the shop grids and
-    // the homepage's featured/deals grids both need it.
     var STAR_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12 2.1l2.95 5.98 6.6.96-4.78 4.66 1.13 6.57L12 17.16l-5.9 3.11 1.13-6.57L2.45 9.04l6.6-.96z\"/></svg>";
     window.__coldRating = (function () {
       function slugOf(card) {
@@ -1530,23 +1280,11 @@
       return { slugOf: slugOf, starsHtmlFor: starsHtmlFor, applyRating: applyRating };
     })();
 
-    // One spend-tier ladder, shared by the checkout order summary, the
-    // cart drawer and the Place-order offer modal. Given a subtotal
-    // already in the display unit plus the tier table, it returns the
-    // status line + meter markup and the tier / next / gap facts callers
-    // need. The meter is four equal segments, one per tier, so the fill
-    // and the 10/15/20/25% scale under it always line up - the real
-    // thresholds are not evenly spaced, and positioning the labels by
-    // true proportion is what made the old version read like a
-    // spreadsheet.
     window.__coldTierLadder = (function () {
       function build(sub, opts) {
         opts = opts || {};
         var fmt = opts.fmt || function (n) { return '$' + n; };
         var rawThr = opts.thresholdFor || function (t) { return t.minSubtotal != null ? t.minSubtotal : t.min; };
-        // Keep each caller's original tier object so their thresholdFor
-        // (which reads .minSubtotal) still works, and precompute the
-        // resolved threshold + pct next to it.
         var tiers = (opts.tiers || []).map(function (t) {
           return { pct: t.pct, at: rawThr(t) };
         }).sort(function (a, b) { return a.at - b.at; });
@@ -1586,9 +1324,6 @@
           '<div class="co-tier-scale">' + steps + '</div>';
         return { hidden: false, html: html, tier: tier, next: next, gap: gap };
       }
-      // Render a built ladder into `box`, animating the meter fill from
-      // wherever it was last time (or 0 on first paint) to its new width -
-      // so adding an item slides the bar rather than snapping it.
       function apply(box, res) {
         if (!box) return;
         if (res.hidden) { box.hidden = true; box.innerHTML = ''; box.removeAttribute('data-fill'); return; }
@@ -1599,11 +1334,6 @@
         if (fill) {
           var target = fill.style.width;
           if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            // Set the start width, force the browser to commit it, then set
-            // the target - the reflow between the two is what makes the
-            // transition run. Not requestAnimationFrame: rAF callbacks are
-            // paused while the tab is hidden, which would leave the bar
-            // stuck at its start width.
             fill.style.width = (prev != null ? prev : '0%');
             void fill.offsetWidth;
             fill.style.width = target;
@@ -1614,27 +1344,16 @@
       return { build: build, apply: apply };
     })();
 
-    // Keep an open dropdown menu inside the viewport. Every menu on the
-    // site is CSS-positioned directly under its trigger (top: 100% + gap)
-    // at a fixed width, with no edge handling - near the bottom or a side
-    // of a short or zoomed window the menu ran past the edge, which grew
-    // the page to fit it instead of letting it float over the content
-    // below. Called once, right after a menu is shown: it flips the menu
-    // above its trigger when there is no room below (and there is above),
-    // and re-anchors it horizontally when a side is crossed. A menu that
-    // already fits is left exactly where its stylesheet put it.
     window.__coldMenuFit = function (menu, anchor, opts) {
       if (!menu || menu.hidden) return;
       opts = opts || {};
-      var pad = opts.pad == null ? 8 : opts.pad;   // min gap to the viewport edge
-      var gap = opts.gap == null ? 8 : opts.gap;   // gap between trigger and menu
-      // Clear any correction from a previous open so we measure the CSS default.
+      var pad = opts.pad == null ? 8 : opts.pad;
+      var gap = opts.gap == null ? 8 : opts.gap;
       menu.style.top = ''; menu.style.bottom = ''; menu.style.left = ''; menu.style.right = '';
       menu.style.maxHeight = ''; menu.style.overflowY = '';
       menu.classList.remove('menu-flipped');
       anchor = anchor || menu.parentElement;
       if (!anchor) return;
-      // Only meaningful for a menu the stylesheet floats out of flow.
       if (getComputedStyle(menu).position !== 'absolute') return;
       var a = anchor.getBoundingClientRect();
       var m = menu.getBoundingClientRect();
@@ -1651,21 +1370,12 @@
         menu.style.maxHeight = Math.max(120, below) + 'px';
         menu.style.overflowY = 'auto';
       }
-      // Horizontal: only touch it if an edge is actually crossed. Anchoring
-      // to the opposite edge covers the common case (a menu wider than its
-      // trigger, sitting near the right side of the window).
       m = menu.getBoundingClientRect();
       if (m.right > vw - pad) { menu.style.left = 'auto'; menu.style.right = '0px'; }
       else if (m.left < pad) { menu.style.right = 'auto'; menu.style.left = '0px'; }
     };
 
-    // The site dropdown (window.__coldSelect) lives in /csel.js, which catalog.js loads
-    // before this file; it turns every <select> on the page into the site dropdown.
 
-    // Custom date field - same button-over-hidden-native idiom as
-    // __coldSelect above (the real <input type="date"> stays in the DOM,
-    // hidden, driving everything else via a real 'change' event), because
-    // the native date picker can't be restyled to match the site.
     window.__coldDate = (function () {
       var openMenu = null;
       document.addEventListener('click', function () { if (openMenu) openMenu(); });
@@ -1803,14 +1513,6 @@
     })();
 
     (function () {
-      // Featured products and This week's deals used to be hand-written
-      // HTML the admin had to edit by hand and keep in sync with real
-      // catalog data. Now they're driven by products.featured (admin-set,
-      // see the admin panel's product editor) and products.weekly_deal
-      // (set automatically by the weekly-deals algorithm, see
-      // admin-weekly-deals) - real DB rows replace the static markup
-      // below when there are any; the original static cards stay as a
-      // no-JS/no-picks-yet fallback rather than leaving the section empty.
       function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
       function money(n) { return window.__money ? window.__money(n) : ('$' + (n % 1 === 0 ? n : n.toFixed(2))); }
       function priceLabel(n) { return window.__price ? window.__price(n) : ((Number(n) || 0) > 0 ? money(n) : 'Free'); }
@@ -1818,11 +1520,6 @@
         var onSale = p.was > p.priceNum;
         var offPct = onSale ? Math.round((1 - p.priceNum / p.was) * 100) : 0;
         var resell = p.resell ? ' data-resell="yes" data-resell-price="' + (p.resellPrice != null ? p.resellPrice : Math.round(p.priceNum * 3)) + '"' : '';
-        // data-usd on both spans (not just the static fmtPriceStr this
-        // replaced) so a later currency toggle - catalog.js's applyStatic,
-        // which re-queries every .p-price/.p-was in the document - picks
-        // these up too. Without it these two grids stayed in USD forever
-        // after being replaced, even once the visitor switched currency.
         return '<article class="product" data-id="' + escHtml(p.id) + '" data-cat="' + escHtml(p.cat || '') + '" data-price="' + p.priceNum + '" data-catlabel="' + escHtml(p.cat || '') + '"' + resell + (onSale ? ' data-was="' + p.was + '"' : '') + '>' +
           '<div class="p-thumb" style="background-image:url(\'' + p.image + '\')">' + (onSale ? '<span class="p-off">-' + offPct + '%</span>' : '') + '</div>' +
           '<div class="p-body">' +
@@ -1833,13 +1530,6 @@
           '</div>' +
         '</article>';
       }
-      // markOwned() in the shop-grid module only ever touches that grid's own
-      // cards - the homepage's Featured/Deals grids are curated/algorithmic
-      // picks, not personalized, so a product a signed-in visitor already
-      // owns can legitimately still show up here. Without this, it showed
-      // with a fully-active Buy/Add to cart and no indication they already
-      // own it - the same "owned state missing" gap the shop grid already
-      // solves, just not applied to these two grids.
       function applyOwnedState(container) {
         if (!container || !window.__coldOwned) return;
         window.__coldOwned.load().then(function () {
@@ -1857,25 +1547,9 @@
         });
       }
       var catalog = (window.__CATALOG || []).filter(function (p) { return p.priceNum > 0; });
-      // Both grids ship `hidden` in the static HTML - see index.html - so the
-      // hardcoded example cards below (a fallback for no-JS/no-picks-yet,
-      // not real inventory) never get a first paint of their own. Without
-      // this, every visitor saw those made-up products and prices flash for
-      // however long the catalog fetch above took, then get replaced by
-      // whatever's actually true (or removed entirely if there are no
-      // picks) - a textbook wrong-then-right flash, not a normal load state.
-      // Each grid's enclosing <section> (heading included) ships `hidden`
-      // too, not just the grid - a "Featured products" heading sitting
-      // over nothing, because no product happens to be marked featured
-      // right now, is exactly as wrong as the flash-of-fake-cards this
-      // whole block already exists to prevent.
-      // (The "Featured products" section was removed from the homepage on 2026-12-01: it
-      // repeated This week's deals with a hand-picked list.)
       var dealsGrid = document.getElementById('homeDealsGrid');
       var dealsSection = document.getElementById('homeDealsSection');
       if (dealsGrid) {
-        // Best first by the shared score once it has loaded (the deals themselves are picked by
-        // the weekly-deals job from the same score).
         var dealScore = function (p) { var d = (window.__DEMAND || {})[p.id]; return d && d.score != null ? d.score : 0; };
         var dealPicks = catalog.filter(function (p) { return p.weeklyDeal; }).sort(function (a, b) { return dealScore(b) - dealScore(a); }).slice(0, 4);
         if (dealPicks.length) dealsGrid.innerHTML = dealPicks.map(homeCardHtml).join('');
@@ -1894,8 +1568,6 @@
         applyOwnedState(dealsGrid);
         if (window.__stampSaleBadges) window.__stampSaleBadges(dealsGrid);
 
-        // The weekly-deals cron reverts these every Monday 00:00 UTC, so
-        // that's the honest deadline to show.
         var cd = document.getElementById('homeDealsCountdown');
         if (cd && dealPicks.length) {
           var now = new Date();
@@ -1909,15 +1581,7 @@
         }
       }
 
-      // Homepage reviews: a scrolling strip of every five-star (or "Recommends this") review with
-      // something to say that fits a card (longer ones are on /reviews), so every card is the same
-      // size: pinned ones first (reviews.home_pin), then the newest, critical ones last.
       var HOME_REVIEW_MAX_CHARS = 240;
-      // A strip of reviews that scrolls on its own, endlessly (the cards are drawn twice and the
-      // strip wraps by one set). It keeps moving under the mouse; the mouse or a finger can drag it
-      // (with a little momentum) or a trackpad swipe it sideways, and keyboard focus on a card
-      // slows it to a stop. Off screen or in a hidden tab it rests. With reduced motion it does
-      // not move by itself and is a plain sideways-scrolling row.
       function reviewCarousel(root, track) {
         if (!root || !track || root.__rv) return;
         root.__rv = true;
@@ -1976,7 +1640,6 @@
         }
         track.addEventListener('pointerup', release);
         track.addEventListener('pointercancel', release);
-        // A drag is not a click on the product link under the pointer.
         track.addEventListener('click', function (e) { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
         track.addEventListener('dragstart', function (e) { e.preventDefault(); });
         root.addEventListener('wheel', function (e) {
@@ -2000,15 +1663,12 @@
         var crit = function (r) { return !!(window.__reviewCritical && window.__reviewCritical(r)); };
         var revPicks = allRev.filter(function (r) { var len = String(r.text || '').trim().length; return (r.stars === 5 || (!(r.stars > 0) && r.recommended === true)) && len > 0 && len <= HOME_REVIEW_MAX_CHARS; })
           .sort(function (a, b) { return ((a.homePin > 0 ? a.homePin : 1e6) - (b.homePin > 0 ? b.homePin : 1e6)) || (crit(a) - crit(b)) || (new Date(b.date) - new Date(a.date)); });
-        // The carousel animates its own cards, so they skip the page's scroll reveal.
         homeRevGrid.innerHTML = revPicks.map(function (r) { return window.__reviewCardHtml(r, homeRevById[r.productId]).replace('glass review reveal', 'glass review'); }).join('');
         if (homeRevSection) homeRevSection.hidden = !revPicks.length;
         if (revPicks.length) reviewCarousel(document.getElementById('homeReviewsCarousel'), homeRevGrid);
         if (window.__scanReveal) window.__scanReveal(homeRevSection);
       }
 
-      // Homepage "Bundle & save": the bundles an admin picked (admin > Content > Homepage), in
-      // their set order, drawn with the exact card the shop's Bundles category uses.
       var bundlesGrid = document.getElementById('homeBundlesGrid');
       var bundlesSection = document.getElementById('homeBundlesSection');
       if (bundlesGrid && window.__homeBundleViews) {
@@ -2019,19 +1679,12 @@
         };
         paintHomeBundles();
         window.__wireBundleGrid(bundlesGrid);
-        // Re-paint for the other currency, or once popularity data picks a new front cover.
         window.addEventListener('currencychange', paintHomeBundles);
         document.addEventListener('coldd:bundles-changed', paintHomeBundles);
       }
     })();
 
     (function () {
-      // The homepage's featured/deals cards are static markup outside any
-      // .shop, so the shop reconciler below never reached them and they kept
-      // whatever rating the HTML hardcoded. The products themselves are real,
-      // so match them to the catalog by name and let the live row supply the
-      // stars. The static markup stays as the no-JS fallback; it just no
-      // longer asserts a review count of its own.
       var cards = document.querySelectorAll('.featured-grid .product');
       if (!cards.length) return;
       var byId = {};
@@ -2044,9 +1697,6 @@
       });
     })();
 
-    // Shop filters: no inner scrollbar. The panel scrolls with the page until its
-    // bottom reaches the bottom of the window (or its top reaches the header,
-    // whichever is first), then stays put - the usual tall-sticky-sidebar behaviour.
     (function () {
       var side = document.querySelector('.shop-side');
       if (!side) return;
@@ -2106,17 +1756,8 @@
         const clearBtn = shop.querySelector('.fc-clear');
         const countEl = shop.querySelector('.shop-count');
         const base = shop.getAttribute('data-page') || (location.pathname.split('/').pop() || '/shop');
-        // Matches product.html/checkout's fallback when a product has no
-        // admin-set resell_price_usd.
         const RESELL_MULT = 3;
 
-        // ---- Per-category SEO -------------------------------------------------
-        // /shop?cat=<slug> is one shell that filters client-side, so without
-        // this every category shares the /shop title, description and canonical
-        // and competes with it. Restate them for the active category (and the
-        // visually-hidden <h1>), and reset to the /shop defaults for "all".
-        // Copy is intentionally short and specific - these are commercial
-        // landing pages for "roblox <thing>" queries.
         var CAT_SEO = {
           'game-templates': ['Roblox Game Templates & Finished Games', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
           'maps': ['Roblox Maps', 'Standalone, optimised Roblox map builds for lobbies, PvP, survival and adventure games. Instant download, resell licences available.'],
@@ -2159,12 +1800,6 @@
           }
         }
 
-        // The grid below ships as static markup (built once from the source
-        // HTML), so it doesn't know about products created after the last
-        // build. Reconcile it against the live, Supabase-backed catalog:
-        // stamp real creation dates onto the cards that are already there
-        // (so "Newest"/"Oldest" sort on real dates instead of DOM order),
-        // and append any catalog product missing from the static markup.
         (function reconcileGrid() {
           function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
           function fmtPriceStr(n) { return '$' + (n % 1 === 0 ? n : n.toFixed(2)); }
@@ -2178,11 +1813,6 @@
           Array.prototype.slice.call(grid.querySelectorAll('.product')).forEach(function (el) {
             existingByCardId[window.__coldRating.slugOf(el)] = el;
           });
-          // The static grid still contains every product that existed at build
-          // time. Once the live catalog has loaded, drop any card that is no
-          // longer in it (hidden/Private or deleted), so retired products stop
-          // showing in the shop. Skipped if the catalog fetch failed, so an
-          // outage keeps the static cards instead of emptying the shop.
           if (window.__CATALOG_OK) {
             var liveIds = {};
             (window.__CATALOG || []).forEach(function (p) { liveIds[p.id] = true; });
@@ -2196,15 +1826,6 @@
               existing.setAttribute('data-id', p.id);
               existing.setAttribute('data-priority', p.priority ? 'yes' : 'no');
               if (p.createdAt) existing.setAttribute('data-created', p.createdAt);
-              // Live price wins over whatever the prerendered card shipped
-              // with. An admin price change updates the catalog row but not
-              // the static markup, so without this the grid kept quoting the
-              // old number - and so did the price sort and the price-range
-              // filter, which both read data-price/data-was straight off the
-              // card. syncCardPricing() rebuilds the visible .p-price-row
-              // from these attributes on every refilter, so setting them
-              // here is enough for the displayed price; the sale badge on
-              // the thumb is the one bit it doesn't manage.
               var exOnSale = p.was > p.priceNum;
               existing.setAttribute('data-price', p.priceNum);
               if (exOnSale) existing.setAttribute('data-was', p.was);
@@ -2263,10 +1884,6 @@
             grid.appendChild(art);
           });
 
-          // Catches static cards marked data-resell="yes" in the source HTML
-          // with no matching live catalog entry (so the loop above never
-          // touched them) - falls back to the same 3x multiplier every other
-          // resell price defaults to.
           grid.querySelectorAll('.product[data-resell="yes"]:not([data-resell-price])').forEach(function (el) {
             var base = parseFloat(el.getAttribute('data-price')) || 0;
             el.setAttribute('data-resell-price', Math.round(base * RESELL_MULT));
@@ -2296,10 +1913,6 @@
 
         function markOwned() {
           products.forEach(function (card) {
-            // A card showing the Resell License filter's pricing needs to
-            // check resell ownership, not personal - see __coldOwned's own
-            // comment. Owning the personal licence must never block buying
-            // the resell one for the same product.
             var showingResell = onResell && card.getAttribute('data-resell') === 'yes';
             var owned = window.__coldOwned.has(card.getAttribute('data-id'), showingResell ? 'resell' : 'standard');
             card.classList.toggle('owned', owned);
@@ -2344,7 +1957,6 @@
           return price != null ? Number(price) : Math.round(basePrice * RESELL_MULT);
         }
         function matches(p) {
-          // Bundles is its own view (curated bundles, drawn below), not a product category.
           if (curCat === 'bundles') return false;
           const price = filterPrice(p);
           const nameEl = p.querySelector('.p-name') || p.querySelector('h3');
@@ -2360,11 +1972,6 @@
           return curCat !== 'all' || !!curSub || !!query || lo > 0 || hi < maxPrice || onSale || onFree || onResell;
         }
 
-        // Below 1040px .shop-side becomes a sheet (see styles.css) so the grid,
-        // not ~1050px of filter UI, is what a phone user lands on. The trigger
-        // and the sheet's own controls are built here rather than in the page
-        // markup: they only mean anything with scripting, and the CSS that
-        // hides the panel is scoped to html.js for the same reason.
         const side = shop.querySelector('.shop-side');
         const resultsBar = shop.querySelector('.shop-resultsbar');
         let filtersBtn = null, filtersN = null, doneBtn = null, scrim = null;
@@ -2380,12 +1987,6 @@
           if (onResell) n++;
           return n;
         }
-        // main.page carries a transform for the page-transition animation, and
-        // a transformed ancestor becomes the containing block for position:
-        // fixed descendants - the sheet anchored to the bottom of the document
-        // (y=5777) instead of the viewport. Portal it to <body> while it is
-        // open and put it back exactly where it was on close, so the desktop
-        // layout above 1040px is untouched.
         let sideHome = null, sideNext = null;
         function closeSheet() {
           if (!side || !side.classList.contains('open')) return;
@@ -2404,10 +2005,6 @@
           sideNext = side.nextSibling;
           document.body.appendChild(scrim);
           document.body.appendChild(side);
-          // Flush the moved node's style at translateY(101%) before adding the
-          // class that animates it to 0, or the sheet jumps into place with no
-          // transition. A forced reflow rather than rAF, so the sheet still
-          // opens when the frame loop is throttled (background tab).
           void side.offsetWidth;
           side.classList.add('open');
           document.body.classList.add('shop-filters-open');
@@ -2440,12 +2037,6 @@
           filtersBtn.addEventListener('click', function () {
             side.classList.contains('open') ? closeSheet() : openSheet();
           });
-          // Lives in .shop-toolbar, right after Sort, not .shop-resultsbar -
-          // it's invisible above 1040px either way (display:none until the
-          // mobile breakpoint), so this only changes the mobile flex-wrap
-          // flow: Sort and Filters land in the same row instead of Sort
-          // wrapping onto the toolbar's line and Filters landing alone on
-          // the results bar's line below the search field.
           if (sortField && sortField.parentNode) sortField.parentNode.insertBefore(filtersBtn, sortField.nextSibling);
           else resultsBar.appendChild(filtersBtn);
 
@@ -2457,61 +2048,14 @@
           side.appendChild(doneBtn);
 
           document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
-          // Past the breakpoint the panel returns to the flow, so a sheet left
-          // open would otherwise strand the scroll lock and scrim behind it.
           window.addEventListener('resize', function () { if (!sheetActive()) closeSheet(); });
         }
-        // "Recommended" (the default every visitor lands on, before they've
-        // touched the sort menu) used to just return the grid in whatever
-        // arbitrary order the DOM happened to have it in - not sorted by
-        // anything, just literally not-sorted. This is what most visitors
-        // actually see, so it's the highest-leverage place on the whole
-        // catalog to rank by something real instead of nothing:
-        //   - social proof: rating and review count, log-dampened so one
-        //     5-star review doesn't outrank a 4.8 with 200 of them
-        //   - sale urgency/value: a real discount is a real reason to buy
-        //     now, weighted by how deep it is
-        //   - recency: new arrivals get a visibility nudge that decays
-        //     over ~2 months, instead of being buried under old bestsellers
-        //     forever with no way to ever accumulate reviews of their own
-        //   - price, log-dampened same as reviews: between two similarly
-        //     well-reviewed products, nudge the higher-value one forward -
-        //     revenue per impression matters, but this is deliberately
-        //     gentle (a $500 item with no reviews still loses badly to a
-        //     $50 item with 200 five-star ones) so it breaks near-ties
-        //     toward money without burying quality under price alone
-        //   - interest: a signed-in visitor's own purchase history (which
-        //     categories they've actually bought from before) boosts
-        //     matching products - someone who's bought VFX packs is a
-        //     better prospect for another VFX pack than a cold visitor is,
-        //     so show it to them first
-        // These are all things that plausibly correlate with someone
-        // actually completing a purchase, not just similarity to whatever
-        // they're currently looking at (that's related()'s job, on the
-        // product page).
-        var userCategories = null; // Set of "platform|cat", null until the async fetch below resolves (or resolves to signed-out)
-        // Map slug -> 0..1 revenue rank (this product's paid revenue over the
-        // catalogue's highest), from catalog_revenue_rank(). Deliberately NOT
-        // raw dollars: get_catalog_revenue() used to be fetched here on the
-        // public shop, so every visitor's Network tab exposed coldd's real
-        // per-product sales. The server now normalises it before it leaves.
+        var userCategories = null;
         var catalogRevenue = null;
 
-        // Replaces a fixed genre-keyword list (which needed a human to
-        // notice a new recurring theme in the catalog - "brainrot",
-        // whatever comes after it - and go add it by hand) with terms the
-        // catalog itself surfaces: catalog_signal_terms() (see
-        // 20260819_dynamic_signal_terms.sql) extracts every meaningful
-        // word/phrase from each product's title+description and keeps only
-        // the ones that recur across a real slice of the catalog - not one
-        // product's own flavor text, not near-universal noise like
-        // "roblox". That's computed once, server-side, for the whole
-        // catalog and fetched here as slug -> terms.
-        var catalogTerms = null; // Map slug -> term[], from catalog_signal_terms()
-        var userTerms = null; // Set of terms, from get_user_signal_terms
+        var catalogTerms = null;
+        var userTerms = null;
 
-        // How many product names each word appears in (for interestScore below), cached per
-        // catalog array.
         var NAME_DF = { src: null, v: null };
         function nameWordCounts() {
           var cat = window.__CATALOG || [];
@@ -2527,7 +2071,6 @@
           return NAME_DF.v;
         }
 
-        // Thompson sampling helpers for the shop's learning place (Marsaglia-Tsang gamma).
         var exploreId = null;
         function rankGamma(k) {
           if (k < 1) return rankGamma(k + 1) * Math.pow(Math.random(), 1 / k);
@@ -2542,17 +2085,8 @@
         }
         function rankBetaSample(a, b) { var x = rankGamma(Math.max(a, 1e-3)), y = rankGamma(Math.max(b, 1e-3)); return x / (x + y); }
         function conversionScore(el) {
-          // The shared score from the server (refresh_catalog_demand_cache, every 10 minutes): the
-          // same number the weekly deals, cross-sell, dashboard and emails rank by. Everything
-          // below is only the fallback for when it could not be loaded.
           var shared = catalogDemand && catalogDemand[el.getAttribute('data-id')];
           if (shared && shared.score != null) return shared.score;
-          // Manual admin override (product edit form's "Priority" checkbox) -
-          // large enough to clear almost every product on real signals alone
-          // (the best seller is about +120 from sales, plus reviews, a sale
-          // price and newness), but still just an addend, not a hijack: two
-          // priority products still rank against each other and everything
-          // else by the real signals underneath it.
           var priorityBoost = el.getAttribute('data-priority') === 'yes' ? 200 : 0;
           var rating = parseFloat(el.getAttribute('data-rating')) || 0;
           var reviews = parseFloat(el.getAttribute('data-reviews')) || 0;
@@ -2560,11 +2094,6 @@
           var was = parseFloat(el.getAttribute('data-was')) || 0;
           var created = Date.parse(el.getAttribute('data-created')) || 0;
 
-          // Reviews: a star average from one or two reviews says little, so it is pulled
-          // toward a neutral 4.5 until more reviews back it up (3 reviews' worth), and the
-          // number of reviews counts on its own. One 5-star review is about +10, six are
-          // about +29, a 3-star average over 3 reviews is about -19. (It used to be
-          // rating*20, so one 5-star review gave +107 and outweighed every sales signal.)
           var social = 0;
           if (reviews > 0) {
             var bayes = (rating * reviews + 4.5 * 3) / (reviews + 3);
@@ -2577,9 +2106,6 @@
             saleBoost = 6 + pct * 0.15;
           }
 
-          // Newness counts from the real release: a product imported from BuiltByBit was
-          // created here on import day but may have been selling there for months
-          // (released = earliest BuiltByBit listing date, from catalog_demand_signals).
           var rel = catalogDemand && catalogDemand[el.getAttribute('data-id')];
           if (rel && rel.released && (!created || rel.released < created)) created = rel.released;
           var recencyBoost = 0;
@@ -2590,30 +2116,15 @@
 
           var priceWeight = Math.log(1 + price) * 4;
 
-          // What this visitor is interested in is not part of this score: it picks the
-          // products for the interest places in sortMatches (see interestScore).
 
-          // How well this exact product has actually sold, as a 0..1 rank
-          // against the best-selling product (server-normalised - see
-          // catalogRevenue above). Still the strongest "will this make
-          // money" signal, so the top seller gets a meaningful nudge, but
-          // it's a bounded addend that can't bury the rest of the page.
           var revenueBoost = 0;
           if (catalogRevenue) {
             var rank = catalogRevenue[el.getAttribute('data-id')] || 0;
-            // Only a slight nudge: coldd.dev orders already count as sales in demandBoost.
             if (rank > 0) revenueBoost = rank * 10;
           }
 
-          // A resell licence is a materially bigger sale than the personal
-          // one on the same product - worth a small nudge toward products
-          // that actually offer that upsell path at all.
           var resellBoost = el.getAttribute('data-resell') === 'yes' ? 8 : 0;
 
-          // Real demand: this product's recent sales on every platform (coldd.dev, BuiltByBit,
-          // Creator Store, ClearlyDev, Payhip, Parcel; sale names matched like admin
-          // Analytics), BuiltByBit demand for similar listings, and on-site views. Sales are
-          // the strongest signal on the page: the best seller gets +120.
           var demandBoost = 0;
           if (catalogDemand) {
             var dm = catalogDemand[el.getAttribute('data-id')];
@@ -2623,13 +2134,6 @@
           return priorityBoost + social + saleBoost + recencyBoost + priceWeight + revenueBoost + resellBoost + demandBoost;
         }
 
-        // How well a product matches what this visitor cares about, 0 to about 2. From this
-        // tab session (anonymous visitors too): the categories and name words of products
-        // they opened, searched or added to the cart, rarer words counting more, so two
-        // angel/flame auras point at other angel and flame auras before every VFX. When
-        // signed in, also the categories and keywords of what they bought. It never changes
-        // a product's score: it only picks the products for the interest places below.
-        // (Adding it to the score let opening two auras pull every aura to the top.)
         function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? Number(o[k]) || 0 : 0; }
         function interestScore(el, si) {
           var w = 0, catKey = el.getAttribute('data-catlabel') || '';
@@ -2653,23 +2157,8 @@
           }
           return w;
         }
-        // Each of these four ranking signals is its own round trip. A
-        // previous fix stopped them from reordering the grid AFTER it was
-        // revealed (they used to call refilter() the instant one landed,
-        // visibly reshuffling cards the visitor was already looking at) -
-        // but the grid's first reveal was still happening immediately, with
-        // whatever subset of these signals had happened to resolve by
-        // then, and never got corrected once the rest landed. On a
-        // connection where even one of these round trips takes a couple of
-        // seconds, that's still exactly "products change a few seconds
-        // after the page loads" - just moved from "after reveal" to "the
-        // reveal itself was the change." Fixed properly this time by
-        // holding the reveal - grid stays hidden behind the loading spinner
-        // - until every signal has either resolved or hit the safety
-        // timeout below, so there is only ever one render, with final data,
-        // and nothing to visibly transition from.
         var pendingRankingSignals = { cats: true, catTerms: true, userTerms: true, revenue: true, demand: true };
-        var catalogDemand = null; // slug -> { bbb, views }, 0..1 ranks from catalog_demand_signals()
+        var catalogDemand = null;
         var gridRevealed = false;
         function signalSettled(key) {
           delete pendingRankingSignals[key];
@@ -2747,8 +2236,6 @@
             var ownedReady = window.__coldOwned && window.__coldOwned.ready();
             const withScore = arr.map(function (p, i) {
               var id = p.getAttribute('data-id'), s = conversionScore(p);
-              // Signed-in buyers: products they own drop to the end (they cannot buy them
-              // again); when a resell licence is still open to them they only drop a little.
               var owned = ownedReady && window.__coldOwned.has(id);
               if (owned) s -= (p.getAttribute('data-resell') === 'yes' && !window.__coldOwned.has(id, 'resell')) ? 60 : 1000;
               var nameEl = p.querySelector('.p-name'), pack = window.__isPack ? window.__isPack(nameEl ? nameEl.textContent : '') : false;
@@ -2757,16 +2244,8 @@
             });
             withScore.sort(function (a, b) { return (b.s - a.s) || (a.i - b.i); });
             withScore.forEach(function (m, g) { m.g = g; });
-            // Interest places: every 4th place (3 on each page of 12) goes to the visitor's best
-            // interest match, better sellers among those first, so what they care about shows
-            // up without taking over the page. A pack that matches beats the singles it covers
-            // (someone opening single auras sees the aura pack first). A match that makes this
-            // page on its own, or a product they already opened, gets no interest place.
             var picks = withScore.filter(function (m) { return m.w >= 0.25 && !m.owned && !own(seen, m.p.getAttribute('data-id')); })
               .sort(function (a, b) { var wa = a.w * (a.pack ? 1.4 : 1), wb = b.w * (b.pack ? 1.4 : 1); return ((b.s + 150 * wb) - (a.s + 150 * wa)) || (a.i - b.i); });
-            // Variety: on each page, every product already shown from the same family (category
-            // and pack/single) costs the next one 8 points, others in the same category 3, at
-            // most 45. A clear best seller still shows; a near-tie goes to something different.
             var ordered = [], used = new Set(), pi = 0, famCount = {}, catCount = {};
             function varietyCost(m) {
               var cat = m.fam.split('|')[0];
@@ -2796,16 +2275,10 @@
               famCount[m.fam] = (famCount[m.fam] || 0) + 1;
               var mc = m.fam.split('|')[0]; catCount[mc] = (catCount[mc] || 0) + 1;
             }
-            // Learning place (position 4): Thompson sampling over click-through from logged
-            // impressions, instead of a random pick. Every product past the first page gets a
-            // guess from its shared score (better products start with a better guess); each
-            // view and click sharpens it, so products that earn clicks come back more often and
-            // ones that do not fade, while new ones still get tried.
             if (ordered.length > PER_PAGE + 2 && catalogDemand) {
               var pool = ordered.slice(PER_PAGE).filter(function (el) { return !(ownedReady && window.__coldOwned.has(el.getAttribute('data-id'))); });
               var lo = Infinity, hi = -Infinity;
               pool.forEach(function (el) { var d = catalogDemand[el.getAttribute('data-id')]; var sc = d && d.score != null ? d.score : 0; if (sc < lo) lo = sc; if (sc > hi) hi = sc; });
-              // One draw per page load: re-sorting (filters, paging) keeps the same pick.
               var pickEl = exploreId ? pool.filter(function (el) { return el.getAttribute('data-id') === exploreId; })[0] || null : null, pickV = pickEl ? 2 : -1;
               if (!pickEl) pool.forEach(function (el) {
                 var d = catalogDemand[el.getAttribute('data-id')] || {};
@@ -2831,7 +2304,6 @@
             return {
               p: p, i: i,
               price: filterPrice(p),
-              // Popular: sales on every platform first, then on-site views.
               popularity: (function (d) { return d ? (d.sales || 0) * 1000 + (d.views || 0) : 0; })(catalogDemand && catalogDemand[p.getAttribute('data-id')]),
               rating: parseFloat(p.getAttribute('data-rating')) || 0,
               reviews: parseFloat(p.getAttribute('data-reviews')) || 0
@@ -2865,27 +2337,11 @@
           for (let i = first; i < first + span; i++) pager.appendChild(btn(String(i), i, { active: i === page }));
           pager.appendChild(btn('›', page + 1, { disabled: page === pages }));
         }
-        // The Resell filter shows the same cards as their real category
-        // (resell is cross-cutting, not its own set of products - see
-        // matches() above), so left alone they'd keep showing the Personal
-        // Use price while the shopper is specifically browsing for a resell
-        // licence. Swap the visible price for the resell price while that
-        // filter is active, and back to normal the moment it isn't.
-        // Same real per-product robux_price the cart/checkout and product.html
-        // already prefer over the flat 80-per-dollar estimate (see app.js's
-        // catalogRobuxPrice, a separate IIFE scope this can't reach directly -
-        // this is that same lookup against the same window.__CATALOG global).
-        // Without it the shop grid quoted one Robux number while the cart
-        // quoted a different, real one for the identical product.
         function cardRobuxOff(id) { var p = (window.__CATALOG || []).filter(function (c) { return c.id === id; })[0]; return !!(p && p.robuxDisabled); }
         function cardRobuxPrice(id) {
           var p = (window.__CATALOG || []).filter(function (c) { return c.id === id; })[0];
-          // > 0: a stored robux_price of 0 is bad data, not a real R$0
-          // price - falls back to the flat estimate instead of quoting
-          // a product free in Robux while it still costs real money.
           return p && p.robuxPrice > 0 ? p.robuxPrice : null;
         }
-        // The resell licence's own saved Robux price (same rule as cardRobuxPrice).
         function cardResellRobuxPrice(id) {
           var p = (window.__CATALOG || []).filter(function (c) { return c.id === id; })[0];
           return p && p.resellRobuxPrice > 0 ? p.resellRobuxPrice : null;
@@ -2896,21 +2352,14 @@
           var resell = card.getAttribute('data-resell') === 'yes';
           var robuxMode = window.__currencyMode ? window.__currencyMode() === 'robux' : false;
           var showResell = onResell && resell;
-          // Buy/Add reads this so the cart gets the resell licence + price
-          // the card is actually showing, not the base licence.
           card.setAttribute('data-lic-mode', showResell ? 'resell' : 'standard');
           if (showResell) {
             var resellUsd = Number(card.getAttribute('data-resell-price'));
-            // Resell licences are buyable in Robux (cart, checkout and the server
-            // all price them): show the licence's saved Robux price, falling back
-            // to the flat estimate only when none is set.
-            var robuxOff = true; // resell licences are USD only
+            var robuxOff = true;
             var rbxResell = robuxMode && !robuxOff ? cardResellRobuxPrice(card.getAttribute('data-id')) : null;
             var text = robuxMode && !robuxOff
               ? (rbxResell != null ? ('R$ ' + Math.round(rbxResell).toLocaleString('en-US')) : (window.__robux ? window.__robux(resellUsd) : ('$' + resellUsd)))
               : ((robuxOff && window.__fiat) ? window.__fiat(resellUsd) : (window.__money ? window.__money(resellUsd) : ('$' + resellUsd)));
-            // No "was" price for resell - it isn't a sale off a base price,
-            // it's a different licence with its own price.
             priceRow.innerHTML = '<span class="p-price" data-usd="' + resellUsd + '">' + text + '</span>';
           } else {
             var was = card.getAttribute('data-was');
@@ -2923,10 +2372,6 @@
             priceRow.innerHTML = (was ? '<span class="p-was">' + ((robuxOff2 && window.__fiat) ? window.__fiat(Number(was)) : (window.__money ? window.__money(Number(was)) : ('$' + was))) + '</span>' : '') + '<span class="p-price" data-usd="' + baseUsd + '">' + baseText + '</span>';
           }
         }
-        // ---- Bundles category ----
-        // Same card as the product page's "Bundle and save": the most popular product is the
-        // cover, with the percentage off and the bundle price on it. Only this platform's
-        // bundles, and the search box narrows them by title or by a product inside.
         const bundlesEl = document.getElementById('shopBundles');
         function bundleCardHtml(v) { return window.__bundleTileHtml(v); }
         function bundlesForShop() {
@@ -2939,7 +2384,6 @@
         }
         function paintBundles() {
           const on = curCat === 'bundles' && !!bundlesEl;
-          // style.display, not [hidden]: the grid and pager have their own display rules, which would win.
           if (grid) grid.style.display = on ? 'none' : '';
           if (pager) pager.style.display = on ? 'none' : '';
           if (!bundlesEl) return 0;
@@ -2951,15 +2395,11 @@
           if (countEl) countEl.textContent = list.length + (list.length === 1 ? ' bundle' : ' bundles');
           return list.length;
         }
-        // Re-paint for the other currency, or once popularity data picks a new front cover.
         ['currencychange', 'coldd:bundles-changed'].forEach(function (ev) {
           (ev === 'currencychange' ? window : document).addEventListener(ev, function () { if (curCat === 'bundles') paintBundles(); });
         });
         if (bundlesEl && window.__wireBundleGrid) window.__wireBundleGrid(bundlesEl);
 
-        // Impressions for the learning place and click-through: which 12 products a shop page
-        // showed (logged once it has stayed on screen 1.5 s, not on every re-sort) and which
-        // card was opened, with its position. Consent-gated like every coldTrack event.
         var lastListKey = '', listTimer = null, shownIds = [], shownStart = 0;
         function logListView(visible, start) {
           shownIds = visible.map(function (el) { return el.getAttribute('data-id'); });
@@ -2979,12 +2419,6 @@
           var id = card.getAttribute('data-id'), at = shownIds.indexOf(id);
           if (window.__queueClick) window.__queueClick({ id: id, pos: at >= 0 ? shownStart + at : null, list: 'shop' });
         }, true);
-        // The order is worked out once per set of results and kept while the
-        // visitor pages through it. Re-ranking on every page click let the
-        // order shift between pages (adding to cart or wishlisting feeds the
-        // interest places), so products from earlier pages came back later
-        // ("many double products") and others were never shown. A new
-        // filter, sort or search, or a ranking signal arriving, re-ranks.
         var orderCache = { key: '', list: null };
         function stableOrder(arr) {
           var key = (sortMode || 'recommended') + '|' + (catalogDemand ? 1 : 0) + '|' +
@@ -3012,12 +2446,7 @@
           const visible = matched.slice(start, start + PER_PAGE);
           products.forEach(function (p) { p.style.display = 'none'; });
           visible.forEach(function (p) { p.style.display = ''; grid.appendChild(p); syncCardPricing(p); });
-          // syncCardPricing rebuilds each price row from data-price, wiping
-          // the sale-event struck price - restore it.
           if (window.__stampSaleBadges) window.__stampSaleBadges(grid);
-          // Re-check ownership per card - it's licence-aware (see markOwned),
-          // and which licence a card is showing can change on every
-          // refilter (switching in or out of the Resell License filter).
           if (window.__coldOwned.ready()) markOwned();
           if (empty) empty.hidden = matched.length > 0;
           logListView(visible, start);
@@ -3048,10 +2477,6 @@
           setCat(c.getAttribute('data-cat'));
           syncFilterUrl();
         });
-        // The subcategory lists open via grid-template-rows: 0fr -> 1fr, which
-        // needs every item inside one grid row. Wrapping here rather than in
-        // the page markup keeps the two shop pages from having to repeat it
-        // around 11 groups each.
         if (sideCats) sideCats.querySelectorAll('.fc-subs').forEach(function (subs) {
           if (subs.querySelector(':scope > .fc-subs-inner')) return;
           const inner = document.createElement('div');
@@ -3098,15 +2523,6 @@
             el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
           });
         }
-        // The global currency toggle's own handler (apply(), in the
-        // currency-switch module) runs its generic .p-price rewrite THEN
-        // dispatches this event, in that order - so this always runs after
-        // it and fully rebuilds the price row from data-resell-price/
-        // data-price, discarding whatever the generic pass did to a card
-        // currently showing the resell price. Without this, switching
-        // currency while browsing the Resell filter would go stale (or
-        // worse, get robux-converted, which resell licences never are)
-        // until the next category click.
         window.addEventListener('currencychange', function () { products.forEach(syncCardPricing); if (window.__stampSaleBadges) window.__stampSaleBadges(grid); });
 
         if (saleBox) saleBox.addEventListener('change', function () { onSale = saleBox.checked; refilter(true); });
@@ -3150,14 +2566,6 @@
         });
 
         paintRange();
-        // #grid ships [hidden] (static markup is every product in raw
-        // build-time order, unsorted and unpaginated - see styles.css's
-        // .grid-loading comment) and stays that way, spinner showing, until
-        // every ranking signal above has settled - see the comment on
-        // pendingRankingSignals for why this waits rather than revealing
-        // immediately. setCat/setSort run the real sort+filter+pagination
-        // pass synchronously with whatever final data is available the
-        // moment this actually fires, so there is exactly one render.
         function revealGrid() {
           if (gridRevealed) return;
           gridRevealed = true;
@@ -3170,8 +2578,6 @@
           const hasInit = initial && ((chips && chips.querySelector('.chip[data-cat="' + initial + '"]')) || (sideCats && sideCats.querySelector('.fc-cat[data-cat="' + initial + '"]')));
           setCat(hasInit ? initial : 'all');
 
-          // Lets a link (the Shop mega-menu's New Releases tile, currently
-          // the only user of this) land pre-sorted instead of on Recommended.
           const requestedSort = new URLSearchParams(location.search).get('sort');
           const initialSort = requestedSort === 'featured' ? 'popular' : requestedSort;
           const initialSortOpt = initialSort && sortOpts.filter(function (o) { return o.getAttribute('data-sort') === initialSort; })[0];
@@ -3233,21 +2639,7 @@
 
     (function () {
       var KEY = 'coldd_cart_v1';
-      // Every product is a digital download - there's no notion of buying
-      // "2 of" one, since a licence isn't consumed by quantity. qty stays
-      // in the item shape (checkout/order-item code elsewhere still reads
-      // it) but is always forced to 1, including for carts saved by an
-      // older version of this file that still had the +/- stepper.
       function normalizeCart(arr) { return (arr || []).map(function (i) { i.qty = 1; return i; }); }
-      // A cart item stores the price it had when it was added, and nothing
-      // ever refreshed it, so a later price change (or a weekly deal ending)
-      // left every saved cart quoting the old figure, and the Robux total with
-      // it. Once the live catalog has loaded, re-price each plain item from it
-      // and drop products that are no longer on sale. Bundle and cross-sell
-      // lines carry their own discounted price, so they are left alone.
-      // addon id -> order_addons id, for the signed-in customer's PAID orders. RLS already limits the
-      // rows to their own; the inner join filters out unpaid attempts. Resolves {} when signed out or
-      // if the table isn't there, so callers can always use it.
       var ownedAddonsP = null;
       window.__loadOwnedAddons = function (force) {
         if (ownedAddonsP && !force) return ownedAddonsP;
@@ -3274,10 +2666,6 @@
           i.price = /--resell$/.test(id) ? (p.resellPrice != null ? p.resellPrice : Math.round(p.priceNum * 3)) : p.priceNum;
           return true;
         });
-        // Curated bundles: once EVERY product of a bundle is in the cart each of its standard
-        // licence lines takes the bundle's percentage (any licence counts toward completing
-        // it, resell lines are never discounted - same rule as the server's priceItems). This
-        // is only the preview; the server prices the order again.
         var slugOf = function (i) { return String(i.crossSellSlug || i.id).replace(/--addons$/, '').replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); };
         var pcts = window.__bundlePctMap ? window.__bundlePctMap(list.map(slugOf)) : {};
         var dealNow = Date.now(), present = {};
@@ -3289,9 +2677,6 @@
             var bp = Math.round(p.priceNum * (1 - pcts[slug] / 100) * 100) / 100;
             if (bp < i.price) { i.price = bp; i.bundlePct = pcts[slug]; }
           }
-          // "Build more for less" lines (success page): the price their saved token gets at
-          // checkout while it lasts; the all-of-them price only while every product of that
-          // offer is still in the cart, like priceItems on the server.
           if (i.deal) {
             if (!(i.deal.until > dealNow) || id.indexOf('--') !== -1) delete i.deal;
             else {
@@ -3300,10 +2685,8 @@
               if (dp != null && dp < i.price) i.price = dp;
             }
           }
-          // The pre-discount price (bundle or sale), shown crossed out next to the line price.
           var was = p && id.indexOf('--') === -1 ? Math.max(Number(p.was) || 0, p.priceNum) : 0;
           if (was > i.price) i.was = was; else delete i.was;
-          // Add-ons are re-read from the live catalog too (price, title, or gone).
           if (Array.isArray(i.addons) && i.addons.length && window.__ADDONS_OK) {
             i.addons = i.addons.map(function (a) {
               var cur = (window.__ADDON_BY_ID || {})[a.id];
@@ -3313,8 +2696,6 @@
             if (!i.addons.length) delete i.addons;
           }
         });
-        // Bundle lines at the same % are rounded together, like priceItems on the server, so a
-        // bundle comes to exactly its percentage off instead of a few cents over.
         var byPct = {};
         list.forEach(function (i) { if (i.bundlePct > 0 && byId[slugOf(i)]) (byPct[i.bundlePct] = byPct[i.bundlePct] || []).push(i); });
         Object.keys(byPct).forEach(function (k) {
@@ -3345,13 +2726,7 @@
       var emptyEl = document.getElementById('cartEmpty');
       var subEl = document.getElementById('cartSubtotal');
 
-      // Broadcasts to any other cart instance on the same page (e.g. the
-      // checkout page's own item list) so both stay in sync with what's
-      // actually in localStorage - without this, editing the cart in one
-      // place while the other still holds its stale page-load snapshot
-      // could charge/display a different cart than what the user last saw.
       function save() {
-        // Bundle prices depend on what else is in the cart, so re-derive them on every change.
         if (window.__coldRepriceCart) window.__coldRepriceCart(cart);
         stampRobux();
         try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) {}
@@ -3365,18 +2740,12 @@
         if (e.detail && e.detail.source === 'drawer') return;
         reloadCart();
       });
-      // Another tab changed the cart (a purchase emptied it on /success, or an
-      // item was added there). Product pages open in new tabs, so a tab left
-      // open on the shop kept the bought items in memory and wrote them back
-      // into the cart with its next Add to cart.
       window.addEventListener('storage', function (e) {
         if (e.key === KEY || e.key === null) reloadCart();
       });
       function money(n) { return window.__money ? window.__money(n) : ('$' + n); }
       function count() { return cart.reduce(function (s, i) { return s + i.qty; }, 0); }
       function subtotal() { return cart.reduce(function (s, i) { return s + i.price * i.qty; }, 0); }
-      // Add-ons sit outside the product subtotal on purpose: discounts and the spend-tier
-      // ladder only ever apply to products (a service done by hand is never marked down).
       function addonsUsd() { return cart.reduce(function (s, i) { return s + (i.addons || []).reduce(function (t, a) { return t + (Number(a.usd) || 0); }, 0); }, 0); }
       function addonsRobux() { return cart.reduce(function (s, i) { return s + (i.addons || []).reduce(function (t, a) { return t + (a.robux != null ? Number(a.robux) : Math.round((Number(a.usd) || 0) * 80)); }, 0); }, 0); }
       function addonMoney(a) {
@@ -3385,17 +2754,7 @@
         return money(a.usd);
       }
 
-      // The flat 80-Robux-per-$1 conversion (window.__robux/__money) is
-      // only a display estimate for arbitrary numbers - it ignores each
-      // product's real admin-configured robux_price (which reflects
-      // Roblox's DevEx markup and can differ from a flat conversion).
-      // product.html already prefers that real price when set; the cart/
-      // checkout need to do the same instead of showing a generic
-      // estimate. Resell licences ARE sold in Robux now - they use
-      // products.resell_robux_price when set, falling back to the resell
-      // USD price (or 3x list) flat-converted, matching _shared/roblox.ts's
-      // robuxUnitPrice(product, true).
-      var ROBUX_PER_USD_FALLBACK = 80; // matches _shared/roblox.ts's ROBUX_PER_USD
+      var ROBUX_PER_USD_FALLBACK = 80;
       function catalogRobuxPrice(id, licence, bundlePct) {
         var raw = String(id);
         var baseId = raw.replace(/--resell$/, '').replace(/--bundle$/, '');
@@ -3403,20 +2762,10 @@
         var p = (window.__CATALOG || []).filter(function (c) { return c.id === baseId; })[0];
         if (!p) return null;
         if (isResell) {
-          // Always a real number for resell (never null): a resell licence
-          // is now always buyable in Robux, either at its admin-set
-          // resell_robux_price or the flat-converted resell USD price.
           if (p.resellRobuxPrice > 0) return p.resellRobuxPrice;
           var usd = p.resellPrice != null ? p.resellPrice : p.priceNum * 3;
           return Math.round(usd * ROBUX_PER_USD_FALLBACK);
         }
-        // > 0, not != null: an admin-set robux_price of 0 is never really
-        // intended (nothing should cost real money in USD and be free in
-        // Robux) - treating it as "no override" instead of "R$ 0" is what
-        // stops one bad field value from making a product unsellable via
-        // Robux instead of just falling back to the flat estimate.
-        // A completed bundle takes its percentage off the Robux price too (never below
-        // the server's own floor - this is the preview, the server prices the order).
         if (p.robuxPrice > 0) return bundlePct > 0 ? Math.round(p.robuxPrice * (1 - bundlePct / 100)) : p.robuxPrice;
         return null;
       }
@@ -3443,18 +2792,11 @@
         }
         return ' <s class="ci-was">' + txt + '</s>';
       }
-      // One line's Robux price, the way create-robux-order charges it: the
-      // product's own robux_price, else the flat conversion of its price.
-      // The total used to fall back to converting the WHOLE cart's USD the
-      // moment one line had no robux_price, so the mini cart could read
-      // R$ 479 for a R$ 1,600 pack.
       function lineRobux(i) {
         if (i.addonOnly) return 0;
         var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
         return rbx != null ? rbx : Math.round((Number(i.price) || 0) * ROBUX_PER_USD_FALLBACK);
       }
-      // Kept on each saved line so the inline script on every page can show the
-      // right Robux total before this file has loaded.
       function stampRobux(list) {
         if (!window.__CATALOG_OK) return;
         (list || cart).forEach(function (i) { i.rbx = Math.round(lineRobux(i)); });
@@ -3469,12 +2811,6 @@
         return money(subtotal() + addonsUsd());
       }
 
-      // Same spend-tier ladder as checkout (must match _shared/coupon.ts's
-      // SPEND_TIERS exactly - this is a preview, the real discount is
-      // computed server-side the instant an order is created). Showing it
-      // here too, not just at checkout, means someone can shop TOWARD the
-      // next tier instead of only discovering it after they've already
-      // decided what to buy.
       var SPEND_TIERS = [
         { minSubtotal: 200, minRobux: 50000, pct: 50 },
         { minSubtotal: 100, minRobux: 26000, pct: 40 },
@@ -3482,10 +2818,6 @@
         { minSubtotal: 50, minRobux: 13000, pct: 20 },
         { minSubtotal: 30, minRobux: 8000, pct: 10 }
       ];
-      // The cheapest catalog item (not already in the cart) whose price
-      // alone covers the remaining gap to the next tier - turns "spend $12
-      // more" into a specific, one-click thing to add instead of homework
-      // the shopper has to go do themselves.
       var tierRelCache = { sig: '', list: null, pending: false };
       function tierRelevance() {
         var slugs = cart.map(function (i) { return i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); }).sort();
@@ -3509,11 +2841,6 @@
         var cat = window.__CATALOG || [];
         var cartIds = {};
         cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
-        // The gap itself, and every candidate's price, both have to be in
-        // whatever unit the ladder is actually comparing against right now
-        // (see renderTierProgress's useRobux) - a Robux gap searched
-        // against USD list prices would filter and sort against numbers
-        // from two different scales entirely.
         function priceOf(p) {
           if (!useRobux) return p.priceNum;
           var rbx = catalogRobuxPrice(p.id);
@@ -3522,9 +2849,6 @@
         var candidates = cat.filter(function (p) { return !cartIds[p.id] && priceOf(p) >= remaining && !(p.robuxDisabled && useRobux); });
         candidates.sort(function (a, b) { return priceOf(a) - priceOf(b); });
         var pick = candidates[0] || null;
-        // Personalized: prefer the product the relevance engine ranks highest for this cart
-        // (style/genre match first) over the merely cheapest, as long as it does not cost much
-        // more than the gap needs. The ranking is fetched once per cart and cached.
         var rel = tierRelevance();
         if (rel && candidates.length) {
           var cap = Math.max(remaining * 2.5, remaining + 15);
@@ -3538,13 +2862,6 @@
         if (pick) pick = Object.assign({}, pick, { gapPrice: priceOf(pick) });
         return pick;
       }
-      // Same fallback shape create-robux-order's priceRobuxItems already
-      // uses server-side (a real per-product robux_price where one's set,
-      // Math.round(price * flat rate) otherwise) - robuxSubtotalRaw()
-      // returns null for the WHOLE cart the moment even one line lacks an
-      // explicit override, which left the tier preview (and the discount
-      // line) falling back to a USD-only view far more often than the
-      // server itself ever falls back to anything.
       function robuxSubtotalWithFallback() {
         var total = 0;
         cart.forEach(function (i) {
@@ -3557,16 +2874,6 @@
       function renderTierProgress() {
         var box = document.getElementById('cdTierBanner');
         if (!box) return;
-        // Robux orders don't grant this discount off USD list value - a
-        // product's real admin-set robux_price often has no fixed ratio
-        // to its USD price, so evaluating against USD while a Robux
-        // shopper stares at their real, much smaller Robux total produced
-        // exactly the "10% unlocked, my order is 1R$" confusion this was
-        // built to prevent. Paying in Robux now evaluates (and the server
-        // now grants - see spendTierDiscountRobux) against the REAL Robux
-        // total against Robux-equivalent thresholds instead, so this
-        // preview can never promise a discount the order doesn't actually
-        // give, or vice versa.
         var useRobux = (window.__currencyMode && window.__currencyMode() === 'robux') && cart.length > 0;
         var sub = useRobux ? robuxSubtotalWithFallback() : subtotal();
         var res = window.__coldTierLadder.build(sub, {
@@ -3578,10 +2885,6 @@
         box.className = 'cd-tier co-tier' + (res.tier ? ' co-tier-unlocked' : '');
         window.__coldTierLadder.apply(box, res);
         if (res.hidden) return;
-        // The gap-closer nudge stays in the drawer - you're still shopping
-        // here, so a one-click "add this to cross the tier" is useful.
-        // Checkout drops it; by then the equivalent lives in the
-        // Place-order offer modal.
         if (res.next) {
           var pick = cheapestGapCloser(res.gap, useRobux);
           if (pick) {
@@ -3615,8 +2918,6 @@
         if (fab) fab.classList.toggle('has-items', c > 0);
       }
       window.addEventListener('currencychange', function () { updateBadge(); renderCart(); });
-      // Replace the inline script's early estimate straight away, before the
-      // product page code below runs (an error there used to leave it showing).
       stampRobux();
       try { if (cart.length) localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) {}
       updateBadge();
@@ -3627,7 +2928,6 @@
         if (catalogItem && catalogItem.priceNum <= 0) return;
 
         if (item.addonOnly) {
-          // Add-ons for a product the customer already owns: its own cart line, no product price.
           var onlyId = item.id + '--addons';
           var onlyPicked = (item.addons || []).map(function (a) { return { id: a.id, title: a.title, usd: a.usd, robux: a.robux != null ? a.robux : null, ticket: !!a.ticket }; });
           var onlyFound = cart.filter(function (i) { return i.id === onlyId; })[0];
@@ -3643,15 +2943,9 @@
         var lic = item.licence || 'standard';
         var id = item.id + (lic === 'resell' ? '--resell' : '');
         var found = cart.filter(function (i) { return i.id === id; })[0];
-        // Add-ons chosen on the product page ride along on the line. Only trusted fields are kept;
-        // the server re-reads the real price and title from the add-on's id.
         var picked = Array.isArray(item.addons) ? item.addons.map(function (a) {
           return { id: a.id, title: a.title, usd: a.usd, robux: a.robux != null ? a.robux : null, ticket: !!a.ticket };
         }) : null;
-        // Already in the cart - a digital licence isn't a quantity, so
-        // clicking Add to cart again on the same item is a no-op rather
-        // than stacking a second copy. (It does refresh the add-ons, so picking one on the
-        // product page and pressing Add to cart again takes effect.)
         if (!found) {
           var line = { id: id, title: item.title, price: item.price, image: item.image, tag: item.tag || '', licence: lic, qty: 1 };
           if (picked && picked.length) line.addons = picked;
@@ -3695,9 +2989,6 @@
             });
           });
 
-          // Opens the real product page in a new tab, like every other route
-          // to a product. This was the last caller of the retired quick-view
-          // modal - clicking a line in the cart / order summary reopened it.
           var openProductPage = function () {
             closeCart();
             var a = document.createElement('a');
@@ -3743,14 +3034,6 @@
         var bg = thumb ? (thumb.style.backgroundImage || getComputedStyle(thumb).backgroundImage) : '';
         var m = bg && bg.match(/url\(["']?([^"')]+)["']?\)/);
         var title = titleEl ? titleEl.textContent.trim() : 'Product';
-        // Reading the DISPLAYED .p-price text (or a data-usd captured from
-        // it) is unsafe: syncCardPricing rebuilds that span via innerHTML
-        // whenever the currency toggle flips to Robux, and the fresh span
-        // carries no data-usd - so the fallback below parsed "R$ 12,999"
-        // down to 12999 and priced the cart in Robux while displaying $.
-        // data-price on the card itself is set once from the real catalog
-        // USD number and never touched by currency-display code, so it's
-        // the only value here immune to that race.
         var price = 0;
         var dp = card.getAttribute('data-price');
         if (dp != null && dp !== '') {
@@ -3760,16 +3043,9 @@
           price = du != null ? (parseFloat(du) || 0) : (parseFloat(priceEl.textContent.replace(/[^0-9.]/g, '')) || 0);
         }
         var cardId = card.getAttribute('data-id') || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-        // Matches product.html: prefer the admin-configured resell price
-        // over the flat 3x estimate when the catalog has one set, so
-        // quick-view and the full product page never disagree on price.
         var catalogProd = (window.__CATALOG || []).filter(function (c) { return c.id === cardId; })[0];
         var resellPrice = catalogProd && catalogProd.resellPrice != null ? catalogProd.resellPrice
           : (parseFloat(card.getAttribute('data-resell-price')) || Math.round(price * 3) || null);
-        // On the Resell License filter the card shows the resell price and
-        // syncCardPricing stamps data-lic-mode="resell" - honour that here
-        // so Buy/Add put the resell licence (and its price) in the cart,
-        // not the base one.
         var wantResell = card.getAttribute('data-lic-mode') === 'resell' && card.getAttribute('data-resell') === 'yes' && resellPrice != null;
         return { id: cardId, title: title,
                  price: wantResell ? resellPrice : price,
@@ -3783,7 +3059,7 @@
       document.addEventListener('click', function (e) {
         if (e.target.closest('.cart-drawer') || e.target.closest('.search-panel')) return;
         var card = e.target.closest('.product');
-        if (!card || card.classList.contains('bundle-tile')) return; // bundle tiles have their own handler
+        if (!card || card.classList.contains('bundle-tile')) return;
         e.preventDefault();
         if (card.getAttribute('data-free') === 'yes' || Number(card.getAttribute('data-price')) <= 0) { window.open('https://discord.gg/coldd', '_blank', 'noopener'); return; }
         if (e.target.closest('.p-buy')) { add(readCard(card)); location.href = '/checkout'; }
@@ -3804,8 +3080,6 @@
       (function () {
         var pv = document.getElementById('view-product');
         if (!pv) return;
-        // Matches product.html/checkout's fallback when a product has no
-        // admin-set resell_price_usd.
         var RESELL_MULT = 3;
         var $ = function (id) { return document.getElementById(id); };
         var pdImg = $('pdImg'), pdThumbs = $('pdThumbs'), pdSale = $('pdSale');
@@ -3863,11 +3137,6 @@
               (plat ? '<p class="pd-rev-src">Originally reviewed on ' + esc(plat) + '</p>' : '') + reply + '</div>';
           }).join('') : '<p class="pd-empty">No reviews yet. Be the first to review this product.</p>';
         }
-        // `existing` is {stars, text} when this account already has a
-        // review on file (fetched async by loadMyReview, since the
-        // catalog's own bulk reviews fetch never included user_id and has
-        // no reason to for every OTHER visitor's reviews), null for a
-        // genuinely first-time review.
         function renderReviewFormHtml(existing) {
           var stars = existing ? existing.stars : 0;
           return '<form class="pd-rev-form" id="pdRevForm">' +
@@ -3880,10 +3149,6 @@
             '<p class="pd-rev-form-msg" id="pdRevFormMsg" hidden></p>' +
           '</form>';
         }
-        // Guards against a slow lookup resolving after the shopper has
-        // already clicked to a different product - re-checked before
-        // touching the DOM so a stale response can't overwrite the form
-        // for whatever's actually showing now.
         var myReviewLoadToken = 0;
         function loadMyReview(slug) {
           var token = ++myReviewLoadToken;
@@ -3903,9 +3168,6 @@
             form.outerHTML = renderReviewFormHtml({ stars: data.stars, text: data.text });
           }).catch(function () {});
         }
-        // Re-pulls just this product's reviews and repaints the list -
-        // used right after a save so the new/edited review shows up
-        // immediately instead of only after a manual page reload.
         function refetchReviewsAndRender(slug) {
           if (!window.coldSupabase || !pdPaneReviews) return Promise.resolve();
           return window.coldSupabase.from('reviews')
@@ -3921,10 +3183,6 @@
               });
               if (pdRevCount) pdRevCount.textContent = '(' + list.length + ')';
               var listWrap = pdPaneReviews.querySelector('#pdRevForm');
-              // Everything after the form is the review list - replace just
-              // that, so the form (and whatever the shopper is mid-typing
-              // isn't relevant here since this only runs post-submit) isn't
-              // torn down and rebuilt too.
               var html = renderReviewListHtml(list);
               if (listWrap) {
                 var node = listWrap.nextSibling;
@@ -3940,16 +3198,6 @@
           list.sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
           return list.map(function (v) { return { version: v.version, date: fmtRevDate(v.date), note: v.changelog || '' }; });
         }
-        // File Format and File Size are the only fields actually automated
-        // from the uploaded file - admin.js fills both from the File object
-        // the moment a staff member picks a file to upload (name extension,
-        // real byte size), and admin-upsert-product saves them verbatim as
-        // product.tech. Every other field this used to show (part/mesh/
-        // union/script counts, "Compatible Versions") was either a manual
-        // text box nobody was required to fill in, or - when left blank -
-        // silently replaced with a fabricated number derived by hashing the
-        // product id, which looked like a real fact about the file but
-        // wasn't one. Only show the two fields that are ever real.
         function techFor(p) {
           var t = p.tech || {};
           var rows = [];
@@ -3970,14 +3218,12 @@
           flush();
           return html;
         }
-        // "Test the game here: <link>" under the description, only when the product has a valid Roblox test link.
         function testLinkHtml(p) {
           var u = p && p.testUrl;
           if (!u || !/^https:\/\/([a-z0-9-]+\.)*roblox\.com(\/|$)/i.test(u)) return '';
           return '<p class="pd-test-link">Test the game here: <a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a></p>';
         }
         function robuxRaw(n) { return 'R$ ' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
-        // Answers may carry [label](url) links; everything else is escaped.
         function faqHtml(text) {
           return esc(text).replace(/\[([^\]]+)\]\((\/[^)\s]*|https:\/\/[^)\s]+)\)/g, function (m, label, url) {
             var ext = url.charAt(0) !== '/';
@@ -4015,9 +3261,7 @@
             ['How do I contact support and how fast will I get a reply?', 'The fastest way is a ticket in our Discord at [discord.gg/coldd](https://discord.gg/coldd). You can also email support@coldd.dev or use our [contact form](/contact). Our target is to respond within 2 business days.'],
             ['What is your refund policy?', 'Because files are delivered instantly, we do not offer refunds for change of mind. If a product is broken or does not work as described we will fix it first, and if we cannot, you are entitled to a refund or other remedy. Your legal consumer rights are never affected. Read the full [Refund Policy](/refund-policy).']
           );
-          // Products with add-ons say what they are, and (for setup) how to start - same wording as the site FAQ.
           var ao = window.__addonsFor ? window.__addonsFor(p.id) : [];
-          // Slot them in right after the "How do I add this to my game?" answer.
           var addAt = 0;
           list.forEach(function (q, i) { if (q[0] === 'How do I add this to my game?') addAt = i + 1; });
           if (!addAt) addAt = Math.min(list.length, 6);
@@ -4031,20 +3275,13 @@
         }
 
         function setMain(src) {
-          // alt was never set here, so the primary product visual on every
-          // product page announced nothing to a screen reader.
           if (pdImg) {
-            // GIF covers play as a full-quality video instead (see catalog.js).
             if (window.__gifvSetImg) window.__gifvSetImg(pdImg, src || ''); else pdImg.src = src || '';
             pdImg.alt = cur && cur.title ? cur.title : '';
           }
           pdThumbs && pdThumbs.querySelectorAll('.pd-thumb').forEach(function (t) {
             t.classList.toggle('active', t.getAttribute('data-src') === src);
           });
-          // Tracked separately from pdImg.src, which the browser resolves to
-          // an absolute URL - it would never match curGallery's raw strings
-          // on the next lookup, so indexOf(pdImg.src) silently broke cycling
-          // after the first step.
           var idx = curGallery.indexOf(src);
           if (idx >= 0) curIdx = idx;
           var multi = curGallery.length > 1;
@@ -4063,8 +3300,6 @@
           if (Array.isArray(p.gallery) && p.gallery.length) {
             p.gallery.forEach(function (src) { if (src && imgs.indexOf(src) < 0) imgs.push(src); });
           }
-          // Only the product's own cover + uploaded gallery; never pad with
-          // other products' images.
           return imgs;
         }
         function refreshPrice() {
@@ -4073,24 +3308,16 @@
           var resellUsd = cur.resellPrice != null ? cur.resellPrice : Math.round(cur.priceNum * RESELL_MULT);
           var base = isResell ? resellUsd : cur.priceNum;
           cur.price = base; cur.licence = cur.licence;
-          // A free product (base $0, only ever the standard licence) shows a
-          // single "Free" with no struck-through price, no Robux equivalent
-          // and no conversion note - none of those say anything at $0.
           var isFree = base <= 0;
           if (pdPrice) pdPrice.textContent = isFree ? 'Free' : fiat(base);
           if (pdPriceWas) {
             if (!isFree && !isResell && cur.was > cur.priceNum) { pdPriceWas.textContent = fiat(cur.was); pdPriceWas.hidden = false; }
             else pdPriceWas.hidden = true;
           }
-          // Resell licences are sold in Robux now too - use resell_robux_price
-          // when the admin set one, else flat-convert the resell USD price.
           var rbxOverride = isResell ? (cur.resellRobuxPrice > 0 ? cur.resellRobuxPrice : 0) : (cur.robuxPrice > 0 ? cur.robuxPrice : 0);
           if (pdPriceRbx) { pdPriceRbx.textContent = rbxOverride > 0 ? robuxRaw(rbxOverride) : robux(base); pdPriceRbx.hidden = isFree || isResell || !!cur.robuxDisabled; }
           if (pdPriceNote) pdPriceNote.hidden = isFree || isResell || !!cur.robuxDisabled;
           if (pdSale) pdSale.hidden = !(cur.was > cur.priceNum);
-          // Live sale event (order-level, applied at checkout like an
-          // automatic coupon): standard licence only, and not stacked on a
-          // product already on a weekly deal / manual sale.
           if (pdSaleEvent) {
             var seOn = !isResell && !isFree && !(cur.was > cur.priceNum)
               && window.__saleEvent && window.__saleEvent() && window.__saleCovers && window.__saleCovers(cur);
@@ -4110,21 +3337,18 @@
           if (pdReferEarn) pdReferEarn.textContent = 'earn up to $' + (Math.round(cur.priceNum * 0.2 * 100) / 100).toFixed(2) + ' USD on USD purchases';
           renderAddonsBlock();
         }
-        // ---- Add-ons: optional extras for this product, chosen before adding to the cart. ----
         var pdAddons = $('pdAddons'), pdAddonList = $('pdAddonList');
         function addonPrice(a) {
           var robuxMode = window.__currencyMode ? window.__currencyMode() === 'robux' : false;
           if (robuxMode && a.robux != null) return 'R$ ' + Math.round(a.robux).toLocaleString('en-US');
           return fiat(a.usd);
         }
-        var ownedAddonMap = null; // addon id -> true, once loaded (owners only)
+        var ownedAddonMap = null;
         function renderAddonsBlock() {
           if (!pdAddons || !pdAddonList) return;
           var list = cur && window.__addonsFor ? window.__addonsFor(cur.id) : [];
           if (!cur || !list.length) { pdAddons.hidden = true; return; }
           var owner = isOwned(cur.id);
-          // An owner can still buy this product's add-ons: they go to the cart on their own, with no
-          // product to pay for. Add-ons they already bought are shown as purchased.
           if (owner && ownedAddonMap == null) {
             ownedAddonMap = {};
             window.__loadOwnedAddons().then(function (m) { ownedAddonMap = m; renderAddonsBlock(); });
@@ -4158,17 +3382,12 @@
           renderAddonsBlock();
         });
 
-        // ---- Bundle and save: every curated bundle this product belongs to. ----
-        // The most popular product is the cover; the percentage and the bundle price are shown
-        // on it. Adding the bundle adds every product (standard licence); the discount is then
-        // applied by the cart and by the server once the whole set is in.
         var pdBundleWrap = $('pdBundleWrap'), pdBundleList = $('pdBundleList');
         function renderBundleCards(p) {
           if (!pdBundleWrap || !pdBundleList) return;
           var views = window.__bundlesForProduct ? window.__bundlesForProduct(p.id) : [];
           if (!views.length) { pdBundleWrap.hidden = true; pdBundleList.innerHTML = ''; fitStickySidebar(); return; }
           pdBundleList.innerHTML = views.map(function (v) {
-            // Two more covers peek out behind the main one, like a stack of products.
             var behind = v.prods.filter(function (x) { return x !== v.cover; }).slice(0, 2);
             var stack = behind.map(function (x, k) {
               return '<span class="pd-bundle-back pd-bundle-back-' + (k + 1) + '" style="background-image:url(\'' + x.image + '\')"></span>';
@@ -4181,7 +3400,6 @@
                 '</span></div>' +
               '<h3 class="pd-bundle-name">' + esc(v.title) + '</h3>' +
               (v.desc ? '<p class="pd-bundle-desc">' + esc(v.desc) + '</p>' : '') +
-              // The sidebar is narrow, so the product list collapses to a count (full list on hover).
               '<p class="pd-bundle-incl" title="' + esc(v.prods.map(function (x) { return x.title; }).join(', ')) + '">Includes ' + v.prods.length + ' products</p>' +
               '<button class="btn btn-primary pd-bundle-add" type="button">Add bundle to cart</button>' +
               '</article>';
@@ -4189,8 +3407,6 @@
           pdBundleWrap.hidden = false;
           fitStickySidebar();
         }
-        // The sidebar is sticky at 92px from the top. When it is taller than the window (a bundle
-        // card makes that common), pin it by its bottom edge instead, so nothing in it is unreachable.
         var pdRight = document.querySelector('#view-product .pd-right');
         function fitStickySidebar() {
           if (!pdRight) return;
@@ -4202,7 +3418,7 @@
           var v = (window.__bundleViews ? window.__bundleViews() : []).filter(function (x) { return x.token === card.getAttribute('data-token'); })[0];
           if (!v) return;
           v.prods.forEach(function (x) {
-            if (isOwned(x.id)) return; // never re-sell something they already own
+            if (isOwned(x.id)) return;
             if (window.__cartAdd) window.__cartAdd({ id: x.id, title: x.title, price: x.priceNum, image: x.image, tag: x.cat || '' });
           });
           openCart();
@@ -4243,9 +3459,7 @@
             if (x.resell === p.resell) s += 1;
             var a = p.title.toLowerCase().split(/\s+/), b = x.title.toLowerCase();
             a.forEach(function (w) { if (w.length > 3 && b.indexOf(w) >= 0) { s += 1; shared++; } });
-            // Viewing a single: the pack it belongs to (same category, shares its key words) first.
             if (!pPack && isPk(x.title) && x.cat === p.cat && shared > 0) s += 6;
-            // Then the shared store score (about +0 to +4) decides between similar matches.
             var d = D[x.id];
             if (d && d.score != null) s += Math.max(0, d.score) / 60;
             return s;
@@ -4254,17 +3468,10 @@
           return cat.slice(0, 4);
         }
 
-        // Real "customers who bought this also bought" signal from actual
-        // paid orders - related() above is pure content similarity (same
-        // category/subcat/title-word-overlap), which knows nothing about
-        // what people actually buy together. Needs a round trip the
-        // initial render above shouldn't block on, so it's fetched async
-        // and the also-bought results are put first once they land -
-        // real behavioral signal outranks a content-similarity guess.
         function fetchAlsoBought(p) {
           if (!window.coldSupabase || !pdRelated) return;
           window.coldSupabase.rpc('get_also_bought', { p_slug: p.id, p_limit: 8 }).then(function (res) {
-            if (!cur || cur.id !== p.id) return; // navigated away before this resolved
+            if (!cur || cur.id !== p.id) return;
             var slugs = (res.data || []).map(function (row) { return row.product_slug; });
             if (!slugs.length) return;
             var bySlug = {};
@@ -4286,23 +3493,10 @@
         }
         pv.querySelectorAll('.pd-tab').forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); }); });
 
-        /* Switching the tab alone leaves the reader at the top of the product
-           page with the reviews a scroll away, so "Review" from the dashboard
-           and "Leave a review" here both appeared to do nothing. Scroll the
-           panel into view under the sticky header, and when the intent is to
-           write, focus the textarea.
-
-           The compose form only exists once ownership resolves, which is
-           async, so a deep link has to wait for it rather than assume it is
-           already in the DOM. */
         function goToReviews(compose) {
           showTab('reviews');
           var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-          /* Switching the tab alone left the reader at the top of the page
-             with the reviews a full screen below, so "Review" from the
-             dashboard and "Leave a review" here both looked like they did
-             nothing. Scrolling stops the moment the reader takes over. */
           var stop = false;
           function release() { stop = true; }
           window.addEventListener('wheel', release, { passive: true, once: true });
@@ -4311,11 +3505,6 @@
             if (/^(Page|Arrow|Home|End| )/.test(e.key)) release();
           }, { once: true });
 
-          // scrollIntoView rather than computing an offset against window:
-          // it finds whichever ancestor actually scrolls, and the sticky
-          // header is handled by scroll-margin-top on .pd-panelbox instead of
-          // arithmetic here. Re-run for a short window because gallery images
-          // land after this and push the panel down.
           var deadline = Date.now() + 2000, first = true;
           (function settle() {
             if (stop) return;
@@ -4332,7 +3521,6 @@
           (function awaitForm() {
             var ta = document.getElementById('pdRevText');
             if (ta) {
-              // Don't yank the page back up; the scroll above already framed it.
               ta.focus({ preventScroll: true });
               return;
             }
@@ -4340,7 +3528,6 @@
           })();
         }
 
-        // A card heart (related products) can change this product's wishlist state too.
         window.addEventListener('coldd:wish-changed', function () { syncWish(); });
         function syncWish() {
           if (!cur || !pdWish) return;
@@ -4351,8 +3538,6 @@
         function syncOwned() {
           if (!cur) return;
           if (!window.__coldOwned.ready()) {
-            // Ownership isn't known yet - hide both CTAs rather than
-            // flashing "Buy now" for someone who actually owns this.
             if (pdBuy) pdBuy.hidden = true;
             if (pdOwned) pdOwned.hidden = true;
             return;
@@ -4363,13 +3548,6 @@
           if (pdUpgrade) pdUpgrade.hidden = !(owned && cur.resell);
         }
 
-        /* The category filter matches on the catalog's own slug, which is not
-           always what you get by slugifying the label: "Finished Games &
-           Templates" is `game-templates`, "Scripts & UI" is `scripts-ui`. Four
-           of the twelve Roblox categories differ, so deriving the slug from the
-           label produced breadcrumb links that silently fell back to "all" - 
-           and now feeds those URLs to crawlers via BreadcrumbList. Look the
-           real slug up, and only slugify as a last resort. */
         function catSlugFor(p) {
           var cats = window.__CATEGORIES || [];
           for (var i = 0; i < cats.length; i++) {
@@ -4379,9 +3557,6 @@
             .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         }
 
-        // Non-destructive: hides the real product markup and drops a
-        // sibling notice in, so a later render() of a valid product can
-        // just clear it and unhide (matters for single-file SPA nav).
         function setNotFound(on) {
           var pd = pv.querySelector('.pd');
           if (!pd) return;
@@ -4409,21 +3584,12 @@
         function render(id) {
           var cat = window.__CATALOG || [], p = null, i;
           for (i = 0; i < cat.length; i++) if (cat[i].id === id) { p = cat[i]; break; }
-          // A real id that matches nothing (unreleased product, renamed
-          // slug, typo'd link) must NOT silently fall through to a
-          // different product - that's how an admin clicking one row lands
-          // on another. Only the bare /product entry with no id uses the
-          // first catalog item.
           if (!p && id) { renderNotFound(); return; }
           if (!p) p = cat[0];
           if (!p) return;
           if (p.priceNum <= 0) { location.replace('/shop?free=1'); return; }
           setNotFound(false);
 
-          // Canonical address is /product/<slug>. Whether we got here via a
-          // pretty URL, an old /product?id=<slug> link, or the 404 fallback
-          // redirect, normalise the address bar to the clean form (keeping
-          // any tab=/ref= params). replaceState, so no reload.
           try {
             var _pretty = '/product/' + encodeURIComponent(p.id);
             var _sp = new URLSearchParams(location.search);
@@ -4450,8 +3616,6 @@
             '<a href="' + (p.page || '/shop') + '?cat=' + catSlug + '">' + esc(p.cat) + '</a>';
           if (p.subcat) { var firstSub = p.subcat.split(',')[0]; crumb += '<span>›</span><span class="pd-crumb-cur">' + esc(window.__subcatLabel ? window.__subcatLabel(p.cat, firstSub) : humanize(firstSub)) + '</span>'; }
           else crumb = crumb.replace('<a href="' + (p.page || '/shop') + '?cat=' + catSlug + '">' + esc(p.cat) + '</a>', '<span class="pd-crumb-cur">' + esc(p.cat) + '</span>');
-          // A Back button before the trail: back to the previous coldd page when there is one,
-          // otherwise to the product's category in the shop.
           if (!document.getElementById('pd-back-css')) {
             var backCss = document.createElement('style'); backCss.id = 'pd-back-css';
             backCss.textContent = '.pd-back{display:inline-flex;align-items:center;gap:6px;margin-right:6px;padding:5px 12px 5px 9px;border-radius:999px;border:1px solid var(--hairline);background:rgba(255,255,255,.04);color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:color .15s,border-color .15s,background .15s}' +
@@ -4508,7 +3672,6 @@
 
           var revs = reviewsFor(p);
           if (pdRevCount) pdRevCount.textContent = '(' + revs.length + ')';
-          // The two newest reviews under Product Features; the Reviews tab has every one.
           var peek = $('pdRevPeek');
           if (!peek && pdAbout) { pdAbout.insertAdjacentHTML('afterend', '<div class="pd-rev-peek" id="pdRevPeek" hidden></div>'); peek = $('pdRevPeek'); }
           if (peek) {
@@ -4523,12 +3686,6 @@
           if (pdPaneReviews) {
             pdPaneReviews.innerHTML = (owned ? renderReviewFormHtml(null) : '') + renderReviewListHtml(revs);
             revSelectedStars = 0;
-            // Whether this account already reviewed this product - the form
-            // used to always render blank, so resubmitting silently
-            // overwrote the existing review (the upsert already prevented a
-            // true duplicate row) with zero indication that's what just
-            // happened. Pre-filling it and relabeling the button to "Update
-            // review" makes that visible instead of implicit.
             if (owned) loadMyReview(p.id);
           }
 
@@ -4560,9 +3717,6 @@
           applySeo(p, ups);
         }
 
-        /* The <head> shipped with /product describes the shell. Once we know
-           which product this is, restate the title, canonical, link preview
-           and structured data for that specific product. */
         function applySeo(p, ups) {
           var seo = window.coldSeo;
           if (!seo) { document.title = p.title + ' - coldd'; return; }
@@ -4595,8 +3749,6 @@
             offers: offer
           };
           if (ups && ups.length && ups[0].version) product.releaseNotes = ups[0].version;
-          // Only claim a rating when real approved reviews back it. An invented
-          // aggregateRating is a manual-action risk, not just bad manners.
           if (p.reviews > 0 && p.rating > 0) {
             product.aggregateRating = {
               '@type': 'AggregateRating',
@@ -4631,11 +3783,6 @@
         if (pdUpgrade) pdUpgrade.addEventListener('click', function () { if (cur) { setLic('resell'); add(cur); openCart(); } });
         if ($('pdDownload')) $('pdDownload').addEventListener('click', function () { showTab('updates'); });
         if ($('pdReview')) $('pdReview').addEventListener('click', function () { goToReviews(true); });
-        // ref=you was a hardcoded placeholder, not a real code - every
-        // visitor who copied this link was sharing the exact same
-        // literal string "you", which the referral-attribution backend
-        // has no actual account tied to. Pulls the caller's real code
-        // from the same endpoint the Referrals dashboard tab uses.
         var pdReferCode = null;
         if (pdReferCopy) pdReferCopy.addEventListener('click', function () {
           if (!cur) return;
@@ -4685,9 +3832,6 @@
             if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
             window.coldAuth.invokeFn('submit-review', { slug: cur.id, stars: revSelectedStars, text: text })
               .then(function () {
-                // Reviews go live immediately (no approval queue - see
-                // submit-review's own comment) - the old "pending approval"
-                // copy hadn't matched reality since that changed.
                 return refetchReviewsAndRender(cur.id).then(function () {
                   showMsg(wasUpdate ? 'Your review has been updated.' : 'Thanks! Your review is live.');
                   if (btn) { btn.disabled = false; btn.textContent = 'Update review'; }
@@ -4720,7 +3864,6 @@
         window.__renderProduct = render;
         if (!window.__singleFile) {
           pv.hidden = false;
-          // /product/<slug> (pretty) first, then the legacy ?id=<slug>.
           var q = (location.pathname.match(/^\/product\/([^\/?#]+)/) || [])[1]
                 || (location.search.match(/[?&]id=([^&]+)/) || [])[1];
           render(q ? decodeURIComponent(q) : '');
@@ -4741,17 +3884,6 @@
 
       function isLoggedIn() { try { return localStorage.getItem('coldd_auth') === 'in'; } catch (e) { return false; } }
 
-      // coldd_auth is a client-only "was I signed in" flag, cached in
-      // localStorage so the nav can render instantly without waiting on a
-      // network round trip. It can still go stale even though the real
-      // session also lives in localStorage now (see supabase-init.js) - a
-      // refresh token can expire, get revoked, or belong to a banned/
-      // deleted account, all of which leave this flag still saying "in"
-      // with nothing backing it up. Without this, the nav shows a signed-
-      // in account menu that dead-ends at /signin the moment its "Your
-      // Account" link is followed. Reconciling the flag against the real
-      // session on every load - not just gating dashboard-style pages -
-      // fixes it where the stale state actually starts.
       if (window.coldSupabase) {
         window.coldSupabase.auth.getSession().then(function (res) {
           var hasSession = !!(res && res.data && res.data.session);
@@ -4806,11 +3938,6 @@
           openConfirm();
         });
 
-        // Admin-only shortcut into the admin panel. Never in the markup for
-        // a normal user, so it can't be revealed by fiddling with the DOM.
-        // /admin has its own independent gate regardless. Rendered from the
-        // cached check straight away, then confirmed (or removed) by the
-        // live one so it doesn't lag the rest of the menu.
         if (window.coldAuth && window.coldAuth.checkIsAdmin) {
           var addAdminRow = function () {
             if (menu.querySelector('.account-menu-admin')) return;
@@ -4999,15 +4126,6 @@
 
       loadNotifs();
 
-      // Was load-once: a notification created while someone sat on a page
-      // never appeared until they navigated or refreshed. Polling instead
-      // of a realtime subscription - simplest fix that matches how the
-      // rest of the site already works (no websocket/channel setup
-      // anywhere else), at a low enough interval nobody perceives the
-      // 60s-old-at-worst gap as "not live". Paused in background tabs so
-      // it isn't hammering Supabase for every idle tab a visitor forgets
-      // open, and reconciled instantly on return instead of waiting out
-      // whatever was left of the interval.
       var pollId = setInterval(function () { if (!document.hidden) loadNotifs(); }, 60000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) loadNotifs(); });
       window.addEventListener('beforeunload', function () { clearInterval(pollId); });
@@ -5025,17 +4143,11 @@
       };
       window.__demoLogin = function () { setState(true); window.__goDashboard(); };
 
-      // .dash is a generic two-column layout class reused by other pages
-      // (the admin panel included) - .dash-page is what's actually unique
-      // to the customer dashboard, and this block's redirect-to-/signin
-      // logic further down must never fire anywhere else.
       var dash = document.querySelector('.dash-page');
       if (!dash) return;
 
       var adminLink = document.getElementById('dashAdminLink');
       if (adminLink && window.coldAuth && window.coldAuth.checkIsAdmin) {
-        // Show it right away if the last check said staff; the live check
-        // then confirms or (rarely) hides it again.
         if (window.coldAuth.checkIsAdmin.cached && window.coldAuth.checkIsAdmin.cached()) adminLink.hidden = false;
         window.coldAuth.checkIsAdmin().then(function (info) { adminLink.hidden = !info.isAdmin; });
       }
@@ -5058,9 +4170,6 @@
       var initialPanel = new URLSearchParams(location.search).get('panel');
       if (initialPanel && dash.querySelector('#panel-' + initialPanel)) showPanel(initialPanel);
 
-      // Wishlist has no backend table - it's the same coldd_wish_v1
-      // localStorage array product.html already reads/writes (an array
-      // of catalog ids), so this panel is just a live view onto it.
       var WISH_KEY = 'coldd_wish_v1';
       function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
       function wishIds() { try { return JSON.parse(localStorage.getItem(WISH_KEY) || '[]') || []; } catch (e) { return []; } }
@@ -5068,9 +4177,6 @@
       function wishIsOwned(id) {
         return !!(window.__coldOwned && (window.__coldOwned.has(id) || window.__coldOwned.has(id, 'resell')));
       }
-      // A wishlist is a buy-later list. Once a purchase succeeds elsewhere on
-      // the site, remove that entry locally and from the account mirror so it
-      // cannot surface a second Buy now/Add to cart path.
       function pruneOwnedWishes() {
         if (!window.__coldOwned || !window.__coldOwned.ready()) return wishIds();
         var before = wishIds();
@@ -5083,37 +4189,15 @@
       }
       function withWishOwnership(cb) {
         if (!window.__coldOwned) { cb(); return; }
-        // An ownership lookup failing must not leave the entire wishlist
-        // blank. In that rare case we render the saved entries, but never
-        // prune until ownership has actually resolved.
         window.__coldOwned.load().then(cb, cb);
       }
-      // One-time backfill: anything wishlisted before wishlist_items existed
-      // (or added on a device that was never signed in yet) was never
-      // synced - dashboard load is the one place guaranteed to run for a
-      // signed-in user with the full id list already in hand, so it's the
-      // natural place to catch it up.
       if (window.__wishSync) wishIds().forEach(function (id) { window.__wishSync(id, true); });
       function wishPriceText(p) {
         var robuxMode = window.__currencyMode ? window.__currencyMode() === 'robux' : false;
         var rbx = robuxMode && p.robuxPrice > 0 ? p.robuxPrice : null;
         return rbx != null ? ('R$ ' + Math.round(rbx).toLocaleString('en-US')) : ((p.robuxDisabled && window.__fiat) ? window.__fiat(p.priceNum) : (window.__money ? window.__money(p.priceNum) : ('$' + p.priceNum)));
       }
-      // Card-grid layout, matching Licenses (.dash-prod/.dp-thumb/.dp-body)
-      // rather than the old compact row list - a wishlist entry is a product
-      // you haven't bought yet, so it gets the same visual weight as one you
-      // have, plus the Buy now/Add to cart pair a still-to-buy item actually
-      // needs (Licenses' equivalent slot is Download/Review instead).
-      // Two ways a bundle deal reaches this panel: get-my-bundle-deal looks
-      // up whatever's minted directly against this signed-in account (the
-      // wishlist reminder always sets user_id - see runWishlistReminder),
-      // so it shows up here even if this browser never clicked the actual
-      // reminder email. Falling back to a ?bundle=TOKEN captured into
-      // localStorage (same as ?ref=/?cmp=) covers the case of a deal
-      // minted for a guest email, or a link opened somewhere localStorage
-      // doesn't carry the account's own deal. Fetched once per panel
-      // render, not per item.
-      var wishBundleCache = null; // { slugs, itemPct, bundlePct } | false (fetched, none active) | null (not fetched yet)
+      var wishBundleCache = null;
       var wishBundleFetched = false;
       function loadWishBundle(cb) {
         if (wishBundleFetched) { cb(); return; }
@@ -5180,10 +4264,6 @@
             '<div class="dp-actions"><button class="p-add wl-add" type="button">Add to cart</button><button class="p-buy wl-buy" type="button">Buy now</button></div></div></div>';
         }).join('');
       }
-      // Overview-page preview box (capped) - mirrors "Recent purchases"'
-      // compact row look, but gets the same Add to cart/Buy now pair as the
-      // full Wishlist panel so a saved item can be bought straight from the
-      // dashboard home without a trip to the full Wishlist tab first.
       function renderWishlistPreview(skipOwnershipLoad) {
         var el = document.getElementById('dashWishlistPreview');
         if (!el) return;
@@ -5197,19 +4277,6 @@
             '<div class="dr-actions"><button class="p-add wl-add" type="button">Add to cart</button><button class="p-buy wl-buy" type="button">Buy now</button></div></div>';
         }).join('') : '<p class="dash-empty-note">Nothing saved yet - tap the heart on any product to add it here.</p>';
       }
-      // Real purchase-history-based recommendations (get_recommended_for_user:
-      // other products in categories the signed-in user has actually bought
-      // from before, weighted toward higher-rated/more-reviewed ones,
-      // excluding anything they already own) - not shown at all for a buyer
-      // with no purchase history yet, since there's nothing real to base it
-      // on and an empty or random-looking "recommended" card is worse than
-      // no card.
-      // Same .product card the shop grid and product page's "Related
-      // products" use (thumb/name/price/summary/Buy now/Add to cart) -
-      // was a compact vertical list of rows, unlike every other
-      // "recommended" row on the site. Riding the .product markup means
-      // it also picks up the sitewide click-delegation handler (buy/add/
-      // open) for free, no extra wiring needed here.
       function dashRecCard(p) {
         return '<article class="product" data-id="' + esc(p.id) + '" data-resell="' + (p.resell ? 'yes' : 'no') + '" data-catlabel="' + esc(p.cat) + '" data-price="' + p.priceNum + '">' +
           '<div class="p-thumb" style="background-image:url(\'' + p.image + '\')"></div>' +
@@ -5239,8 +4306,6 @@
       }
       renderRecommended();
 
-      // "Complete the collection": a subcategory the buyer owns 2+ of but
-      // not all - get-set-deal mints a bundle token for what's missing.
       function renderSetDeal() {
         var card = document.getElementById('dashSetDealCard');
         var grid = document.getElementById('dashSetDealGrid');
@@ -5299,16 +4364,11 @@
       var wishlistPreview = document.getElementById('dashWishlistPreview');
       if (wishlistPreview) wishlistPreview.addEventListener('click', wishCardClick);
 
-      // Real purchase/ownership data, read live from Supabase (RLS already
-      // scopes orders/order_items to the signed-in user).
       function fmtDate(iso) {
         try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
         catch (e) { return iso; }
       }
       function shortOrderId(id) { return '#' + String(id).slice(0, 8).toUpperCase(); }
-      // Shared in-button spinner treatment - reuses the .btn-label/
-      // .btn-spinner/.is-loading pattern already used on the full-page
-      // auth forms (see styles.css's generic .btn.is-loading rules).
       function setBtnLoading(btn, loading) {
         if (!btn) return;
         btn.disabled = loading;
@@ -5317,14 +4377,6 @@
         if (spinner) spinner.hidden = !loading;
       }
 
-      // A completed order's amount is a fixed historical fact, not a live
-      // price - Robux orders show the real R$ total, never routed through
-      // the flat window.__robux() conversion (matches the same fix applied
-      // to cart/checkout/admin this session).
-      // Robux orders already showed their real R$ total. USD orders did not:
-      // they went through window.__money(), so the amount tracked whatever
-      // currency the header toggle happened to be set to. Both now report
-      // what was charged.
       function orderMoney(o) {
         if (o.currency === 'robux') {
           return 'R$ ' + Math.round(Number(o.total_robux) || 0).toLocaleString('en-US');
@@ -5335,12 +4387,6 @@
 
       var PURCHASE_ROWS = [];
       function renderPurchases(orders, sentGiftOrders) {
-        // Orders paid for as a gift for someone else don't match .eq('user_id',
-        // userId) any more under the gifting RLS policy (orders.user_id is the
-        // RECIPIENT, not the buyer) - merged in here from a second query so the
-        // buyer can still see what they paid for, tagged distinctly from
-        // "Gifted" below (that means "you received something for free"; this
-        // means "you paid for someone else").
         PURCHASE_ROWS = orders.map(function (o) { return { order: o, sentAsGift: false }; })
           .concat((sentGiftOrders || []).map(function (o) { return { order: o, sentAsGift: true }; }))
           .sort(function (a, b) { return new Date(b.order.created_at) - new Date(a.order.created_at); });
@@ -5386,27 +4432,11 @@
           var slug = first ? first.product_slug : '';
           var img = (first && first.products && first.products.image) ? window.imgUrl(first.products.image) : '/banner.jpg';
           var titles = esc(items.map(function (i) { return i.title; }).join(', ') || ' - ');
-          // A manually-granted order (admin panel's "Manual product grant")
-          // writes status:'paid' like any real purchase - correct for
-          // download/ownership access, but "Paid" reads as if the customer
-          // actually paid $0 for something, which is confusing on their own
-          // order history. source:'granted' distinguishes it without
-          // touching the real payment status underneath.
           var gifted = o.source === 'granted';
-          // A real gift from another buyer (order.user_id is the recipient,
-          // purchased_by_user_id is whoever actually paid) reads exactly
-          // like a normal purchase otherwise - same "received it free"
-          // framing/gift-number as an admin comp is correct here too.
           var receivedAsGift = !gifted && !r.sentAsGift && !!o.purchased_by_user_id;
-          // A plain "Paid" pill is noise on a page that's already only
-          // completed orders - only badge the ones that are actually
-          // something other than a normal purchase.
           var special = r.sentAsGift || gifted || receivedAsGift || o.status !== 'paid';
           var badge = r.sentAsGift ? 'warn' : (gifted || receivedAsGift) ? 'info' : 'warn';
           var label = r.sentAsGift ? 'Sent as gift' : (gifted || receivedAsGift) ? 'Gifted' : (o.status.charAt(0).toUpperCase() + o.status.slice(1));
-          // Support can tell at a glance from the id alone that this was
-          // never a real charge to look up in Stripe/PayPal/etc - same
-          // short id, just labeled for what it actually is.
           var idCell = (gifted || receivedAsGift) ? shortOrderId(o.id).replace('#', 'GIFT-') : shortOrderId(o.id);
           var actions = slug ? '<a class="btn btn-ghost dr-btn" href="/product/' + encodeURIComponent(slug) + '">' + window.msym('visibility') + 'View</a>' : '';
           if (slug && o.status === 'paid') {
@@ -5429,9 +4459,6 @@
       });
       var dashPurchClearBtn = document.getElementById('dashPurchClear');
       if (dashPurchClearBtn) dashPurchClearBtn.addEventListener('click', function () {
-        // dispatch change (not just set .value) on the date/select fields so
-        // their custom-button labels resync - __coldDate/__coldSelect both
-        // listen on the native element, not on whoever changed .value.
         ['dashPurchSearch', 'dashPurchFrom', 'dashPurchTo', 'dashPurchMinAmt', 'dashPurchMaxAmt'].forEach(function (id) {
           var el = document.getElementById(id);
           if (!el || !el.value) return;
@@ -5481,19 +4508,8 @@
         return Object.keys(bySlug).map(function (slug) { return bySlug[slug]; });
       }
 
-      // Navigating straight to the signed URL put a raw
-      // <project-ref>.supabase.co address in the tab/download manager for
-      // whoever had just paid us - reads as a phishing link, not a coldd
-      // download. Fetching it and saving the blob instead means the only
-      // URL ever visible anywhere is a blob: one, which carries THIS
-      // page's own coldd.dev origin, not the signed URL's real host.
-      // Files on our own CDN (cdn.coldd.dev) download straight from the link:
-      // Saving the file and the corner notice: window.__coldDownload (top of app.js).
       function triggerFileDownload(url, filename) { return window.__coldDownload(url, filename); }
       function requestDownload(slug, btn) {
-        // Swap only the label span's text when present (icon buttons like
-        // .dp-btn), so a loading/error state doesn't wipe out the icon by
-        // overwriting the whole button with textContent.
         var labelEl = btn.querySelector('span') || btn;
         var prev = labelEl.textContent;
         btn.disabled = true; labelEl.textContent = 'Preparing…';
@@ -5517,8 +4533,8 @@
       }
 
       var OWNED_ITEMS = [];
-      var DASH_ADDONS = []; // the customer's purchased add-ons (paid orders): id, addon_id, product_slug, title, file_name
-      var addonsOpenFor = {}; // product slug -> add-ons panel open
+      var DASH_ADDONS = [];
+      var addonsOpenFor = {};
       function renderOwnedAndDownloads(orders) {
         OWNED_ITEMS = ownedFromOrders(orders);
         renderOwnedGrid();
@@ -5542,7 +4558,6 @@
           card.innerHTML = '<div class="dp-thumb" style="background-image:url(\'' + img + '\')">' +
             (isResell ? '<span class="dp-lic-badge" aria-label="Resell licence">' + RESELL_ICON_SVG + '<span aria-hidden="true">Resell</span></span>' : '<span class="sr-only">Standard licence</span>') +
             '</div><div class="dp-body"><div class="dp-name"></div><div class="dp-actions"></div></div>';
-          // The Resell pill already says it: no "(Resell licence)" on the end of the name.
           card.querySelector('.dp-name').textContent = isResell ? String(item.title || '').replace(/\s*\(Resell licen[cs]e\)\s*$/i, '') : item.title;
           var actions = card.querySelector('.dp-actions');
           actions.appendChild(downloadBtn(item, 'btn btn-tinted dp-btn'));
@@ -5551,7 +4566,6 @@
           reviewLink.href = '/product/' + encodeURIComponent(item.product_slug) + '?tab=reviews';
           reviewLink.innerHTML = window.msym('reviews', 15) + '<span>Review</span>';
           actions.appendChild(reviewLink);
-          // Add-ons for this product, even long after buying it: what they already have, and the rest to buy.
           var offers = window.__addonsFor ? window.__addonsFor(item.product_slug) : [];
           var bought = DASH_ADDONS.filter(function (a) { return a.product_slug === item.product_slug; });
           if (offers.length || bought.length) {
@@ -5581,7 +4595,7 @@
             }
             paintPanel();
             tog.addEventListener('click', function () {
-              addonsOpenFor[item.product_slug] = panel.hidden; // about to flip
+              addonsOpenFor[item.product_slug] = panel.hidden;
               panel.hidden = !panel.hidden;
               tog.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
             });
@@ -5632,21 +4646,10 @@
         var ORDER_COLS = 'id, created_at, status, source, purchased_by_user_id, currency, total_usd, total_robux, order_items(product_slug, title, qty, licence, products(image))';
         Promise.all([
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('user_id', userId).order('created_at', { ascending: false }),
-          // Gift orders paid for by this user, but owned by whoever they were
-          // gifted to (orders.user_id is the recipient) - RLS lets this user
-          // see them via purchased_by_user_id, but the primary query above
-          // never will. Purchase-history-only; deliberately not merged into
-          // owned/recent-purchases since this user doesn't own these.
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('purchased_by_user_id', userId).order('created_at', { ascending: false }),
         ]).then(function (results) {
-          // Purchase history should show purchases, not attempts. Every
-          // status short of 'paid' - abandoned Stripe/PayPal checkouts,
-          // still-confirming crypto/Robux, failed, canceled - is not a
-          // purchase yet, so none of it belongs here even briefly.
           var orders = ((results[0] && results[0].data) || []).filter(function (o) { return o.status === 'paid'; });
           var sentGiftOrders = ((results[1] && results[1].data) || []).filter(function (o) { return o.status === 'paid'; });
-          // Add-ons live in their own table. Read separately and tolerate failure, so the dashboard
-          // never depends on them (or on the add-ons migration having been applied).
           var addonOrderIds = orders.concat(sentGiftOrders).map(function (o) { return o.id; });
           var addonsLoad = addonOrderIds.length
             ? window.coldSupabase.from('order_addons').select('id, order_id, addon_id, product_slug, title, needs_ticket, file_name').in('order_id', addonOrderIds)
@@ -5656,16 +4659,12 @@
             var addonsByOrder = {};
             addonRows.forEach(function (a) { (addonsByOrder[a.order_id] = addonsByOrder[a.order_id] || []).push(a); });
             orders.concat(sentGiftOrders).forEach(function (o) { o.addons = addonsByOrder[o.id] || []; });
-            // Only add-ons from orders this customer owns (not gifts they sent) count as theirs.
             var ownOrderIds = {}; orders.forEach(function (o) { ownOrderIds[o.id] = true; });
             DASH_ADDONS = addonRows.filter(function (a) { return ownOrderIds[a.order_id]; });
             renderOverview(orders);
             renderPurchases(orders, sentGiftOrders);
             renderOwnedAndDownloads(orders);
           });
-          // Reveal the Seller profile tab straight away if any paid order
-          // holds a resell licence, rather than waiting on the separate
-          // reseller-profile fetch.
           var hasResell = orders.some(function (o) {
             return (o.order_items || []).some(function (i) { return i.licence === 'resell'; });
           });
@@ -5673,21 +4672,10 @@
         });
       }
 
-      // Authoritative session check - redirects if the fast <head> pre-check
-      // let a stale/expired token slip through, and drives all real-data
-      // rendering above once we know who's signed in.
       if (window.coldSupabase) {
         window.coldSupabase.auth.getSession().then(function (res) {
           var session = res && res.data ? res.data.session : null;
           if (!session) {
-            // A stale coldd_auth="in" flag (session expired without ever
-            // signing out through this tab) is what caused the loop here:
-            // signin's own <head> pre-check reads that same flag and
-            // bounces straight back to /dashboard before this authoritative
-            // check even runs there, so the two pages redirected to each
-            // other forever. Clearing it (and the cached profile) before
-            // leaving is what makes signin's pre-check agree there's no
-            // session, same as an explicit sign-out would.
             (window.coldAuth ? window.coldAuth.signOut() : Promise.resolve()).then(function () {
               try { sessionStorage.setItem('coldd_bounce', String(Date.now())); } catch (e) {}
               location.href = '/signin';
@@ -5696,10 +4684,6 @@
           }
           loadRealData(session.user.id);
           loadNotificationPrefs(session.user.id);
-          // The cached local profile (localStorage) can have a blank email
-          // for accounts that signed up via Roblox (which has no real email
-          // to hand us at sign-in time) - the session's user.email is always
-          // the real, current value, so it wins here.
           var acEmailEl = document.getElementById('ac-email');
           if (acEmailEl && session.user.email) acEmailEl.value = session.user.email;
         });
@@ -5860,12 +4844,6 @@
         var refProdCatSel = document.getElementById('refProdCat');
         var refCode = null;
 
-        // Populated straight from window.__CATALOG (catalog.js has already
-        // resolved by the time app.js runs - see catalog.js's data-then
-        // chain), not a fixed slice of it, so a product added, renamed or
-        // retired later shows up here with no further changes. Category
-        // options are collected from whatever's actually in the catalog
-        // right now rather than a hardcoded list, for the same reason.
         var allProducts = (window.__CATALOG || []).slice().sort(function (a, b) { return a.title.localeCompare(b.title); });
         if (refProdCatSel) {
           var cats = [];
@@ -5873,7 +4851,6 @@
           cats.sort();
           refProdCatSel.innerHTML = '<option value="all">All categories</option>' +
             cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
-          // The site dropdown (csel.js) rebuilds its list when the options change.
           if (window.__coldSelect) window.__coldSelect(refProdCatSel);
         }
 
@@ -5908,10 +4885,6 @@
         if (refProdCatSel) refProdCatSel.addEventListener('change', renderProdRows);
 
         renderProdRows();
-        // Real sales/earnings for these links live in the "Referral sales"
-        // table below (get-referral-stats), keyed off orders.ref_product_slug
-        // - this list is just each link plus its flat "Earn per sale" rate
-        // (20% of the product's own price).
         window.coldAuth.invokeFn('get-referral-code', {}).then(function (r) {
           refCode = r && r.code;
           renderProdRows();
@@ -5937,8 +4910,6 @@
           m.textContent = text; m.className = 'auth-msg show' + (ok ? ' ok' : '');
         }
 
-        // Email/password now only change via the Security tab's
-        // re-auth-gated flow; this form is display-name only.
         acct.addEventListener('submit', function (e) {
           e.preventDefault();
           if (!window.coldSupabase || !window.coldAuth) { acctFlash('Not available right now.'); return; }
@@ -5989,10 +4960,6 @@
               });
             }
             return put.then(function () {
-              // Same fixed path every time (get-avatar-upload-url overwrites
-              // in place), so a browser/CDN cache from the last upload would
-              // otherwise keep showing the old picture - the query string
-              // busts it without needing a new path per upload.
               var url = d.publicUrl + '?t=' + Date.now();
               return window.coldSupabase.from('profiles').update({ avatar_url: url }).eq('id', window.coldAuth.getProfile().id);
             });
@@ -6052,11 +5019,6 @@
           showDeleteCode();
           conf.hidden = false; del.style.display = 'none';
         });
-        // Self-serve data export (GDPR Art. 15/20). Runs entirely under the
-        // signed-in user's own session, so row-level security is what limits
-        // it to their rows - no service-role function involved. A table the
-        // user can't read (or that doesn't exist for them) is listed under
-        // not_included instead of failing the whole download.
         var exportBtn = document.getElementById('exportData'), exportErr = document.getElementById('exportErr');
         if (exportBtn) exportBtn.addEventListener('click', function () {
           if (!window.coldSupabase) return;
@@ -6108,9 +5070,6 @@
         var cancel = document.getElementById('delCancel');
         if (cancel) cancel.addEventListener('click', function () { conf.hidden = true; del.style.display = ''; });
         var fin = document.getElementById('delFinal'), inp = document.getElementById('delInput'), delErr = document.getElementById('delErr');
-        // Copy-pasting defeats the point of "type this out" - block paste
-        // on the input outright, on top of user-select:none on the code
-        // itself and the disabled right-click menu.
         if (inp) inp.addEventListener('paste', function (e) { e.preventDefault(); });
         if (fin) fin.addEventListener('click', function () {
           var typed = inp ? inp.value.trim() : '';
@@ -6131,10 +5090,6 @@
         });
       }
 
-      // ================================================================
-      // SECURITY TAB - re-auth gate (password, falls back to email OTP),
-      // email change, password change modal.
-      // ================================================================
       function currentUser(cb) {
         window.coldSupabase.auth.getUser().then(function (res) { cb(res && res.data ? res.data.user : null); });
       }
@@ -6151,13 +5106,6 @@
         return met === 5;
       }
 
-      /* The Security panel used to sit behind a "Verify identity" gate that
-         re-ran whichever provider the account signed up with. It protected
-         nothing: changing the password already requires the current password,
-         and changing the email already requires confirming from the new
-         inbox. All the gate did was add a round trip - and, for a Discord or
-         Roblox account, a full OAuth bounce - before showing a form that
-         re-checks credentials anyway. */
       function loadSecurity() {
         currentUser(function (user) {
           var curEl = document.getElementById('secEmailCurrent');
@@ -6166,9 +5114,6 @@
           curEl.textContent = !user ? '' : placeholder
             ? 'No email on this account yet - set one up under Account Settings.'
             : ('Current email: ' + (user.email || ' - '));
-          // The change-email form below sends a code to the CURRENT email,
-          // which for a Roblox account is an undeliverable address - hide it
-          // and point to the claim flow instead.
           var s1 = document.getElementById('secEmailStep1');
           if (s1) s1.hidden = !!placeholder;
         });
@@ -6185,11 +5130,6 @@
         });
       });
 
-      // Seller profile tab - only shown to a buyer who holds a resell
-      // licence. Mirrors the post-purchase onboarding popup: email/discord
-      // contact, repeatable platform+link selling locations, notes. Backed
-      // by the reseller-profile edge function (keeps every resellers row for
-      // this buyer in sync).
       (function () {
         var tab = document.getElementById('acSellerTab');
         var form = document.getElementById('acSellerForm');
@@ -6206,7 +5146,6 @@
         window.__revealSellerTab = function () { tab.hidden = false; };
 
         function setMsg(t, ok) { if (!msgEl) return; msgEl.textContent = t || ''; msgEl.classList.toggle('ok', !!ok); }
-        // Fill an empty Email / Discord from the account's linked email and Discord.
         function prefillContact(linked) {
           if (emailInput && !emailInput.value && linked.email) emailInput.value = linked.email;
           if (discordInput && !discordInput.value && linked.discord) discordInput.value = linked.discord;
@@ -6299,13 +5238,6 @@
         });
       })();
 
-      // Changing the email is now a two-step, code-gated flow: request a
-      // code (sent to the CURRENT email, proving whoever's here actually
-      // controls this account) and verify it before the real
-      // auth.updateUser() call ever fires - that call still triggers
-      // Supabase's own confirm-link to the NEW address on top of this, so
-      // an email change now needs proof of both ends, not just whichever
-      // browser happens to be signed in.
       var secEmailStep1 = document.getElementById('secEmailStep1');
       var secEmailStep2 = document.getElementById('secEmailStep2');
       var pendingNewEmail = null;
@@ -6418,17 +5350,11 @@
         });
       });
 
-      // ================================================================
-      // LINKED ACCOUNTS - link/unlink the providers an account can carry.
-      // ================================================================
       function renderLinkedAccounts() {
         currentUser(function (user) {
           if (!user) return;
           var identities = user.identities || [];
           var placeholder = window.coldAuth && window.coldAuth.isPlaceholderEmail(user.email);
-          // An 'email' identity exists for Roblox sign-ups too (createUser
-          // takes an email), but a synthetic @roblox.coldd.internal address
-          // isn't a usable, recoverable login - treat only a real one as set.
           var hasRealEmail = identities.some(function (i) { return i.provider === 'email'; }) && !placeholder;
           var discordIdentity = identities.filter(function (i) { return i.provider === 'discord'; })[0];
           document.getElementById('linkedEmailStatus').textContent = hasRealEmail ? 'Set - used to sign in' : 'Not set';
@@ -6445,10 +5371,6 @@
             var totalMethods = baseCount + (robloxLinked ? 1 : 0);
             var errEl = document.getElementById('linkedErr');
 
-            // linkIdentity() needs "Manual linking" enabled on the Supabase
-            // project (Authentication -> Providers). With it off, every Link
-            // button fails with a raw API string that reads like a site bug
-            // rather than a setting the operator has to flip.
             function linkErr(err, provider) {
               var raw = (err && (err.message || err.msg)) || '';
               if (/manual linking is disabled/i.test(raw)) {
@@ -6457,9 +5379,6 @@
               return raw || ('Could not link ' + provider + '.');
             }
 
-            // Same "Linked as X" treatment Roblox already had - Discord and
-            // Google just said "Linked" with no account name, inconsistent
-            // with Roblox right below it for no reason.
             function identityName(identity) {
               var d = (identity && identity.identity_data) || {};
               return (d.custom_claims && d.custom_claims.global_name) || d.full_name || d.name || d.user_name || d.email || '';
@@ -6556,11 +5475,6 @@
         });
       }
 
-      // ================================================================
-      // CLAIM ACCOUNT - add a real email + password to a Roblox-first
-      // account. The banner is dismissible (per browser); the form under
-      // Account Settings > Linked accounts is always available.
-      // ================================================================
       (function () {
         var CLAIM_DISMISS_KEY = 'coldd_claim_banner_dismissed';
         var banner = document.getElementById('dashClaimBanner');
@@ -6616,9 +5530,6 @@
           window.coldAuth.claimVerify(pendingEmail, code, pw).then(function (res) {
             setBtnLoading(verifyBtn, false);
             if (res.error || !res.data || !res.data.ok) { say((res.data && res.data.error) || 'Could not finish setup.'); return; }
-            // Marketing opt-in from the claim form - now that there's a real
-            // email on the account. source:'signup' is consent-only (no
-            // discount code). Fire-and-forget, must not block the flow.
             var mkt = document.getElementById('claim-marketing');
             if (mkt && mkt.checked && pendingEmail && window.coldSupabase) {
               try { window.coldSupabase.functions.invoke('marketing-signup', { body: { email: pendingEmail, source: 'signup' } }).catch(function () {}); } catch (e) {}
@@ -6630,8 +5541,6 @@
           }).catch(function () { setBtnLoading(verifyBtn, false); say('Could not finish setup.'); });
         });
 
-        // Banner: show only for accounts that still need to claim, and only
-        // if not already dismissed in this browser.
         if (banner && window.coldAuth && window.coldAuth.needsClaim) {
           var dismissed = false;
           try { dismissed = localStorage.getItem(CLAIM_DISMISS_KEY) === '1'; } catch (e) {}
@@ -6677,39 +5586,13 @@
 
       var CART_KEY = 'coldd_cart_v1';
       var money = function (n) { return window.__money ? window.__money(n) : ('$' + n); };
-      // Forced fiat, ignoring the Robux display toggle - `money()` (=__money)
-      // flat-converts USD to R$ at 80:1 whenever the top-of-page currency is
-      // set to Robux, which is wrong for the checkout summary: a card/PayPal/
-      // crypto charge settles in USD, and the flat 80:1 figure isn't even the
-      // product's real robux_price. So when robuxView() is false the summary
-      // prints this instead.
       var fiatMoney = function (n) { return window.__fiat ? window.__fiat(n) : (window.__money ? window.__money(n) : ('$' + n)); };
-      // Robux figures in the order summary only make sense while the buyer is
-      // actually paying in Robux. With a real-money method selected (card /
-      // PayPal / crypto - the default is card), R$ prices sitting next to a
-      // charge that settles in USD just read as a mismatch, so the summary,
-      // subtotal, line prices, tier ladder and resell prices all fall back
-      // to fiatMoney() then. `payMethod` is declared later in this IIFE but
-      // only read here after render() first runs, by which point it is set.
-      // The checkout is one specific transaction in one currency: the
-      // selected payment method's. Robux method -> R$ (each product's real
-      // robux_price). Card / PayPal / crypto -> fiat, full stop. The
-      // top-of-page currency switcher is only a browsing preference and is
-      // used just as the pre-selection default before a method is chosen
-      // (payMethod is 'stripe' from load, so in practice the method always
-      // decides). This replaced a split where the summary lines followed
-      // one rule and the tier ladder / upsell another, which let a
-      // Robux-toggle + card checkout show "R$ 960" on the line, "R$ 1" on
-      // the Robux row, and a Robux tier ladder all at once.
       function robuxCheckout() {
         if (payMethod) return payMethod === 'robux';
         return !!(window.__currencyMode && window.__currencyMode() === 'robux');
       }
       var robuxView = robuxCheckout;
       var robuxPricing = robuxCheckout;
-      // Digital licences aren't a quantity - forced to 1 here too so a cart
-      // saved by an older version of this file (back when the drawer's
-      // +/- stepper existed) can't still check out at qty > 1.
       function load() {
         try {
           var raw = localStorage.getItem(CART_KEY) || '[]';
@@ -6719,7 +5602,6 @@
         } catch (e) { return []; }
       }
       function save(c) {
-        // Bundle prices depend on what else is in the cart, so re-derive them on every change.
         if (window.__coldRepriceCart) window.__coldRepriceCart(c);
         if (window.__coldStampCart) window.__coldStampCart(c);
         try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch (e) {}
@@ -6727,20 +5609,12 @@
         try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'checkout' } })); } catch (e) {}
       }
       var cart = load();
-      // Funnel: reaching the checkout page with a non-empty cart. Fires
-      // once per page load; the paid step is the orders table.
       if (cart.length && window.coldTrack) window.coldTrack('checkout_started', { value: subtotal() });
-      // Same fix as the cart drawer (app.js's other IIFE): if the drawer
-      // (or any other cart instance on this page) changes the cart, reload
-      // from localStorage and re-render so this page never builds the
-      // create-checkout-session payload from a stale snapshot.
       window.addEventListener('coldd:cart-sync', function (e) {
         if (e.detail && e.detail.source === 'checkout') return;
         cart = load();
         render();
       });
-      // Another tab changed the cart: re-read it without writing back (two tabs
-      // writing on each other's storage events could ping-pong).
       window.addEventListener('storage', function (e) {
         if (e.key !== CART_KEY && e.key !== null) return;
         try {
@@ -6750,9 +5624,6 @@
         render();
       });
 
-      // Abandoned-cart tracking for the admin panel - debounced so typing/
-      // adjusting quantities doesn't spam the backend. Reuses the same
-      // per-browser-session id catalog.js's pageview beacon already sets.
       var cartSnapshotTimer = null;
       function cartSessionId() {
         try {
@@ -6763,9 +5634,6 @@
       }
       function scheduleCartSnapshot() {
         if (!window.coldAuth) return;
-        // The snapshot exists for abandoned-cart follow-up in the admin panel,
-        // not to make the visitor's own cart work - that is pure localStorage.
-        // So it is analytics, and waits for consent.
         if (!window.coldConsent || !window.coldConsent.allows('analytics')) return;
         clearTimeout(cartSnapshotTimer);
         cartSnapshotTimer = setTimeout(function () {
@@ -6775,8 +5643,6 @@
         }, 1500);
       }
       function deleteCartSnapshot() {
-        // Only ever clean up an id that already exists; minting a fresh one here
-        // would write analytics storage for a visitor who never consented.
         var sid = null; try { sid = sessionStorage.getItem('coldd_session_id'); } catch (e) {}
         if (!sid || !window.coldAuth) return;
         window.coldAuth.invokeFn('delete-cart-snapshot', { sessionId: sid }).catch(function () {});
@@ -6785,8 +5651,6 @@
       var itemsEl = document.getElementById('coItems'), emptyEl = document.getElementById('coEmpty');
 
       function subtotal() { return cart.reduce(function (s, i) { return s + i.price * i.qty; }, 0); }
-      // Add-ons are charged on top of the products and never discounted - see the drawer's
-      // copy of these helpers, and _shared/addons.ts on the server.
       function addonsUsd() { return cart.reduce(function (s, i) { return s + (i.addons || []).reduce(function (t, a) { return t + (Number(a.usd) || 0); }, 0); }, 0); }
       function addonsRobux() { return cart.reduce(function (s, i) { return s + (i.addons || []).reduce(function (t, a) { return t + (a.robux != null ? Number(a.robux) : Math.round((Number(a.usd) || 0) * 80)); }, 0); }, 0); }
       function addonMoney(a) {
@@ -6795,18 +5659,7 @@
       }
       function hasSetupAddon() { return cart.some(function (i) { return (i.addons || []).some(function (a) { return a.ticket; }); }); }
 
-      // Same fix as the cart drawer (app.js's other IIFE): don't
-      // estimate Robux with a flat 80-per-$1 conversion - use each
-      // product's real admin-configured robux_price when set. Resell
-      // licences ARE priced in Robux now (resell_robux_price, else the
-      // resell USD price flat-converted) - matches _shared/roblox.ts's
-      // robuxUnitPrice(product, true) and priceRobuxItems(items, true).
-      // ROBUX_PER_USD_FALLBACK is `var`-scoped per IIFE (see app.js's other
-      // one), so it has to be declared again here rather than shared -
-      // without this line, any cart item missing a real robux_price threw
-      // a ReferenceError the moment renderPayAmounts hit the fallback
-      // branch below.
-      var ROBUX_PER_USD_FALLBACK = 80; // matches _shared/roblox.ts's ROBUX_PER_USD
+      var ROBUX_PER_USD_FALLBACK = 80;
       function catalogRobuxPrice(id, licence, bundlePct) {
         var raw = String(id);
         var baseId = raw.replace(/--resell$/, '').replace(/--bundle$/, '');
@@ -6814,18 +5667,10 @@
         var p = (window.__CATALOG || []).filter(function (c) { return c.id === baseId; })[0];
         if (!p) return null;
         if (isResell) {
-          // Never null for resell: it's always buyable in Robux now.
           if (p.resellRobuxPrice > 0) return p.resellRobuxPrice;
           var usd = p.resellPrice != null ? p.resellPrice : p.priceNum * 3;
           return Math.round(usd * ROBUX_PER_USD_FALLBACK);
         }
-        // > 0, not != null: a stored robux_price of 0 is bad data, not an
-        // intentional free-in-Robux price - falls back to the flat
-        // estimate instead of quoting R$0 for a product that costs real
-        // money, and instead of failing the whole Robux order (server
-        // rejects a total <= 0) if that were the only item in the cart.
-        // A completed bundle takes its percentage off the Robux price too (never below
-        // the server's own floor - this is the preview, the server prices the order).
         if (p.robuxPrice > 0) return bundlePct > 0 ? Math.round(p.robuxPrice * (1 - bundlePct / 100)) : p.robuxPrice;
         return null;
       }
@@ -6836,7 +5681,6 @@
         }
         return fiatMoney(item.price * item.qty);
       }
-      // How far this line sits below its pre-discount price (bundle or sale), in the unit showing.
       function lineSaving(item) {
         if (!item.was || item.addonOnly) return 0;
         if (robuxView() && !(window.__robuxOff && window.__robuxOff(item.id))) {
@@ -6853,13 +5697,6 @@
           : fiatMoney(item.was * item.qty);
         return '<s class="co-item-was">' + txt + '</s>';
       }
-      // Raw number, not a display string - shared by subtotalMoney() below,
-      // the tier ladder, and renderTotals()'s discount/total math. Falls
-      // back to the flat rate per item without a real robux_price override,
-      // same as create-robux-order's priceRobuxItems does server-side -
-      // this used to bail to null (silently swapping the whole subtotal
-      // display back to USD) the moment even ONE item lacked an override,
-      // even though the server always has a real total to charge either way.
       function robuxSubtotalRaw() {
         var total = 0;
         cart.forEach(function (i) {
@@ -6869,7 +5706,6 @@
         });
         return total;
       }
-      // The product subtotal only (add-ons are listed on their own line below it).
       function subtotalMoney() {
         if (robuxView()) {
           var rbxTotal = robuxSubtotalRaw();
@@ -6883,28 +5719,14 @@
           var licence = i.id.indexOf('--resell') !== -1 ? 'resell' : 'standard';
           var slug = i.crossSellSlug || i.id.replace(/--addons$/, '').replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
           var out = { slug: slug, qty: i.qty, licence: licence };
-          // Add-ons for a product the buyer already owns: no product is bought, the server checks ownership.
           if (i.addonOnly) out.addonOnly = true;
-          // Tells priceItems (server-side, floor-checked) to apply the
-          // cross-sell discount to this specific line - the client-shown
-          // price above is a preview, this flag is what actually makes it
-          // real at checkout.
           if (i.crossSellSlug) out.crossSell = true;
-          // Add-on ids only - the server re-reads each add-on's price and checks it belongs to this product.
           if (i.addons && i.addons.length) out.addons = i.addons.map(function (a) { return a.id; });
           return out;
         });
       }
 
-      // { code, discountUsd } once a code has been validated server-side via
-      // validate-coupon - never computed client-side, so what's shown here
-      // always matches what create-checkout-session actually charges.
       var appliedCoupon = null;
-      // Must match _shared/coupon.ts's SPEND_TIERS exactly - this is a
-      // client preview only (the real, floor-respecting amount is computed
-      // server-side the instant the order is actually created, same as a
-      // coupon), but the numbers themselves need to agree or the banner
-      // below promises a discount the order won't actually give.
       var SPEND_TIERS = [
         { minSubtotal: 200, minRobux: 50000, pct: 50 },
         { minSubtotal: 100, minRobux: 26000, pct: 40 },
@@ -6924,10 +5746,6 @@
         }
         return next;
       }
-      // The live sale event's discount on this cart (scoped % of the
-      // in-scope list subtotal). Preview only - the server recomputes it
-      // floor-safe and folds it into the same combined clamp as the coupon
-      // and spend tier (_shared/coupon.ts saleEventDiscount).
       function catForCartItem(id) {
         var base = String(id).replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
         return (window.__CATALOG || []).filter(function (c) { return c.id === base; })[0] || null;
@@ -6945,26 +5763,12 @@
         var d = appliedCoupon ? appliedCoupon.discountUsd : 0;
         d += saleEventDiscountUsd();
         var tier = currentSpendTier(sub);
-        // The tier is reached on the whole cart but never takes anything off a resell licence
-        // (spendTierDiscount in _shared/coupon.ts).
         var tierBase = cart.reduce(function (s, i) { return i.licence === 'resell' || /--resell$/.test(i.id) ? s : s + i.price * i.qty; }, 0);
         if (tier) d += Math.round(tierBase * (tier.pct / 100) * 100) / 100;
         return Math.min(d, sub);
       }
-      // Mirrors create-robux-order's own combination exactly: the coupon
-      // (USD-basis, floor-checked) is applied to the Robux total as the
-      // same proportion of the USD subtotal it discounts, THEN the
-      // spend-tier discount is evaluated and applied directly in Robux
-      // terms against what's left. finalTotal is computed first and
-      // discount derived FROM it (never the reverse) so Subtotal minus
-      // Discount always equals Total exactly - the two used to be rounded
-      // independently (-R$ discount from one expression, Total from a
-      // different one), which could disagree by a Robux or two.
       function computeRobuxDiscount(rbxSub) {
         var sub = subtotal();
-        // Coupon + sale event are both USD-basis; converted onto the Robux
-        // total as the same proportion of the USD subtotal they take off,
-        // exactly as create-robux-order does server-side.
         var usdReduction = (appliedCoupon ? appliedCoupon.discountUsd : 0) + saleEventDiscountUsd();
         var afterUsd = rbxSub;
         if (usdReduction > 0 && sub > 0) {
@@ -6978,18 +5782,10 @@
         var finalTotal = Math.max(0, afterUsd - Math.round(afterUsd * (tierPct / 100)));
         return { finalTotal: finalTotal, discount: rbxSub - finalTotal, tierPct: tierPct };
       }
-      // Same gap-closing pick as the cart drawer - the cheapest catalog
-      // item not already in the cart whose price alone covers the
-      // remaining distance to the next tier.
       function cheapestGapCloser(remaining, useRobux) {
         var cat = window.__CATALOG || [];
         var cartIds = {};
         cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
-        // The gap itself, and every candidate's price, both have to be in
-        // whatever unit the ladder is actually comparing against right now
-        // (see renderTierProgress's useRobux) - a Robux gap searched
-        // against USD list prices would filter and sort against numbers
-        // from two different scales entirely.
         function priceOf(p) {
           if (!useRobux) return p.priceNum;
           var rbx = catalogRobuxPrice(p.id);
@@ -7004,16 +5800,6 @@
       function renderTierBanner() {
         var box = document.getElementById('coTierBanner');
         if (!box) return;
-        // Robux orders don't grant this discount off USD list value - a
-        // product's real admin-set robux_price often has no fixed ratio
-        // to its USD price, so evaluating against USD while a Robux
-        // shopper stares at their real, much smaller Robux total produced
-        // exactly the "10% unlocked, my order is 1R$" confusion this was
-        // built to prevent. Paying in Robux now evaluates (and the server
-        // now grants - see spendTierDiscountRobux) against the REAL Robux
-        // total against Robux-equivalent thresholds instead, so this
-        // preview can never promise a discount the order doesn't actually
-        // give, or vice versa.
         var useRobux = robuxPricing() && cart.length > 0;
         var sub = useRobux ? robuxSubtotalRaw() : subtotal();
         var res = window.__coldTierLadder.build(sub, {
@@ -7027,20 +5813,9 @@
       }
 
       function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-      // A checkout that fails for a reason the buyer can't just fix
-      // themselves (a declined charge, a payment provider error, the
-      // Roblox link check erroring out) left them with nothing but an
-      // error string and no path to an actual person.
       function withSupportLine(msgText) {
         return esc(msgText) + ' <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Contact us on Discord</a> if this doesn\'t sort itself out.';
       }
-      // Robux checkout failures the buyer can't self-resolve (verify timed
-      // out, lease window closed, the ledger check erred) get written to
-      // client_errors so they surface in the admin audit log next to a code
-      // the buyer can read back to support. Hard invokeFn failures already
-      // log themselves and hand the code back on err.errCode - only the
-      // "soft" ok:true-but-not-verified and client-side timeout paths need
-      // an explicit call here.
       function logRobuxFail(reason, ctx) {
         try {
           if (window.coldAuth && window.coldAuth.logClientError) {
@@ -7053,15 +5828,10 @@
         var c = err && err.errCode;
         return c ? '<span class="co-msg-ref">Reference <strong>' + esc(c) + '</strong> - quote this if you contact us.</span>' : '';
       }
-      // Country (GST): required before paying, with no prefill and no IP guess. The list is
-      // ISO 3166 alpha-2 (the same list the payment functions check), named in English.
-      // gst_active() says whether GST is being charged yet; only then does an Australian
-      // buyer see "Includes GST" under the total.
       var coCountrySel = document.getElementById('coCountry');
       var coGstActive = false;
       var COUNTRY_MSG = 'Choose your country to continue. It is required.';
       var coCountryErr = document.getElementById('coCountryErr');
-      // Pressing Place order with no country: scroll to the field, open it, say it is required.
       function askForCountry() {
         var field = coCountrySel.closest('.co-country') || coCountrySel.parentNode;
         if (field) field.classList.add('is-missing');
@@ -7094,15 +5864,10 @@
         }, function () {});
       }
 
-      // The place-order button used to stay fully enabled and styled as the
-      // primary action on an empty cart, while its handler bailed out on
-      // `if (!cart.length) return;` - so clicking it did nothing at all and
-      // said nothing about why. The empty cart is now reflected in the control.
       function syncPlaceButtonToCart() {
         var btn = document.getElementById('coPlace');
         if (!btn || btn.hidden) return;
         if (btn.getAttribute('data-busy') === '1') return;
-        // A method that is disabled for its own reason keeps its own message.
         if (btn.textContent === 'Crypto checkout coming soon') return;
         if (!cart.length) {
           btn.disabled = true;
@@ -7120,13 +5885,10 @@
         syncPlaceButtonToCart();
         cart.forEach(function (i) {
           var row = document.createElement('div'); row.className = 'co-item';
-          // No "Qty" shown - every product is a single digital licence, not
-          // a quantity, so there is never anything to count.
           var lic = i.licence === 'resell' ? '<div class="co-item-sub">Resell licence</div>' : '';
           if (i.bundlePct) lic += '<div class="co-item-sub co-item-bundle">Bundle −' + Math.round(i.bundlePct) + '%</div>';
           var picked = {}; (i.addons || []).forEach(function (a) { picked[a.id] = true; });
           var slugForAddons = String(i.id).replace(/--addons$/, '').replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
-          // Chosen add-ons (removable) and the ones still on offer for this product (one click to add).
           var addonHtml = (i.addons || []).map(function (a) {
             return '<div class="co-addon"><span class="co-addon-t">+ ' + esc(a.title) + '</span><span class="co-addon-p">' + addonMoney(a) + '</span>' +
               '<button class="co-addon-x" type="button" data-act="rm-addon" data-addon="' + esc(a.id) + '" aria-label="Remove ' + esc(a.title) + '">×</button></div>';
@@ -7169,18 +5931,10 @@
         var disc = computeDiscount(sub);
         var total = Math.max(0, sub - disc);
         var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
-        // Robux mode now evaluates and combines the discount entirely in
-        // Robux terms (computeRobuxDiscount, matching create-robux-order's
-        // spendTierDiscountRobux) rather than converting a USD figure -
-        // see renderTierBanner's comment for why.
         var robuxMode = robuxView();
         var useRobux = robuxMode && cart.length > 0;
         var rbxSub = useRobux ? robuxSubtotalRaw() : null;
         var rr = rbxSub != null ? computeRobuxDiscount(rbxSub) : null;
-        // Subtotal is the full price of the products, before any saving. "You save" sits
-        // right under it and covers everything taken off: sale and bundle prices on the lines
-        // plus the order discount (code, sale event, spend tier), named in its label. Store
-        // credit is the buyer's own money, so it is not a saving.
         var lineSaved = cart.reduce(function (n, i) { return n + lineSaving(i); }, 0);
         var orderDisc = rr ? rr.discount : disc;
         var saved = lineSaved + orderDisc;
@@ -7203,13 +5957,9 @@
         }
         var discLine = document.getElementById('coDiscLine');
         if (discLine) discLine.hidden = true;
-        // Tax is not currently charged on any order. The row stays hidden
-        // rather than showing a permanent zero; when tax does apply, set the
-        // value and unhide in one place.
         var taxLine = document.getElementById('coTaxLine');
         if (taxLine) taxLine.hidden = true;
         set('coTax', fiatMoney(0));
-        // Add-ons are charged on top of the (discounted) products, in whichever unit is showing.
         var addonsU = addonsUsd(), addonsR = addonsRobux();
         var addonsLine = document.getElementById('coAddonsLine');
         if (addonsLine) {
@@ -7221,7 +5971,6 @@
         } else {
           set('coTotal', fiatMoney(total + addonsU));
         }
-        // A setup add-on starts with a support ticket - say so before they pay, not after.
         var setupNote = document.getElementById('coSetupNote');
         if (setupNote) setupNote.hidden = !hasSetupAddon();
         renderPayAmounts(total + addonsU);
@@ -7241,8 +5990,6 @@
         set('coCreditApplied','-'+nativeAmount(applied));set('coAmountDue',nativeAmount(due));
         if(useCredit){var tile=document.querySelector('[data-pay-amt="'+payMethod+'"]');if(tile)tile.textContent=nativeAmount(due);var settle=document.getElementById('coPaySettle');if(settle)settle.hidden=true;}
 
-        // GST: an Australian buyer's total includes 1/11 GST (the price itself never changes).
-        // Shown in A$ at the site's display rate; the tax invoice uses the gateway's own figure.
         var gstLine = document.getElementById('coGstLine');
         if (gstLine) {
           var audPerUsd = window.__fxRate ? window.__fxRate('AUD') : null;
@@ -7254,9 +6001,6 @@
         return total;
       }
 
-      // Each method shows the SAME order total expressed in its own unit. The
-      // amount that actually leaves the account is always the flat USD figure -
-      // stated once, below the list, rather than repeated four times.
       function renderPayAmounts(total) {
         var usd = window.__usd ? window.__usd(total) : ('$' + total);
         var fiat = window.__fiat ? window.__fiat(total) : usd;
@@ -7265,28 +6009,9 @@
           var el = document.querySelector('[data-pay-amt="' + key + '"]');
           if (el) el.textContent = v;
         }
-        // Card and PayPal both settle in fiat, so both show the buyer's
-        // selected currency.
         set('stripe', fiat);
         set('paypal', fiat);
-        // Crypto shows the same fiat reference figure as card/PayPal, not a
-        // coin amount - the BTC/ETH quantity is only known once the payment
-        // processor quotes it live on its own checkout page, and printing
-        // one here would be a number we invented. That's a different thing
-        // from which currency the reference figure itself is in though:
-        // this used to hardcode USD regardless of the buyer's selected
-        // display currency, so switching to GBP converted every other
-        // method but silently left crypto in USD - not a currency-specific
-        // limitation, just this line never being updated to match.
         set('crypto', fiat);
-        // Sums each item's REAL robux_price where one is set, falling back
-        // to the flat 80-per-$1 estimate only per-item, not for the whole
-        // row - matches priceRobuxItems' server-side math exactly. This
-        // used to flat-convert the order's USD total in one shot
-        // (window.__robux(total)), which showed a different number here
-        // than the actual Robux panel below once any cart item had a real
-        // robux_price - the classic "why does checkout show two different
-        // Robux prices" report.
         var robuxRow = addonsRobux();
         cart.forEach(function (i) {
           var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
@@ -7305,28 +6030,13 @@
         }
         if (robuxAllOff && payMethod === 'robux') setPayMethod('stripe');
 
-        // Card and PayPal both settle in USD at a rate their own processor
-        // fixes at the moment of charge - crypto and Robux settle in
-        // whatever the buyer actually sent/bought, converted well before
-        // checkout, so this line's "what actually leaves your account"
-        // framing only applies to the first two.
         var settle = document.getElementById('coPaySettle');
         if (!settle) return;
-        // Only card/PayPal have a "settles in USD" story to tell - and only
-        // worth telling when the buyer is looking at a non-USD figure. With a
-        // real-money method selected the summary is already shown in fiat
-        // (robuxView() is false), so the only mismatch left to explain is a
-        // non-USD fiat; on USD the note just restates what's on screen.
         var showSettle = (payMethod === 'stripe' || payMethod === 'paypal') &&
                          window.__fiatCode && window.__fiatCode() !== 'USD';
         settle.hidden = !showSettle;
         if (showSettle) settle.textContent = 'Every payment method settles in USD price (' + usd + ').';
       }
-      // "Complete the bundle": the closest-to-complete curated bundle the cart is partway
-      // through, with the one click that finishes it. This sits above the generic cross-sell
-      // because a bundle takes more off than the 10% cross-sell and covers every product in it.
-      // Bundles only ever add standard licences, so a reseller's cart can finish one without
-      // touching their resell lines (resell lines count toward a bundle but are never discounted).
       function renderBundleNudge() {
         var box = document.getElementById('coBundleNudge'); if (!box) return;
         var views = window.__bundleViews ? window.__bundleViews() : [];
@@ -7336,8 +6046,8 @@
         var best = null;
         views.forEach(function (v) {
           var missing = v.prods.filter(function (p) { return !have[p.id]; });
-          if (missing.length === v.prods.length || !missing.length || missing.length > 3) return; // not started, or already complete
-          if (owned && missing.some(function (p) { return owned.has(p.id); })) return; // can't be completed by buying
+          if (missing.length === v.prods.length || !missing.length || missing.length > 3) return;
+          if (owned && missing.some(function (p) { return owned.has(p.id); })) return;
           var saving = v.prods.reduce(function (sum, p) { return sum + p.priceNum * v.pct / 100; }, 0);
           if (!best || saving > best.saving) best = { v: v, missing: missing, saving: saving };
         });
@@ -7354,9 +6064,6 @@
           });
         });
       }
-      // An applied code's discount depends on the cart, so it is checked again (debounced)
-      // every time the cart changes: removing products no longer leaves the old amount, and
-      // adding one keeps the code. A code that stops applying says so and comes off.
       var couponCartSig = '', couponRecheckTimer = null;
       function couponSig() { try { return JSON.stringify(cartToItems()); } catch (e) { return ''; } }
       function recheckCoupon() {
@@ -7393,17 +6100,7 @@
         if (wrap) wrap.hidden = !cart.some(function (i) { return i.licence === 'resell'; });
       }
 
-      // "Add to your order" suggestions - get_checkout_cross_sell ranks the
-      // whole on-platform catalogue with relevance (shares a genre, then a
-      // category, then a subcategory with something already in the cart)
-      // dominating the site's usual quality/price/revenue conversion score.
-      // Works for guests (reads the cart, not purchase history). The RPC
-      // also returns the exact deal price checkout will honour - 10% off,
-      // never below product_legal.min_sale_usd, and no discount at all when
-      // disallow_sales is set - so the price shown here is the price
-      // charged. Added items still carry crossSell:true and are re-priced
-      // server-side by priceItems; the client number is never trusted.
-      var crossSellCache = null; // [{ id, title, image, cat, list, deal }], refreshed when the cart's slug set changes
+      var crossSellCache = null;
       var crossSellCartKey = null;
       function crossSellPicks() { return crossSellCache || []; }
       function cartIsAllResell() { return cart.length > 0 && cart.every(function (i) { return i.licence === 'resell'; }); }
@@ -7413,22 +6110,19 @@
         if (!window.coldSupabase) return;
         var slugs = Array.from(new Set(cart.map(function (i) { return i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); })));
         if (!slugs.length) { crossSellCache = []; crossSellCartKey = null; paintCrossSell(); return; }
-        // A cart that's entirely resell licences should only ever be offered
-        // MORE resell licences - never a personal one. Fold that into the
-        // cache key so switching licence mix re-runs the filter.
         var allResell = cartIsAllResell();
         var key = slugs.slice().sort().join(',') + (allResell ? '|resell' : '');
         if (key === crossSellCartKey) { paintCrossSell(); return; }
         crossSellCartKey = key;
         window.coldSupabase.rpc('get_checkout_cross_sell', { p_slugs: slugs, p_limit: 4, p_interest: (window.__interest ? window.__interest.get() : {}) }).then(function (res) {
-          if (key !== crossSellCartKey) return; // cart changed again before this resolved
+          if (key !== crossSellCartKey) return;
           var cat = window.__CATALOG || [];
           var cartIds = {}; cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
           crossSellCache = (res.data || []).map(function (r) {
             var p = cat.filter(function (x) { return x.id === r.product_slug; })[0];
             if (!p || cartIds[p.id]) return null;
             if (allResell) {
-              if (!p.resell) return null;          // no resell licence available -> drop it
+              if (!p.resell) return null;
               var rp = resellUsdOf(p);
               return { id: p.id, title: p.title, image: p.image, cat: p.cat || '', list: rp, deal: rp, resell: true };
             }
@@ -7446,10 +6140,6 @@
         var discounted = !rbx && !x.resell && x.deal < x.list - 0.005;
         var priceHtml;
         if (rbx) {
-          // Robux checkout re-prices from robux_price and doesn't honour
-          // the 10% cross-sell discount - show the plain Robux price.
-          // The product's own saved Robux price wins; the flat estimate is only
-          // the fallback, exactly as the cart total and the server price it.
           var realRbx = catalogRobuxPrice(x.id, x.resell ? 'resell' : 'standard');
           priceHtml = 'R$ ' + Math.round(realRbx != null ? realRbx : x.list * ROBUX_PER_USD_FALLBACK).toLocaleString('en-US');
         } else if (discounted) {
@@ -7519,10 +6209,6 @@
       var coSigninBtn = document.getElementById('coSigninBtn');
       if (coSigninBtn) coSigninBtn.addEventListener('click', function () { location.href = '/signin'; });
 
-      // Gift this order to someone else - buyer picks a recipient at
-      // checkout and pays normally. lookup-gift-recipient only resolves who
-      // to show as "Gifting to X"; every order-creation function re-checks
-      // the id server-side, so trusting it here is fine.
       var giftToggle = document.getElementById('coGiftToggle'), giftBlock = document.getElementById('coGiftBlock');
       var giftInput = document.getElementById('coGiftInput'), giftVerifyBtn = document.getElementById('coGiftVerify');
       var giftMsg = document.getElementById('coGiftMsg'), giftSignedOutHint = document.getElementById('coGiftSignedOutHint');
@@ -7561,9 +6247,6 @@
           if (giftMsg) { giftMsg.className = 'co-coupon-msg no'; giftMsg.textContent = (err && err.message) || 'Could not look that up. Please try again.'; }
         });
       });
-      // Editing the field after a successful lookup invalidates it - a
-      // buyer could otherwise verify one recipient, edit the field, and
-      // still have the order gifted to whoever was verified first.
       if (giftInput) giftInput.addEventListener('input', function () { if (giftRecipientUserId) clearGiftRecipient(); });
 
       var couponInput = document.getElementById('coCouponInput'), couponApplyBtn = document.getElementById('coCouponApply'), couponMsg = document.getElementById('coCouponMsg');
@@ -7596,15 +6279,6 @@
       var coMktToggle = document.getElementById('coMkt');
       if (coMktToggle) coMktToggle.addEventListener('change', renderTotals);
 
-      // Robux checkout never goes through Stripe - Roblox handles the
-      // actual payment when the buyer purchases each gamepass on
-      // Roblox's own site. This panel: link Roblox account if needed ->
-      // create a pending order (which hands back each item's gamepass
-      // ID) -> "Buy on Roblox" links per item -> verify against the
-      // buyer's inventory. robuxOrderId is reused across tab switches as
-      // long as the cart hasn't changed since it was created (tracked via
-      // robuxOrderSignature below) - editing the cart after opening this
-      // tab starts a fresh order instead of verifying against stale items.
       var robuxOrderId = null;
       var robuxOrderItems = null;
       var robuxOrderSignature = null;
@@ -7613,22 +6287,12 @@
       function robuxItemsSignature(items) {
         return JSON.stringify(items.map(function (i) { return [i.slug, i.qty, i.licence]; }).sort());
       }
-      // The panel itself is purely informational now - it shows the buyer
-      // what they're about to pay in Robux and whether their account is
-      // linked, but no order is created until they click Place order. That
-      // matches every other payment method (nothing is created on tab
-      // select) and means a buyer who switches methods a few times while
-      // deciding never leases (and holds hostage) a pool pass they haven't
-      // committed to yet.
       function renderRobuxPanel() {
         var resellBlock = document.getElementById('coRobuxResellBlock');
         var linkBlock = document.getElementById('coRobuxLinkBlock');
         var buyBlock = document.getElementById('coRobuxBuyBlock');
         if (!resellBlock || !linkBlock || !buyBlock) return;
 
-        // Resell licences are sold in Robux now (resell_robux_price, else
-        // the resell USD price flat-converted) - every cart line is part of
-        // the Robux order, so the old resell-exclusion notice never shows.
         var robuxCartItems = cart;
         var robuxItems = cartToItems();
         resellBlock.hidden = true;
@@ -7636,9 +6300,6 @@
         buyBlock.hidden = true;
         if (!robuxItems.length || !window.coldAuth) return;
 
-        // A cart edit invalidates any order already leased for the old
-        // items - the next Place order click has to lease fresh rather than
-        // reuse a pass priced for a cart that no longer exists.
         var signature = robuxItemsSignature(robuxItems);
         if (robuxOrderSignature && robuxOrderSignature !== signature) {
           robuxOrderId = null;
@@ -7649,15 +6310,6 @@
         }
 
         window.coldAuth.robloxLinkStatus().then(function (res) {
-          // Only gates on "linked" here, NOT hasInventoryScope. That flag
-          // reads false for any account linked before scope tracking
-          // existed (which is most of them), even though their token
-          // almost certainly already has the permission - Roblox's OAuth
-          // consent is all-or-nothing, so anyone who got through it at all
-          // has whatever was being requested at the time. The real check
-          // happens server-side against the buyer's live inventory when
-          // Place order is clicked; only THAT failing (see startRobuxOrder)
-          // means a re-link is actually necessary.
           if ((!res || !res.linked) && !(document.getElementById('coUseCredit')||{}).checked) {
             linkBlock.hidden = false;
             updateRobuxLinkCopy(false);
@@ -7666,11 +6318,6 @@
           buyBlock.hidden = false;
         }).catch(function () { linkBlock.hidden = false; updateRobuxLinkCopy(false); });
       }
-      // Same link block, two reasons to show it: never linked at all, vs
-      // linked but the live inventory check at order-creation time came
-      // back insufficient-scope. Both need the buyer to go through
-      // Roblox's OAuth screen again - re-linking always overwrites the
-      // stored scope with whatever was granted this time.
       function updateRobuxLinkCopy(needsRelink) {
         var hint = document.getElementById('coRobuxLinkHint');
         var btn = document.getElementById('coRobuxLinkBtn');
@@ -7681,20 +6328,11 @@
         }
         if (btn) btn.textContent = needsRelink ? 'Re-link Roblox account' : 'Continue to Roblox';
       }
-      // The Robux total isn't re-stated in this panel - the Order summary
-      // sidebar already shows the cart total in Robux whenever that's the
-      // active display currency (which anyone paying in Robux almost always
-      // has selected), and the purchase modal shows the real total once the
-      // order exists. Repeating it here read as a bug, not new information.
       var robuxLinkBtn = document.getElementById('coRobuxLinkBtn');
-      // Come back to checkout with Robux still selected, rather than landing
-      // on the dashboard with a half-finished order behind you.
       if (robuxLinkBtn) robuxLinkBtn.addEventListener('click', function () {
         if (window.coldAuth) window.coldAuth.signInRoblox('/checkout?method=robux');
       });
 
-      // ---- Robux purchase modal: Place order -> instructions -> continuous
-      // verification polling until paid, switched, or timed out. ----
       var robuxModalOverlay = document.getElementById('robuxModalOverlay');
       var robuxModalClose = document.getElementById('robuxModalClose');
       var robuxModalSteps = document.getElementById('robuxModalSteps');
@@ -7712,7 +6350,7 @@
       var robuxPollTimer = null;
       var robuxPollDeadline = 0;
       var ROBUX_POLL_INTERVAL_MS = 5000;
-      var ROBUX_POLL_TIMEOUT_MS = 6 * 60 * 1000; // 6 minutes of continuous checking before asking the buyer to retry manually
+      var ROBUX_POLL_TIMEOUT_MS = 6 * 60 * 1000;
 
       function updateRobuxModalBuyLink() {
         if (robuxModalTotal) robuxModalTotal.textContent = robuxOrderPriceRobux != null ? 'R$ ' + robuxOrderPriceRobux.toLocaleString('en-US') : ' - ';
@@ -7783,29 +6421,17 @@
         }
         robuxPollTimer = setTimeout(pollRobuxOrder, ROBUX_POLL_INTERVAL_MS);
       }
-      // Runs on a loop (not on a click) until the order is paid, its lease
-      // expires, verification fails closed, or the overall timeout passes -
-      // the buyer only ever has to click "I've purchased" once.
       function pollRobuxOrder() {
         if (!robuxOrderId || !window.coldAuth) return;
         window.coldAuth.invokeFn('verify-robux-order', { orderId: robuxOrderId }).then(function (data) {
           if (data.verified) {
             stopRobuxPolling();
             var paidOrderId = robuxOrderId;
-            // Belt-and-suspenders alongside removing the reuse shortcut
-            // above: clear it the moment we know it's paid, so nothing
-            // left in memory could point back at an already-owned pass if
-            // this script instance somehow runs again (bfcache restore)
-            // before actually navigating away.
             robuxOrderId = null; robuxOrderItems = null; robuxOrderSignature = null; robuxOrderGamePassId = null; robuxOrderPriceRobux = null;
             location.href = '/success?order_id=' + encodeURIComponent(paidOrderId);
             return;
           }
           if (data.code === 'PASS_SWITCHED') {
-            // Buyer already owned the pass they were leased - the backend
-            // has already released it and leased a fresh one for this same
-            // order. Point the buy link at the new pass and keep polling
-            // automatically, no re-click needed.
             robuxOrderGamePassId = data.gamePassId;
             robuxOrderPriceRobux = data.priceRobux;
             updateRobuxModalBuyLink();
@@ -7821,16 +6447,9 @@
             finishRobuxWait(false, data.message || "This order's payment window expired. Please start the order again - you have not been charged.", lcode);
             return;
           }
-          // Ledger just doesn't show it yet - keep checking.
           if (robuxModalStatusText) robuxModalStatusText.textContent = 'Still checking…';
           scheduleRobuxPoll();
         }).catch(function (err) {
-          // Every thrown case here (NOT_LINKED, order not found/not yours,
-          // VERIFY_UNAVAILABLE, ALREADY_OWNED_NO_REPLACEMENT, server error)
-          // is a real stop condition, not "not found yet" - that case
-          // resolves above with ok:true instead of throwing. Stop and let
-          // the buyer retry manually rather than looping on something that
-          // will never resolve itself.
           stopRobuxPolling();
           finishRobuxWait(false, (err && err.message) || 'Could not check your purchase. Please try again.', err && err.errCode);
         });
@@ -7846,9 +6465,6 @@
       var creditToggle=document.getElementById('coUseCredit'),creditAmount=document.getElementById('coCreditAmount');
       if(creditToggle)creditToggle.addEventListener('change',function(){renderTotals();if(payMethod==='robux')renderRobuxPanel();});if(creditAmount)creditAmount.addEventListener('input',renderTotals);
       var payMethod = 'stripe';
-      // Set by a "More payment methods" tile click; cleared whenever the
-      // method selection changes so a stale local method never survives a
-      // switch away from and back to Card.
       var selectedPaymentMethodType = '';
       var payMethodsWrap = document.getElementById('coPayMethods');
       function setPayMethod(key) {
@@ -7867,17 +6483,10 @@
         document.querySelectorAll('.co-pay-panel').forEach(function (p) {
           p.hidden = p.getAttribute('data-method-panel') !== method;
         });
-        // RelayPay (our crypto provider) requires a name and email on the
-        // create-transaction call; signed-in buyers already have both on
-        // their account, so this only needs to show for guests.
         var cryptoGuestBlockEl = document.getElementById('coCryptoGuestBlock');
         if (cryptoGuestBlockEl) cryptoGuestBlockEl.hidden = method !== 'crypto' || loggedIn;
         var placeBtnEl = document.getElementById('coPlace');
         if (placeBtnEl) {
-          // Explicit per method. This used to be an if/else-if/else where the
-          // final branch caught everything that wasn't Stripe or Robux and
-          // labelled it "Crypto checkout coming soon" - so adding any new
-          // method silently inherited the crypto copy.
           if (method === 'stripe' || method === 'paypal' || method === 'robux') {
             placeBtnEl.hidden = false; placeBtnEl.disabled = false;
             placeBtnEl.textContent = 'Place order';
@@ -7892,17 +6501,10 @@
           }
         }
         if (method === 'robux') renderRobuxPanel();
-        // Re-render the summary for the method just picked: the settle line
-        // shows/hides on card vs PayPal, and switching between a real-money
-        // method and Robux flips the whole summary between money() and R$
-        // (see robuxView) - which touches line prices, the subtotal, the
-        // total and the tier ladder, not just the totals block.
         renderItems();
         renderTotals();
         renderTierBanner();
         renderCrossSell();
-        // Selection is exposed to assistive tech, not just painted. The row
-        // group is a radiogroup, so each row has to carry its own state.
         document.querySelectorAll('.co-pay-btn').forEach(function (b) {
           b.setAttribute('aria-checked', b.classList.contains('active') ? 'true' : 'false');
         });
@@ -7912,21 +6514,11 @@
         if (btn.classList.contains('co-pay-disabled')) return;
         setPayMethod(btn.getAttribute('data-key'));
       });
-      // ?method= lets a round trip land back on the method it left from -
-      // notably returning from Roblox OAuth after linking to pay in Robux.
-      // Validated against the rendered buttons so an arbitrary value cannot
-      // select a method that does not exist, and a disabled one (crypto,
-      // while awaiting RelayPay verification) can't be forced on either.
       var requestedMethod = new URLSearchParams(location.search).get('method');
       var methodExists = requestedMethod && payMethodsWrap &&
         payMethodsWrap.querySelector('.co-pay-btn[data-key="' + CSS.escape(requestedMethod) + '"]:not(.co-pay-disabled)');
       setPayMethod(methodExists ? requestedMethod : 'stripe');
 
-      // "More payment methods" - a searchable tile grid of Stripe's local
-      // payment methods (see LOCAL_METHOD_CURRENCY in create-checkout-session
-      // for why most of these need their own currency, not USD). Picking one
-      // sets selectedPaymentMethodType and places the order exactly like the
-      // plain Card flow does.
       (function () {
         var openBtn = document.getElementById('coMoreMethodsBtn');
         var modal = document.getElementById('coMoreMethodsModal');
@@ -7943,8 +6535,6 @@
           q = q.trim().toLowerCase();
           var shown = 0;
           tiles.forEach(function (t) {
-            // Most tiles are logo-only now (aria-label carries the name);
-            // textContent still covers the one text tile (Pay by Bank).
             var name = t.getAttribute('aria-label') || t.textContent;
             var hay = (name + ' ' + (t.getAttribute('data-method-country') || '')).toLowerCase();
             var match = !q || hay.indexOf(q) !== -1;
@@ -7954,11 +6544,6 @@
           if (emptyEl) emptyEl.hidden = shown > 0;
         }
 
-        // The required agreements (Terms of Service, plus the Resell Licence
-        // Terms when a resell licence is in the cart) have to be ticked before
-        // the list of methods opens, not after one is picked. Otherwise a
-        // buyer chose a method, the order tried to start, and only then were
-        // they sent back up the page to a checkbox.
         function requiredAgreementsOk() {
           var tos = document.getElementById('coTos');
           var resellWrap = document.getElementById('coResellWrap');
@@ -7971,7 +6556,6 @@
           if (missing.length && scrollEl && scrollEl.scrollIntoView) scrollEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
           return !missing.length;
         }
-        // Clear the reminder as soon as the boxes are ticked.
         ['coTos', 'coResell'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el) el.addEventListener('change', function () {
@@ -7985,10 +6569,6 @@
         if (searchInput) searchInput.addEventListener('input', function () { filterTiles(searchInput.value); });
         grid.addEventListener('click', function (e) {
           var tile = e.target.closest('.co-method-tile'); if (!tile) return;
-          // These are all Stripe-only methods, so picking one has to force
-          // the method over to Stripe even if PayPal/Crypto/Robux was
-          // selected - setPayMethod() runs first because it clears
-          // selectedPaymentMethodType as a side effect.
           setPayMethod('stripe');
           selectedPaymentMethodType = tile.getAttribute('data-method-type') || '';
           closeModal();
@@ -7997,16 +6577,9 @@
       })();
 
       var placeBtn = document.getElementById('coPlace'), msg = document.getElementById('coMsg'), agreeErr = document.getElementById('coAgreeErr');
-      // Robux never goes through create-checkout-session - it leases a pool
-      // pass and opens the instructions modal instead of redirecting.
-      // Cart lines whose product has Robux pricing switched off in admin.
       function robuxOffItems() {
         return cart.filter(function (i) { return i.licence === 'resell' || i.id.indexOf('--resell') !== -1 || (window.__robuxOff && window.__robuxOff(i.crossSellSlug || i.id)); });
       }
-      // Mixed cart + Robux selected: say which item can't be bought with Robux and
-      // let the buyer either pick another method or drop the USD-only items.
-      // Resell licences are tied to an account, so a guest is asked to sign up
-      // (or sign in) and comes straight back to this checkout afterwards.
       function showResellSignupModal(lines) {
         var multi = lines.length > 1;
         var overlay = document.createElement('div');
@@ -8083,10 +6656,6 @@
       function startRobuxOrder() {
         if (!window.coldAuth) return;
         window.coldAuth.robloxLinkStatus().then(function (res) {
-          // Only "linked" gates here - see renderRobuxPanel for why
-          // hasInventoryScope isn't trusted as a hard requirement
-          // client-side. create-robux-order's own live check is what
-          // actually enforces this, below.
           if ((!res || !res.linked) && !(document.getElementById('coUseCredit')||{}).checked) {
             renderRobuxPanel();
             if (msg) { msg.className = 'co-msg err show'; msg.textContent = 'Link your Roblox account first.'; }
@@ -8100,20 +6669,6 @@
             if (msg) { msg.className = 'co-msg err show'; msg.innerHTML = withSupportLine('Your cart has nothing that can be bought with Robux.') + refSuffix({ errCode: nicode }); }
             return;
           }
-          // Used to reuse robuxOrderId here instead of leasing fresh on
-          // every click - but that trusted in-memory state indefinitely,
-          // with nothing marking it stale once the order it pointed to
-          // was actually paid. Browser back/forward can restore a
-          // checkout tab's JS state (bfcache) without re-running this
-          // script, so landing back here right after a successful
-          // purchase could reopen the modal on the SAME gamepass the
-          // buyer had just bought - the one thing the live pre-check in
-          // create-robux-order exists to prevent, bypassed entirely
-          // because this shortcut never called it again. Always leasing
-          // fresh costs one extra pool lease (self-expires in 15 minutes
-          // if unused) in exchange for the pre-check running every time,
-          // which is the only thing actually worth optimizing away that
-          // risk for.
           var signature = robuxItemsSignature(robuxItems);
           var prevText = placeBtn.textContent;
           placeBtn.setAttribute('data-busy', '1');
@@ -8124,9 +6679,6 @@
           if (window.coldAuth.getCampaignCode()) robuxOrderBody.campaignCode = window.coldAuth.getCampaignCode();
           var robuxRefAttr = window.coldAuth.getReferralAttribution();
           if (robuxRefAttr) { robuxOrderBody.refCode = robuxRefAttr.code; robuxOrderBody.refSlug = robuxRefAttr.slug; }
-          // Matches the Stripe/PayPal/crypto path - create-robux-order
-          // re-validates the code server-side the same way those do, this
-          // just tells it which one to check.
           if (appliedCoupon) robuxOrderBody.couponCode = appliedCoupon.code;
           if (giftToggle && giftToggle.checked && giftRecipientUserId) robuxOrderBody.giftRecipientUserId = giftRecipientUserId;
           if (coMktToggle && coMktToggle.checked) robuxOrderBody.marketingOptIn = true;
@@ -8135,10 +6687,6 @@
             robuxOrderId = data.orderId;
             robuxOrderItems = data.items;
             robuxOrderSignature = signature;
-            // The pass to actually buy - one leased pass covering the whole
-            // order, priced to its exact total. Per-item gamepass IDs don't
-            // exist under the pool model, so this is the only purchasable
-            // link; see roblox_pool.ts.
             robuxOrderGamePassId = data.gamePassId;
             robuxOrderPriceRobux = data.priceRobux;
             deleteCartSnapshot();
@@ -8149,11 +6697,6 @@
             placeBtn.removeAttribute('data-busy');
             placeBtn.disabled = false; placeBtn.textContent = prevText;
             if (msg) { msg.className = 'co-msg err show'; msg.innerHTML = withSupportLine((err && err.message) || 'Could not start Robux checkout.') + refSuffix(err); }
-            // create-robux-order's own live inventory check is the actual
-            // authority on whether a re-link is needed (see its comments) -
-            // only switch to the link block when THAT specifically failed,
-            // not on every error, so a transient/unrelated failure doesn't
-            // yank the buy block out from under someone who was fine.
             if (err && (err.code === 'INVENTORY_SCOPE_REQUIRED' || err.code === 'NOT_LINKED')) {
               var linkBlockEl = document.getElementById('coRobuxLinkBlock');
               var buyBlockEl = document.getElementById('coRobuxBuyBlock');
@@ -8167,13 +6710,6 @@
           if (msg) { msg.className = 'co-msg err show'; msg.innerHTML = withSupportLine('Could not check your Roblox account link.') + refSuffix({ errCode: (err && err.errCode) || lscode }); }
         });
       }
-      // The "Build more for less" interruption before payment: a single
-      // modal on the "Place order" click - relevance-ranked items to add
-      // to the order, and a one-tap bar to put a resell licence on
-      // everything eligible. Shown at most once per checkout visit (not
-      // persisted - a later visit is a fresh decision). Works for Robux
-      // too: resell IS sold in Robux now (resell_robux_price), and the
-      // spend-tier maths has its own Robux path server-side.
       var offerShown = false;
 
       function resellCandidates() {
@@ -8204,8 +6740,6 @@
         if (!picks.length) return false;
         var allResell = cart.length > 0 && cart.every(function (i) { return i.licence === 'resell'; });
         if (!allResell) return true;
-        // All-resell cart: only worth opening if we can upsell resell
-        // licences of something (standard suggestions don't fit).
         var c = window.__CATALOG || [];
         return picks.some(function (x) { var p = c.filter(function (q) { return q.id === x.id; })[0]; return p && p.resell; });
       }
@@ -8221,20 +6755,10 @@
         var cat = window.__CATALOG || [];
         var rate = ROBUX_PER_USD_FALLBACK;
 
-        // Snapshot both offer lists once, from the cart as it stands now -
-        // so toggling a row on doesn't make it vanish (it just flips to
-        // "Added"), and the suggestions don't reshuffle under the cursor as
-        // the subtotal moves. addPicks are the same relevance-ranked
-        // "add to your order" suggestions the order summary shows.
         var resellSlugs = resellCandidates().map(function (i) { return i.id; });
         var resellEl = document.getElementById('coOfferResell');
-        // A cart that's entirely resell licences gets resell licences of
-        // other relevant products upsold to it, not standard ones.
         var allResell = cart.length > 0 && cart.every(function (i) { return i.licence === 'resell'; });
         var cartHadResell = cart.some(function (i) { return i.licence === 'resell'; });
-        // True once a resell licence is added from inside this modal - the
-        // modal's own terms checkbox only appears then (a resell licence
-        // added on the product page is covered by the page's checkbox).
         var modalAddedResell = false;
         var addPicks = crossSellPicks().filter(function (x) {
           if (!allResell) return true;
@@ -8264,8 +6788,6 @@
           var fmtMoney = function (n) { return useRobux ? ('R$ ' + Math.round(n).toLocaleString('en-US')) : fiatMoney(n); };
           window.__coldTierLadder.apply(tierEl, t.res);
 
-          // The resell upsell: one bar, not a row per product. Toggling it
-          // puts (or pulls) a resell licence on every eligible item at once.
           if (resellEl) {
             if (!resellSlugs.length) { resellEl.hidden = true; resellEl.innerHTML = ''; }
             else {
@@ -8282,8 +6804,6 @@
               });
               var allAdded = addedCount === resellSlugs.length;
               var n = resellSlugs.length;
-              // Items in the cart that cannot take a resell licence at all (and are not one already). When some
-              // exist, the offer must say exactly which products it covers, never "these products".
               var ineligible = cart.filter(function (x) { return !(x.licence === 'resell' || resellSlugs.indexOf(x.id) >= 0); }).length;
               var names = resellSlugs.map(function (slug) {
                 var p = cat.filter(function (x) { return x.id === slug; })[0];
@@ -8317,8 +6837,6 @@
             var added2 = cart.some(function (c) { return c.id === x.id || c.id === x.id + '--crosssell'; });
             var priceHtml2;
             if (useRobux) {
-              // Robux checkout re-prices from robux_price and does not honour
-              // the 10% cross-sell discount, so show the plain Robux price.
               priceHtml2 = 'R$ ' + Math.round(x.list * rate).toLocaleString('en-US');
             } else if (x.deal < x.list - 0.005) {
               priceHtml2 = '<span class="co-offer-was">' + fiatMoney(x.list) + '</span>' + fiatMoney(x.deal) +
@@ -8358,7 +6876,6 @@
           var p = cat.filter(function (x) { return x.id === slug; })[0];
           if (!p) return;
           if (allResell) {
-            // Upselling resell licences onto an all-resell cart.
             if (cart.some(function (x) { return x.id === slug + '--resell'; })) {
               cart = cart.filter(function (x) { return x.id !== slug + '--resell'; });
             } else {
@@ -8368,9 +6885,6 @@
           } else if (cart.some(function (x) { return x.id === slug || x.id === slug + '--crosssell'; })) {
             cart = cart.filter(function (x) { return x.id !== slug && x.id !== slug + '--crosssell'; });
           } else {
-            // Add at the cross-sell deal price and flag it (cartToItems
-            // sends crossSell:true; priceItems re-checks the 10% against
-            // min_sale_usd / disallow_sales server-side).
             var pick = addPicks.filter(function (a) { return a.id === slug; })[0];
             cart.push({ id: slug + '--crosssell', crossSellSlug: slug, title: p.title,
               price: pick ? pick.deal : p.priceNum, image: p.image, tag: p.cat || '', licence: 'standard', qty: 1 });
@@ -8385,16 +6899,11 @@
         if (closeBtn) closeBtn.onclick = function () { close(); };
         if (cancelBtn) cancelBtn.onclick = function () { close(); };
         document.getElementById('coOfferPlace').onclick = function () {
-          // Only gate on the modal's own terms box for resell licences
-          // added here - a pre-existing one is the page checkbox's job.
           if (modalAddedResell && termsBox && !termsBox.checked) {
             if (msgEl) msgEl.textContent = 'Please accept the Resell Licence Terms to include resell rights.';
             if (termsWrap) { termsWrap.classList.remove('shake'); void termsWrap.offsetWidth; termsWrap.classList.add('shake'); }
             return;
           }
-          // Mirror the acceptance onto the page's own resell-terms checkbox
-          // so validateBeforeOrder passes without bouncing the buyer back
-          // up the page to a box they already ticked here.
           if (modalAddedResell) { var real = document.getElementById('coResell'); if (real) real.checked = true; }
           if (msgEl) msgEl.textContent = '';
           close();
@@ -8405,10 +6914,6 @@
         overlay.hidden = false;
       }
 
-      // Runs the actual "can this order be placed" checks and, on the
-      // first thing that's missing, brings it into view instead of just
-      // printing an error above a button that might be a full scroll away
-      // from the field the error is even about.
       function validateBeforeOrder() {
         var resellLines = loggedIn ? [] : cart.filter(function (x) { return x.licence === 'resell' || /--resell$/.test(String(x.id || '')); });
         if (resellLines.length) { showResellSignupModal(resellLines); return false; }
@@ -8423,16 +6928,12 @@
           if (scrollEl && scrollEl.scrollIntoView) scrollEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
           return false;
         }
-        // Gift toggle on but no verified recipient - never place an order
-        // gifted to nobody in particular.
         if (giftToggle && giftToggle.checked && !giftRecipientUserId) {
           if (msg) { msg.className = 'co-msg err show'; msg.textContent = 'Please verify a gift recipient above, or turn off "This is a gift".'; }
           var giftBlock = document.getElementById('coGiftBlock') || giftToggle.closest('.co-check');
           if (giftBlock && giftBlock.scrollIntoView) giftBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
           return false;
         }
-        // Crypto (RelayPay) requires a name and email on the create-transaction
-        // call; signed-in buyers already have both on their account.
         if (payMethod === 'crypto' && !loggedIn) {
           var cgName = (document.getElementById('coCryptoGuestName') || {}).value || '';
           var cgEmail = (document.getElementById('coCryptoGuestEmail') || {}).value || '';
@@ -8449,11 +6950,6 @@
 
       function tryPlaceOrder() {
         if (!validateBeforeOrder()) return;
-        // The offer modal can add a resell licence, which makes the
-        // resell-terms checkbox required - so re-validate after it closes
-        // rather than proceeding straight through. The modal mirrors its
-        // own terms acceptance onto that checkbox, so a buyer who ticked
-        // it there won't get bounced.
         if (!offerShown && offerHasContent()) {
           offerShown = true;
           openOfferModal(function () {
@@ -8468,17 +6964,8 @@
       if (placeBtn) placeBtn.addEventListener('click', function () {
         if (!cart.length) return;
         if (coCountrySel && !coCountryValue()) { askForCountry(); return; }
-        // Card, PayPal and Robux all place an order from this button; they
-        // differ only in what happens after. Crypto drives its own panel
-        // and never reaches here.
         if (payMethod !== 'stripe' && payMethod !== 'paypal' && payMethod !== 'crypto' && payMethod !== 'robux') return;
 
-        // Signing in is optional - a guest can check out fine (create-checkout-session
-        // leaves orders.user_id null for them); this just ties the order to an
-        // account when one exists, for dashboard history and easier redownloads.
-        // Robux is the one method that requires a signed-in, Roblox-linked
-        // account (startRobuxOrder checks that), since Roblox has no guest
-        // concept to buy a gamepass under.
         tryPlaceOrder();
       });
 
@@ -8504,20 +6991,12 @@
           checkoutBody.guestEmail = ((document.getElementById('coCryptoGuestEmail') || {}).value || '').trim();
         }
         if (payMethod === 'stripe' && selectedPaymentMethodType) checkoutBody.paymentMethodType = selectedPaymentMethodType;
-        // A "Build more for less" or wishlist-reminder token, if this cart
-        // came from either - priceItems() silently ignores it if it's
-        // expired, unknown, or none of its slugs are actually in this
-        // cart, so it's always safe to just always send whatever's saved.
         try { var savedBundleToken = localStorage.getItem('coldd_bundle_token'); if (savedBundleToken) checkoutBody.bundleToken = savedBundleToken; } catch (e) {}
 
-        // Only slugs, quantities and a coupon code are ever sent. Both
-        // functions re-price the whole cart from the database, so a tampered
-        // request buys nothing at the wrong price.
         var checkoutFn = checkoutBody.useStoreCredit && payMethod === 'robux' ? 'create-robux-order' : payMethod === 'paypal' ? 'create-paypal-order'
           : payMethod === 'crypto' ? 'create-crypto-charge'
           : 'create-checkout-session';
 
-        // Blur the page with a clear line while the order is created and the payment page loads.
         if (window.__coldVeil && checkoutFn !== 'create-robux-order') {
           window.__coldVeil.show(payMethod === 'paypal' ? 'Taking you to PayPal…' : 'Taking you to secure checkout…', 45000);
         }
@@ -8525,10 +7004,6 @@
           .then(function (res) {
             var data = res && res.data, error = res && res.error;
             if (error || !data || !data.ok) {
-              // On a non-2xx the SDK reports only "Edge Function returned a
-              // non-2xx status code" and leaves data null, hiding the actual
-              // reason. The response body is on error.context, so read it and
-              // surface the server's own message instead.
               if (error && error.context && typeof error.context.json === 'function') {
                 return error.context.json()
                   .catch(function () { return null; })
@@ -8545,10 +7020,6 @@
             if (window.__coldVeil) window.__coldVeil.hide();
             placeBtn.removeAttribute('data-busy');
             placeBtn.disabled = false; placeBtn.textContent = prevText;
-            // create-checkout-session / create-paypal-order / create-crypto-charge
-            // are called via the raw SDK (not invokeFn), so their failures
-            // don't self-log - do it here so a broken checkout lands in the
-            // admin audit log next to a code the buyer can quote.
             var ecode = null;
             try {
               if (window.coldAuth && window.coldAuth.logClientError) {
@@ -8563,16 +7034,6 @@
           });
       }
 
-      // The real Place order button sits at the end of a long left column
-      // (Contact -> Payment -> Before you pay), often a full scroll away
-      // from where the buyer actually is once they're reading through
-      // payment method details. The sticky Order summary card is already
-      // on screen regardless of scroll position, so it gets its own copy
-      // of the button that just mirrors and forwards to the real one -
-      // this observes disabled/text/hidden instead of duplicating every
-      // place those are set (busy states, method switches, validation
-      // errors, etc.) so it can never silently drift out of sync with the
-      // button it's standing in for.
       var placeBtnSide = document.getElementById('coPlaceSide');
       if (placeBtnSide && placeBtn) {
         var syncSideBtn = function () {
@@ -8599,48 +7060,23 @@
       var root = document.querySelector('.success-page');
       if (!root) return;
 
-      // A visitor staring at a failed/stuck order has no other path to a
-      // human on this page - the sub-message alone left them to go dig up
-      // a support contact themselves. Appended (not replacing the actual
-      // explanation) to every failure-ish message, as real HTML since it
-      // needs to be a clickable link.
       function withSupportLine(msgHtml) {
         return msgHtml + ' <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Contact us on Discord</a> if this doesn\'t sort itself out.';
       }
       function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-      // Navigating straight to the signed URL put a raw
-      // <project-ref>.supabase.co address in the tab/download manager for
-      // whoever had just paid us - reads as a phishing link, not a coldd
-      // download. Fetching it and saving the blob instead means the only
-      // URL ever visible anywhere is a blob: one, which carries THIS
-      // page's own coldd.dev origin, not the signed URL's real host.
-      // Files on our own CDN (cdn.coldd.dev) download straight from the link:
-      // Saving the file and the corner notice: window.__coldDownload (top of app.js).
       function triggerFileDownload(url, filename) { return window.__coldDownload(url, filename); }
 
       var itemsEl = document.getElementById('successItems');
       var titleEl = document.getElementById('successTitle');
       var subEl = document.getElementById('successSub');
       var markEl = document.getElementById('successMark');
-      // The tick only turns green once the order actually reads as paid.
-      // Showing it on arrival would claim success while a PayPal capture or a
-      // crypto confirmation is still outstanding, which is exactly the state
-      // where the buyer most needs the truth.
       var tyRoot = document.getElementById('tyRoot');
       function mark(state) {
         if (markEl) markEl.setAttribute('data-state', state);
-        // The "what happens next" steps talk about download buttons that only
-        // exist once the order reads as paid, so they stay out of the way
-        // until then rather than instructing the buyer to click nothing.
         if (tyRoot) tyRoot.setAttribute('data-state', state);
       }
 
-      // A one-shot burst of the site's own palette, not a generic rainbow -
-      // canvas over DOM nodes since a hundred-plus animating elements is
-      // heavier on layout than one canvas repainting itself. Self-removes
-      // once every piece has fallen off-screen (or after 4s regardless, so
-      // a stray piece stuck bouncing near the ceiling can't linger forever).
       var confettiPlayed = false;
       function confettiBurst() {
         if (confettiPlayed) return;
@@ -8693,32 +7129,16 @@
       }
       var sessionId = new URLSearchParams(location.search).get('session_id');
       var robuxOrderIdParam = new URLSearchParams(location.search).get('order_id');
-      // One-time claim token for GUEST orders - the payment provider's
-      // success redirect carries it as ?t=. Account orders don't have one
-      // (they're gated on the signed-in buyer's JWT instead). Passed to
-      // get-order-by-session / get-download-url / submit-reseller-info.
       var claimToken = new URLSearchParams(location.search).get('t') || '';
-      // PayPal returns here after approval. Approval is NOT payment - the
-      // capture below is what actually moves the money, so this page must run
-      // it before it can honestly say the order is paid.
       var paypalOrderIdParam = new URLSearchParams(location.search).get('provider') === 'paypal'
         ? new URLSearchParams(location.search).get('orderId')
         : null;
-      // Crypto returns here too, but must NEVER capture from the browser: the
-      // payment confirms on-chain minutes later, often after the buyer has
-      // gone, so the signed webhook is the only thing allowed to mark it paid.
-      // This page just polls and reports what the order row says.
       var cryptoOrderIdParam = new URLSearchParams(location.search).get('provider') === 'crypto'
         ? new URLSearchParams(location.search).get('orderId')
         : null;
-      // Downstream polling looks orders up the same way for all of them, so
-      // fold whichever id we got into the generic order-id slot.
       if (!robuxOrderIdParam) robuxOrderIdParam = paypalOrderIdParam || cryptoOrderIdParam;
 
       try { localStorage.setItem('coldd_cart_v1', '[]'); } catch (e) {}
-      // The cart drawer on this page read the cart before it was emptied: make
-      // it re-read, or the bought items stayed in the drawer and the next save
-      // from it wrote them back into the cart.
       try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'success' } })); } catch (e) {}
       window.dispatchEvent(new Event('currencychange'));
 
@@ -8726,9 +7146,6 @@
         if (!itemsEl) return;
         itemsEl.innerHTML = '';
         items.forEach(function (it) {
-          // order_items only stores slug/title/qty/licence, not an image -
-          // the catalog (already loaded for pricing elsewhere on the site)
-          // is the source of truth for that, matched by slug.
           var catEntry = (window.__CATALOG || []).filter(function (c) { return c.id === it.product_slug; })[0];
           var thumb = catEntry && catEntry.image ? catEntry.image : '';
           var card = document.createElement('div');
@@ -8739,8 +7156,6 @@
             '<div class="dl-actions"><a class="btn btn-ghost dl-review" href="/product/' + encodeURIComponent(it.product_slug) + '?tab=reviews">Leave a review</a>' +
             '<button class="btn btn-primary dl-get" type="button">Download</button></div></div>';
           card.querySelector('.dl-name').textContent = it.title;
-          // No "Qty" - every product is a single digital licence, never a
-          // quantity.
           card.querySelector('.dl-meta').textContent = it.licence === 'resell' ? 'Resell licence' : 'Standard licence';
           var btn = card.querySelector('.dl-get');
           btn.addEventListener('click', function () {
@@ -8776,12 +7191,6 @@
         });
       }
 
-      // Add-ons bought with the order: each gets a card under the products. A setup-style add-on
-      // (title contains "setup") needs the buyer to open a Discord ticket before any work starts,
-      // so that instruction is the first thing shown; an add-on with a file gets its own download.
-      // Tax invoice for an Australian buyer (ABN, GST included) or a GST-free export line,
-      // straight under the order's items. get-order-by-session sends null for Robux orders
-      // and anything paid before GST started.
       function renderTax(tax) {
         var host = document.getElementById('successItems');
         if (!host || !tax || (tax.kind !== 'tax_invoice' && tax.kind !== 'export')) return;
@@ -8836,12 +7245,6 @@
         });
       }
 
-      // Guest checkout (no account): the ?t= link is a short-lived,
-      // single-use key, not a permanent download page. Nudge them to claim
-      // a free account with their checkout email so access survives.
-      // One-question attribution survey on the thank-you page. Answer is
-      // stored once per browser (so a repeat buyer isn't asked again) and
-      // sent as a client_events 'how_heard' row via coldTrack.
       function maybeShowHowHeard() {
         var el = document.getElementById('tySurvey');
         if (!el) return;
@@ -8869,15 +7272,6 @@
         itemsEl.parentNode.insertBefore(note, itemsEl.nextSibling);
       }
 
-      // Crypto is the one case where leaving really is fine (the network
-      // confirmation happens regardless of whether this tab stays open -
-      // see the "you can close this page" copy a few lines below), so it's
-      // deliberately excluded here. Everything else (Stripe, PayPal, and
-      // Robux - which has already sent the buyer to Roblox and back by the
-      // time it's on this page) only sits in 'pending' for the length of a
-      // real verification round trip, seconds not minutes, and there's no
-      // legitimate reason to navigate away mid-poll - only to lose track of
-      // whether the order actually went through.
       window.addEventListener('beforeunload', function (e) {
         if (cryptoOrderIdParam) return;
         if (!tyRoot || tyRoot.getAttribute('data-state') !== 'pending') return;
@@ -8886,10 +7280,6 @@
       });
 
       var tyRetryBtn = document.getElementById('tyRetryBtn');
-      // Every terminal failure on this page is logged with a reference
-      // code (get-order-by-session is called via the raw SDK, so it does
-      // not self-log), and the code is shown to the buyer next to a
-      // "contact us" line so support has something to look up.
       function logOrderFail(reason, ctx) {
         try {
           if (window.coldAuth && window.coldAuth.logClientError) {
@@ -8918,11 +7308,6 @@
           mark('fail');
           return;
         }
-        // Looked up by Stripe session id (or, for Robux orders with no
-        // Stripe session at all, the order id) via a service-role function,
-        // not a direct table read - a guest order has no user_id for RLS to
-        // match, so this is the only way (guest or signed-in) to see it
-        // right after paying.
         window.coldSupabase.functions.invoke('get-order-by-session', { body: sessionId ? { sessionId: sessionId, token: claimToken } : { orderId: robuxOrderIdParam, token: claimToken } })
           .then(async function (res) {
             var data = res && res.data;
@@ -8943,14 +7328,6 @@
             }
             if (!data || !data.ok) {
               if (triesLeft > 0) { setTimeout(function () { poll(triesLeft - 1); }, 1500); return; }
-              // A real "declined" state and "we just haven't found the row
-              // yet" (a brief lookup hiccup, cold start, whatever) look
-              // identical from here, but they are NOT the same claim to
-              // make to someone who may have genuinely paid - a red X and
-              // a dead end is exactly wrong if the charge went through and
-              // this is only a lookup delay. Softer copy, plus a manual
-              // retry that costs nothing to offer, instead of asserting
-              // failure on a payment that might be completely fine.
               mark('fail');
               var nrcode = logOrderFail('Order row not found after ' + INITIAL_POLL_TRIES + ' tries on the success page', { phase: 'order_not_found', lastError: (data && data.error) || null });
               if (titleEl) titleEl.textContent = "Still confirming…";
@@ -8974,15 +7351,12 @@
                 (data.items || []).every(function (it) { return it.licence === 'resell'; });
               renderPostPurchaseUpsell(orderAllResell);
             } else if (triesLeft > 0) {
-              // Crypto sits in "pending" for real minutes while the network
-              // confirms, so say that rather than leaving a blank wait.
               if (cryptoOrderIdParam && subEl) {
                 subEl.textContent = 'Waiting for the network to confirm your payment. This usually takes a few minutes; you can close this page and your order will still complete.';
               }
               setTimeout(function () { poll(triesLeft - 1); }, 1500);
             } else if (subEl) {
               if (cryptoOrderIdParam) {
-                // Genuinely fine to leave - the webhook finishes it. Not a failure.
                 subEl.textContent = 'Still confirming on the network. Your order will complete automatically once it lands; check your dashboard shortly.';
               } else {
                 mark('fail');
@@ -9001,14 +7375,6 @@
           });
       }
 
-      // "Build more for less": products like the ones just bought, from
-      // get-post-purchase-upsell. Each one is 25% off (a bundle_deals token
-      // that lasts 3 days), and "Buy all for 50% off" takes every one of them
-      // at half price. That second offer only exists while this page is open:
-      // the server keeps it alive on a one-minute heartbeat from here, voids it
-      // when the page is left (a reload counts), never offers it twice for the
-      // same order, and only hands out its token when the button is pressed
-      // (then there are 30 minutes to pay). The page says so next to the button.
       function renderPostPurchaseUpsell(allResell) {
         var section = document.getElementById('upsellSection');
         var grid = document.getElementById('upsellGrid');
@@ -9019,7 +7385,6 @@
             .then(function (res) { return (res && res.data) || {}; });
         }
         function resellUsd(p) { return p.resellPrice != null ? p.resellPrice : Math.round((p.priceNum || 0) * 3); }
-        // Card, PayPal and crypto checkouts take these deals; Robux pays its own fixed prices.
         function money2(n) { return window.__fiat ? window.__fiat(n) : ('$' + Number(n).toFixed(2)); }
         var CLOCK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
         var TICK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
@@ -9027,10 +7392,6 @@
         call('offer').then(function (data) {
           if (!data.ok || !data.items || !data.items.length) return;
 
-          // The just-completed order was all resell licences -> only offer
-          // resell licences of other relevant products, at the resell
-          // price, added as resell. No discounts (resell licences never
-          // carry the cross-sell/bundle discount).
           var items = data.items;
           if (allResell) {
             var cat = window.__CATALOG || [];
@@ -9043,7 +7404,7 @@
             if (!items.length) return;
           }
           var all = (!allResell && data.all) || { state: 'none' };
-          var claimedFor = 0; // set once "Buy all" has its token: leaving the page then is the point
+          var claimedFor = 0;
 
           section.hidden = false;
           var subEl2 = document.getElementById('upsellSub');
@@ -9116,8 +7477,6 @@
                 line = { id: cid, title: it.title, price: it.priceUsd, image: window.imgUrl(it.image), tag: '', licence: it.resell ? 'resell' : 'standard', qty: 1 };
                 cart.push(line);
               }
-              // The price the saved token gets at checkout, shown in the cart and
-              // checkout while it lasts (see __coldRepriceCart).
               if (dealFor) line.deal = dealFor(it);
             });
             if (window.__coldRepriceCart) cart = window.__coldRepriceCart(cart);
@@ -9156,8 +7515,6 @@
             }).catch(function () { btn.disabled = false; btn.textContent = 'Try again'; });
           });
 
-          // Keep the page-only offer alive while this page is open, and end it
-          // when the page is left.
           if (all.state !== 'active') return;
           var timer = setInterval(function () {
             call('ping').then(function (res) {
@@ -9178,7 +7535,6 @@
             } catch (e) {}
           }
           window.addEventListener('pagehide', leave);
-          // Back from another page out of the browser's page cache: the offer was ended on the way out.
           window.addEventListener('pageshow', function (e) { if (e.persisted && !claimedFor) paintDeal(); });
         }).catch(function () {});
       }
@@ -9191,8 +7547,6 @@
         if (!resellerOverlay || !resellerForm) return;
         var hasResell = items.some(function (it) { return it.licence === 'resell'; });
         if (!hasResell) return;
-        // Only skips it once the info has actually been submitted - a
-        // refresh without submitting brings it back, since it's required.
         try { if (localStorage.getItem(resellerShownKey())) return; } catch (e) {}
         resellerOverlay.hidden = false;
         resellerLocked = true;
@@ -9200,9 +7554,6 @@
         var first = document.getElementById('resellerEmail');
         if (first) setTimeout(function () { first.focus(); }, 60);
       }
-      // Genuinely no way out until it's submitted: Escape is swallowed, and
-      // navigating away is challenged. (There's no close control or backdrop
-      // dismiss in the markup.)
       document.addEventListener('keydown', function (e) {
         if (resellerLocked && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopImmediatePropagation(); }
       }, true);
@@ -9217,7 +7568,6 @@
         var rsDiscord = document.getElementById('resellerDiscord');
         var rsLocWrap = document.getElementById('resellerLocations');
 
-        // Fill the Email and Discord from the signed-in account, so a reseller can just confirm them.
         if (window.coldSupabase && window.coldSupabase.auth) {
           window.coldSupabase.auth.getUser().then(function (ur) {
             var u = ur && ur.data && ur.data.user; if (!u) return;
@@ -9255,7 +7605,6 @@
         }
         var rsAddLoc = document.getElementById('resellerAddLoc');
         if (rsAddLoc) rsAddLoc.addEventListener('click', addResellerLocRow);
-        // Start with three rows - only one needs filling in.
         addResellerLocRow(); addResellerLocRow(); addResellerLocRow();
 
         resellerForm.addEventListener('submit', function (e) {
@@ -9282,7 +7631,6 @@
           var payload = {
             email: emailVal,
             discord: discordVal || null,
-            // Read by servers older than the email + Discord fields.
             contactType: 'email',
             contactValue: emailVal,
             sellingLocations: locations,
@@ -9320,16 +7668,6 @@
         });
       }
 
-      // Capture first, then poll. If the capture call itself fails we still
-      // poll: the order may already have been captured by an earlier attempt,
-      // and the poll is what tells the buyer the truth either way. The function
-      // is idempotent, so a retry here is always safe.
-      // 10 tries (15s) used to be the whole budget, including for the
-      // "order not found at all" case - a lookup hiccup or a moment of
-      // replication/propagation lag on a real, successful payment had no
-      // more patience than a genuinely nonexistent order, and no recovery
-      // once that ran out. 30 tries (~45s) up front, plus the manual retry
-      // wired below, instead of asserting failure on a fresh time budget.
       var INITIAL_POLL_TRIES = 30;
       if (tyRetryBtn) tyRetryBtn.addEventListener('click', function () {
         tyRetryBtn.hidden = true;
@@ -9350,10 +7688,6 @@
           .then(function (res) {
             var data = res && res.data, error = res && res.error;
             if (error || (data && data.ok === false)) {
-              // A hard failure here means money did not move. Say so plainly
-              // rather than letting the poll time out into a vague message,
-              // and log it - this is not called via invokeFn so it won't
-              // self-report to the audit log otherwise.
               var pmsg = (data && data.error) || (error && error.message) || 'PayPal could not complete this payment.';
               var pcode = null;
               try {

@@ -1,14 +1,3 @@
-/* coldd.dev/claim - the giveaway / prize claim portal.
-
-   Three views on one page, each with its own URL so Back/Forward and a
-   refresh behave like separate pages:
-     /claim/                -> "Your prize": where it was won + what it was
-     /claim/?step=details   -> verification + payout detail + screenshot
-     /claim/?step=done      -> success
-
-   Answers live in sessionStorage (coldd_claim_draft_v1) so they survive the
-   round trips to Discord / coldd sign-in / BuiltByBit and back. Everything
-   is validated again server-side by the claim-prize edge function. */
 (function () {
   'use strict';
 
@@ -48,9 +37,8 @@
   var draft = readJSON(DRAFT_KEY) || {};
   function save() { writeJSON(DRAFT_KEY, draft); }
 
-  /* ---------------- account state ---------------- */
 
-  var user = null;          // full auth user (with identities) or null
+  var user = null;
   var userReady = false;
   function refreshUser() {
     if (!sb) { userReady = true; return Promise.resolve(null); }
@@ -77,7 +65,6 @@
   }
   function setReturn() { writeJSON('coldd_auth_return', { path: RETURN_PATH, ts: Date.now() }); }
 
-  /* ---------------- views ---------------- */
 
   var VIEWS = ['questions', 'details', 'done'];
   var current = null;
@@ -111,7 +98,6 @@
   }
   window.addEventListener('popstate', function () { show(stepFromUrl()); });
 
-  /* ---------------- step 1: questions ---------------- */
 
   function setErr(id, msg) { var el = $(id); if (el) el.textContent = msg || ''; }
 
@@ -163,10 +149,9 @@
   });
   var pushedDetails = false;
 
-  /* ---------------- step 2: verification ---------------- */
 
-  var verifyBusy = '';      // action currently running, to show a spinner
-  var verifyNote = '';      // one-off message under the verify rows
+  var verifyBusy = '';
+  var verifyNote = '';
 
   function needFor(source) {
     if (source === 'builtbybit') return 'bbb';
@@ -286,7 +271,6 @@
     }
   });
 
-  // Coming back from BuiltByBit: ?code=&state= on /claim/.
   var bbbReturn = (function () {
     var qs = new URLSearchParams(location.search);
     if (qs.get('code') && qs.get('state')) {
@@ -311,7 +295,6 @@
     }).then(function () { verifyBusy = ''; if (current === 'details') renderVerify(); });
   }
 
-  /* ---------------- step 2: prize details ---------------- */
 
   var CLAIMABLE = null;
   var claimableErr = '';
@@ -336,8 +319,6 @@
   }
   function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 
-  // Category filter - options come from the claimable list itself, so a
-  // category only shows up if something in it can actually be claimed.
   function fillCats() {
     var sel = $('cpProductCat');
     var cats = [];
@@ -347,8 +328,6 @@
     sel.innerHTML = '<option value="">All categories</option>' +
       cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
     sel.value = cats.indexOf(keep) >= 0 ? keep : '';
-    // __coldSelect builds its menu off the options it sees once - drop the
-    // stale one and rebuild off the real category list.
     if (sel.__csel) {
       var stale = sel.nextElementSibling;
       if (stale && stale.classList.contains('csel')) stale.remove();
@@ -406,7 +385,6 @@
     if (draft.prize === 'product') { renderProducts(); loadClaimable().then(function () { if (current === 'details') renderProducts(); }); }
   }
 
-  /* ---------------- step 2: proof screenshot ---------------- */
 
   var proofPreviewUrl = '';
   var uploading = false;
@@ -475,7 +453,6 @@
     }
   });
 
-  /* ---------------- step 2: render + submit ---------------- */
 
   function renderDetails() {
     var src = SOURCE_LABEL[draft.source] || '';
@@ -496,8 +473,6 @@
 
   $('claimEdit').addEventListener('click', function () { show('questions', { push: true, scroll: true }); });
   $('claimBack').addEventListener('click', function () {
-    // Only step back through history when this page pushed the details step
-    // itself; after a sign-in round trip the previous entry is another site.
     if (pushedDetails) history.back();
     else show('questions', { push: true, scroll: true });
   });
@@ -554,7 +529,6 @@
     });
   });
 
-  /* ---------------- step 3: done ---------------- */
 
   function renderDone() {
     var ref = doneRef();
@@ -569,7 +543,6 @@
     show('questions', { push: true, scroll: true });
   });
 
-  /* ---------------- claim history ---------------- */
 
   var historyRows = null;
   function loadHistory() {
@@ -597,12 +570,9 @@
     }).join('');
   }
 
-  /* ---------------- boot ---------------- */
 
   show(stepFromUrl());
   refreshUser().then(function () {
-    // Back from "Link Discord" without a Discord identity = the link failed
-    // (most often: that Discord account already belongs to another login).
     var linking = readJSON(LINK_KEY);
     if (linking) {
       writeJSON(LINK_KEY, null);

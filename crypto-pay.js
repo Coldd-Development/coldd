@@ -1,11 +1,3 @@
-// coldd's own crypto payment screen (/checkout/crypto/?order=<id>&t=<guest token>).
-//
-// create-crypto-charge makes the order and sends the buyer here instead of to a
-// hosted NOWPayments invoice. This page asks the same function for the order
-// (action "status"), the coins the store accepts ("coins") and a payment in the
-// picked coin ("pay": an address and an exact amount), then polls "status"
-// until the signed webhook has marked the order paid and hands over to the
-// usual success page. Nothing on this page can mark an order paid.
 (function () {
   'use strict';
 
@@ -23,7 +15,6 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function usd(n) { return '$' + (Number(n) || 0).toFixed(2); }
 
-  // Material Symbols (outlined, 24dp), lifted from Google's own SVGs.
   var IC = {
     copy: '<svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg>',
     check: '<svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>',
@@ -31,7 +22,6 @@
     clock: '<svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="m612-292 56-56-148-148v-184h-80v216l172 172ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-400Zm0 320q133 0 226.5-93.5T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160Z"/></svg>'
   };
 
-  // ---- QR code (byte mode, error correction M, versions 1-10: up to 213 bytes) ----
   var QR = (function () {
     var EC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
     var BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
@@ -71,7 +61,6 @@
       }
       if (!ver) return null;
 
-      // Data bits: mode, count, bytes, terminator, byte padding, pad codewords.
       var bits = [];
       function put(val, len) { for (var i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
       put(4, 4); put(bytes.length, ver < 10 ? 8 : 16);
@@ -82,7 +71,6 @@
       var data = [];
       for (var b = 0; b < bits.length; b += 8) { var x = 0; for (var k = 0; k < 8; k++) x = (x << 1) | bits[b + k]; data.push(x); }
 
-      // Blocks with error correction, then interleave.
       var nb = BLOCKS[ver], ecLen = EC[ver], raw = TOTAL[ver];
       var shortCount = nb - raw % nb, shortLen = Math.floor(raw / nb);
       var div = divisor(ecLen), blocks = [], at = 0;
@@ -118,7 +106,7 @@
         for (var ay = -2; ay <= 2; ay++) for (var ax = -2; ax <= 2; ax++) setF(al[ai] + ax, al[aj] + ay, Math.max(Math.abs(ax), Math.abs(ay)) !== 1);
       }
       function format(mask) {
-        var dat = (0 << 3) | mask, rem = dat; // error correction M = 00
+        var dat = (0 << 3) | mask, rem = dat;
         for (var i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
         var f = ((dat << 10) | rem) ^ 0x5412;
         for (var a = 0; a <= 5; a++) setF(8, a, bit(f, a));
@@ -215,7 +203,6 @@
   })();
   window.__coldQr = QR;
 
-  // ---- Names ----
   var NETWORKS = {
     sol: 'Solana', matic: 'Polygon', polygon: 'Polygon', base: 'Base', trx: 'TRON', eth: 'Ethereum',
     bsc: 'BNB Smart Chain', btc: 'Bitcoin', ltc: 'Litecoin', ton: 'TON', arbitrum: 'Arbitrum', arb: 'Arbitrum',
@@ -238,7 +225,6 @@
     return v.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 10 });
   }
 
-  // ---- Server calls ----
   function client() {
     return new Promise(function (resolve, reject) {
       var tries = 0;
@@ -267,7 +253,6 @@
     });
   }
 
-  // ---- Messages ----
   function say(text, kind) {
     var el = $('cpMsg');
     if (!el) return;
@@ -280,7 +265,6 @@
       (S.order ? ' with order <strong>' + esc(S.order.short) + '</strong>' : '') + '.';
   }
 
-  // ---- Order summary ----
   function renderSummary() {
     var o = S.order;
     if (!o) return;
@@ -298,9 +282,7 @@
     $('cpBack').href = o.cancelUrl;
   }
 
-  // ---- Coin picker ----
   function showPicker() {
-    // Polling (if a payment was opened) keeps running: a coin sent before switching still completes the order.
     $('cpPay').hidden = true;
     $('cpPick').hidden = false;
     say('');
@@ -363,7 +345,6 @@
     });
   }
 
-  // ---- Payment ----
   function copyBtn(value, label) {
     return '<button type="button" class="cp-copy" data-copy="' + esc(value) + '" aria-label="Copy ' + esc(label) + '">' + IC.copy + '<span>Copy</span></button>';
   }
@@ -435,7 +416,6 @@
     el.title = 'Time left to send the payment';
   }
 
-  // ---- Polling ----
   function startPolling() {
     stopPolling();
     S.tick = setInterval(tickTimer, 1000);
@@ -485,7 +465,6 @@
     say('This order is no longer open (' + esc(status) + '). <a href="/checkout/">Start again from checkout</a>. ' + supportLine(), 'err');
   }
 
-  // ---- Events ----
   root.addEventListener('click', function (e) {
     var coin = e.target.closest('.cp-coin');
     if (coin) {
@@ -522,7 +501,6 @@
   var search = $('cpSearch');
   if (search) search.addEventListener('input', renderCoins);
 
-  // ---- Start ----
   function start() {
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) {
       $('cpLoading').hidden = true;

@@ -1,8 +1,4 @@
 (function () {
-  // Where to land after signing in. A page that sends someone here to sign
-  // in (e.g. /claim, part-way through a prize claim) leaves its own path in
-  // sessionStorage; anything that isn't a same-origin path, or is over an
-  // hour old, is ignored and the dashboard is used as before.
   function afterAuthUrl() {
     try {
       var raw = sessionStorage.getItem('coldd_auth_return');
@@ -61,23 +57,13 @@
   });
 
 
-  // ------------------------------------------------------------------
-  // Age check (/signup only). Users under 13 may not create an account.
-  // The date of birth is read from the three selects, compared with today
-  // and then dropped: it is never put in a form field with a name, never sent
-  // to Supabase or any other server, and never written to storage. The only
-  // thing remembered is a non-identifying "blocked" flag for this tab's
-  // session, so changing the answer after a rejection can't be used to just
-  // retry.
-  // ------------------------------------------------------------------
   var AGE_MIN = 13, AGE_BLOCK_KEY = 'coldd_age_blocked';
   var ageM = document.getElementById('su-dob-m'), ageD = document.getElementById('su-dob-d'), ageY = document.getElementById('su-dob-y');
   var ageErr = document.getElementById('ageErr');
   function ageBlocked() { try { return sessionStorage.getItem(AGE_BLOCK_KEY) === '1'; } catch (e) { return false; } }
   function ageSetErr(msg) { if (ageErr) ageErr.textContent = msg || ''; }
-  // true only for a complete, real date at least AGE_MIN years ago.
   function ageOk() {
-    if (!ageM) return true; // not the signup page
+    if (!ageM) return true;
     if (ageBlocked()) { ageSetErr('You must be 13 or older to create a coldd account.'); return false; }
     var m = +ageM.value, d = +ageD.value, y = +ageY.value;
     if (!m || !d || !y) { ageSetErr('Enter your date of birth to continue.'); return false; }
@@ -108,8 +94,6 @@
       if (!ageOk()) return;
       var p = b.getAttribute('data-provider');
       if (p === 'Discord' || p === 'Google') {
-        // Visible feedback for every outcome: previously a failure (or the SDK
-        // not having loaded) left the button silently doing nothing.
         var card = b.closest('.auth-card'), msg = card && card.querySelector('.auth-msg');
         var showErr = function (text) { if (msg) { msg.textContent = text; msg.classList.add('show'); } };
         if (msg) msg.classList.remove('show');
@@ -131,11 +115,6 @@
         if (window.coldAuth) window.coldAuth.signInGoogle();
         return;
       }
-      // No silent fallback. This previously set coldd_auth and redirected to
-      // the dashboard for any unrecognised provider - a FAKE sign-in with no
-      // authentication behind it, which only looked harmless because the
-      // buttons that hit it were disabled. An unknown provider is a bug, so
-      // say so rather than pretending it worked.
       console.error('[auth] no handler for provider:', p);
     });
   });
@@ -185,7 +164,7 @@
   var resendBtn = document.getElementById('btnResendCode');
   var backBtn = document.getElementById('btnBackToSignup');
   var pendingEmail = '';
-  var pendingMarketingOptIn = false; // carried from the signup form to the verify step
+  var pendingMarketingOptIn = false;
   var resendTimer = null;
   var RESEND_SECONDS = 30;
 
@@ -306,11 +285,6 @@
         return;
       }
       fieldErr(sv, 'code', '');
-      // Record the signup-form marketing opt-in now that there's a real
-      // verified session. source:'signup' is consent-only - marketing-signup
-      // records it in marketing_optins and syncs notification_prefs.promotions
-      // but mints NO discount code (the 10% code is popup-only). Fire-and-
-      // forget: it must never block the redirect.
       if (pendingMarketingOptIn && window.coldSupabase) {
         try {
           window.coldSupabase.functions.invoke('marketing-signup', { body: { email: pendingEmail, source: 'signup' } }).catch(function () {});
