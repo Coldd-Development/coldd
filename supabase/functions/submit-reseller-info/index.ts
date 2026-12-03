@@ -15,7 +15,7 @@
 // updates the same row instead of duplicating it).
 //
 // Body: { sessionId?, orderId?,
-//         contactType: "email"|"discord", contactValue,
+//         email, discord?   (older pages: contactType + contactValue),
 //         sellingLocations: [{ platform, url }, ...],
 //         notes? }
 
@@ -56,12 +56,11 @@ Deno.serve(async (req: Request) => {
     const token = String(body.token || "");
     if (!sessionId && !orderId) return json({ ok: false, error: "Missing order reference." }, 400);
 
-    const contactType = body.contactType === "discord" ? "discord" : "email";
-    const contactValue = String(body.contactValue || "").trim().slice(0, 200);
-    if (!contactValue) return json({ ok: false, error: "A contact email or Discord is required." }, 400);
-    if (contactType === "email" && !EMAIL_RE.test(contactValue)) {
-      return json({ ok: false, error: "Enter a valid contact email." }, 400);
-    }
+    const legacyType = body.contactType === "discord" ? "discord" : "email";
+    const legacyValue = String(body.contactValue || "").trim();
+    const email = String(body.email ?? (legacyType === "email" ? legacyValue : "")).trim().slice(0, 200);
+    const discord = String(body.discord ?? (legacyType === "discord" ? legacyValue : "")).trim().slice(0, 100) || null;
+    if (!EMAIL_RE.test(email)) return json({ ok: false, error: "Enter a valid email." }, 400);
 
     const rawLocations = Array.isArray(body.sellingLocations) ? body.sellingLocations : [];
     const locations = rawLocations
@@ -105,9 +104,10 @@ Deno.serve(async (req: Request) => {
       order_id: order.id,
       order_item_id: it.id,
       product_id: it.product_id,
-      email: contactType === "email" ? contactValue : null,
-      contact_type: contactType,
-      contact_value: contactValue,
+      email,
+      discord,
+      contact_type: "email",
+      contact_value: email,
       selling_locations: locations,
       selling_where: summary,
       selling_notes: notes,

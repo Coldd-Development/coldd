@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
     if (action === "get") {
       const { data: rows } = await admin
         .from("resellers")
-        .select("contact_type, contact_value, selling_locations, selling_notes, created_at")
+        .select("contact_type, contact_value, email, discord, selling_locations, selling_notes, created_at")
         .eq("user_id", uid)
         .order("created_at", { ascending: false })
         .limit(1);
@@ -81,6 +81,8 @@ Deno.serve(async (req: Request) => {
         ? {
           contactType: r.contact_type === "discord" ? "discord" : "email",
           contactValue: r.contact_value || "",
+          email: r.email || (r.contact_type !== "discord" ? r.contact_value : "") || "",
+          discord: r.discord || (r.contact_type === "discord" ? r.contact_value : "") || "",
           sellingLocations: Array.isArray(r.selling_locations) ? r.selling_locations : [],
           notes: r.selling_notes || "",
         }
@@ -104,12 +106,11 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "update") {
-      const contactType = body.contactType === "discord" ? "discord" : "email";
-      const contactValue = String(body.contactValue || "").trim().slice(0, 200);
-      if (!contactValue) return json({ ok: false, error: "A contact email or Discord is required." }, 400);
-      if (contactType === "email" && !EMAIL_RE.test(contactValue)) {
-        return json({ ok: false, error: "Enter a valid contact email." }, 400);
-      }
+      const legacyType = body.contactType === "discord" ? "discord" : "email";
+      const legacyValue = String(body.contactValue || "").trim();
+      const email = String(body.email ?? (legacyType === "email" ? legacyValue : "")).trim().slice(0, 200);
+      const discord = String(body.discord ?? (legacyType === "discord" ? legacyValue : "")).trim().slice(0, 100) || null;
+      if (!EMAIL_RE.test(email)) return json({ ok: false, error: "Enter a valid email." }, 400);
       const locations = (Array.isArray(body.sellingLocations) ? body.sellingLocations : [])
         .map((l: { platform?: unknown; url?: unknown }) => ({
           platform: String(l && l.platform || "").trim().slice(0, 120),
@@ -127,9 +128,10 @@ Deno.serve(async (req: Request) => {
         order_id: it.orders?.id,
         order_item_id: it.id,
         product_id: it.product_id,
-        email: contactType === "email" ? contactValue : null,
-        contact_type: contactType,
-        contact_value: contactValue,
+        email,
+        discord,
+        contact_type: "email",
+        contact_value: email,
         selling_locations: locations,
         selling_where: summary,
         selling_notes: notes,

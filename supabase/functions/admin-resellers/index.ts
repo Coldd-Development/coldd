@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
           .select("id, product_id, product_slug, title, orders!inner(id, user_id, created_at, status)")
           .eq("licence", "resell").eq("orders.status", "paid"),
         admin.from("resellers")
-          .select("id, user_id, order_item_id, product_id, email, display_name, contact_type, contact_value, selling_locations, selling_where, selling_notes, status, source, created_at"),
+          .select("id, user_id, order_item_id, product_id, email, discord, display_name, contact_type, contact_value, selling_locations, selling_where, selling_notes, status, source, created_at"),
       ]);
       if (itemsErr || rowsErr) return json({ ok: false, error: (itemsErr || rowsErr)!.message }, 500);
 
@@ -119,6 +119,7 @@ Deno.serve(async (req: Request) => {
         onboarded: !!r,
         contactType: r?.contact_type || null,
         contactValue: r?.contact_value || r?.email || null,
+        discord: r?.discord || null,
         sellingLocations: Array.isArray(r?.selling_locations) ? r.selling_locations : [],
         sellingWhere: r?.selling_where || null,
         sellingNotes: r?.selling_notes || null,
