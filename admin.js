@@ -10033,6 +10033,7 @@
           onboarded: !!r.onboarded,
           contactType: r.contactType || 'email',
           contactValue: r.contactValue || '',
+          discord: r.discord || '',
           sellingLocations: Array.isArray(r.sellingLocations) ? r.sellingLocations : [],
           accountName: r.accountName || null,
           accountEmail: r.accountEmail || null,
@@ -10091,6 +10092,7 @@
 
       var meta = [r.source === 'manual' ? 'Manual add' : 'Purchase', fmtDate(new Date(r.createdAt))];
       if (r.onboarded && r.contactValue) meta.push((r.contactType === 'discord' ? 'Discord: ' : '') + r.contactValue);
+      if (r.onboarded && r.discord && r.contactType !== 'discord') meta.push('Discord: ' + r.discord);
       else if (!r.onboarded) meta.push('awaiting seller info');
 
       var locsHtml = '';
