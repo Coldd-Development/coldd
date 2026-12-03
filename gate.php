@@ -209,6 +209,24 @@ function gate_serve(string $file, bool $private): void {
 
 if (preg_match(GATE_OPEN_PATHS, $path)) gate_serve($file, false);
 $mode = gate_mode();
+
+// After the response is sent: keep the page locks in step with the mode (deploys add
+// fresh readable copies; reopening the site unlocks them). At most once a minute.
+register_shutdown_function(function () use ($root, $mode): void {
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    $d = gate_dir();
+    if ($d === '') return;
+    $stamp = $d . '/coldd-gate-lock.json';
+    $raw = @file_get_contents($stamp);
+    $j = is_string($raw) ? json_decode($raw, true) : null;
+    if (is_array($j) && ($j['mode'] ?? '') === $mode && (time() - (int)($j['at'] ?? 0)) < 60) return;
+    $h = @fopen($d . '/coldd-gate-lock.lock', 'c');
+    if ($h === false || !flock($h, LOCK_EX | LOCK_NB)) return;
+    @file_put_contents($stamp, json_encode(['mode' => $mode, 'at' => time()]));
+    gate_lock_pages($root, $mode === 'maintenance');
+    flock($h, LOCK_UN);
+    fclose($h);
+});
 if ($mode !== 'maintenance') gate_serve($file, false);
 if (gate_pass_ok()) gate_serve($file, true);
 
