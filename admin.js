@@ -14091,6 +14091,9 @@
     panel.addEventListener('mouseleave', function () { tip.hidden = true; });
   })();
 
+  // The new Finances page (admin-finances.js) draws with the same charts, donut and dropdowns.
+  window.ADM_UI = { drawPlatChart: drawPlatChart, wirePlatChart: wirePlatChart, donutSvg: donutSvg, sharePct: sharePct, anFig: anFig, anEmpty: anEmpty, makeDropdown: makeDropdown, dialogConfirm: dialogConfirm, relTime: relTime, allProducts: allProducts, axisNum: axisNum, toast: admToast };
+
   /* ================================================================
      INIT
      ================================================================ */
