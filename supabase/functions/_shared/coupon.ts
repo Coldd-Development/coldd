@@ -192,8 +192,33 @@ export async function priceItems(
     });
   }
 
+  // Lines taking the same bundle % are rounded together, so "50% off all 6" is exactly half
+  // of their total instead of six separately rounded halves (a few cents over; 2026-12-04).
+  // Lines held up by their own floor keep it.
+  const groups = new Map<number, PricedLine[]>();
+  for (const li of lines) {
+    if (!li.bundlePct || li.qty !== 1 || li.unitPrice <= li.floorUsd) continue;
+    const g = groups.get(li.bundlePct) || []; g.push(li); groups.set(li.bundlePct, g);
+  }
+  for (const [pct, group] of groups) {
+    if (group.length < 2) continue;
+    const prices = allocateCents(group.map((li) => li.baseUnitPrice * (1 - pct / 100)));
+    group.forEach((li, i) => { li.unitPrice = Math.max(prices[i], li.floorUsd); });
+  }
+
   const subtotal = lines.reduce((sum, li) => sum + li.unitPrice * li.qty, 0);
   return { ok: true, lines, subtotal };
+}
+
+// Rounds a set of prices to cents so their sum is the rounded sum of the exact prices:
+// each starts rounded down, and the cents left over go to the largest remainders.
+export function allocateCents(exact: number[]): number[] {
+  const cents = exact.map((v) => Math.floor(v * 100 + 1e-7));
+  const target = Math.round(exact.reduce((s, v) => s + v, 0) * 100);
+  let left = target - cents.reduce((s, c) => s + c, 0);
+  const order = exact.map((v, i) => ({ i, r: v * 100 - cents[i] })).sort((a, b) => b.r - a.r);
+  for (let k = 0; k < order.length && left > 0; k++, left--) cents[order[k].i] += 1;
+  return cents.map((c) => c / 100);
 }
 
 // Total dollars every line in `lines` could legally give up before any one
@@ -291,11 +316,13 @@ export function clampCombinedDiscountRobux(lines: RobuxPricedLine[], totalRawRob
   return Math.max(0, Math.round(Math.min(totalRawRobuxDiscount, headroom, totalRobux)));
 }
 
+// Resell licences count toward reaching a tier, but the % only comes off standard licences
+// (resell licences are never discounted, same as bundles; 2026-12-04).
 export function spendTierDiscount(lines: PricedLine[]): { discount: number; pct: number; minSubtotal: number } {
   const subtotal = lines.reduce((sum, li) => sum + li.unitPrice * li.qty, 0);
   for (const tier of SPEND_TIERS) {
     if (subtotal >= tier.minSubtotal) {
-      const r = flatPctDiscount(lines, tier.pct);
+      const r = flatPctDiscount(lines.filter((li) => li.licence !== "resell"), tier.pct);
       return { discount: r.discount, pct: tier.pct, minSubtotal: tier.minSubtotal };
     }
   }

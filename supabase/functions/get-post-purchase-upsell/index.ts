@@ -24,6 +24,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { mintBundleDeal } from "../_shared/discount_codes.ts";
+import { allocateCents } from "../_shared/coupon.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const ITEM_PCT = 25;
@@ -196,8 +197,18 @@ Deno.serve(async (req: Request) => {
         priceUsd: list,
         itemPriceUsd: at(ITEM_PCT),
         bundlePriceUsd: at(ALL_PCT),
+        floorUsd: floor,
       };
     });
+
+    // "Buy all" prices are rounded together exactly as priceItems() does for a full bundle,
+    // so the deal is exactly half the list total (floors aside).
+    const free = items.filter((it: Row) => it.bundlePriceUsd > it.floorUsd);
+    if (free.length >= 2) {
+      const prices = allocateCents(free.map((it: Row) => it.priceUsd * (1 - ALL_PCT / 100)));
+      free.forEach((it: Row, i: number) => { it.bundlePriceUsd = Math.max(prices[i], it.floorUsd); });
+    }
+    items.forEach((it: Row) => { delete it.floorUsd; });
 
     return json({
       // bundlePct describes `token` (no extra for taking them all); the 50% offer is `all`.
