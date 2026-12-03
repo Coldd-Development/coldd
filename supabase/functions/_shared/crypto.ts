@@ -13,10 +13,12 @@
 //   createCharge  - mint a payment page for an order we have already priced
 //   verifyWebhook - prove an inbound status callback really came from them
 //
-// RelayPay is the active implementation: AUSTRAC-registered, and settles
-// same-day to an Australian bank account rather than leaving funds sitting
-// in a crypto wallet. NOWPayments is kept below, dormant, as a fallback -
-// see activeProvider().
+// NOWPayments is the active implementation (CRYPTO_PROVIDER unset). Since
+// 2026-12-03 its orders pay on coldd's own screen (/checkout/crypto/, the
+// npCoins / npCreatePayment / npGetPayment calls below) instead of the hosted
+// invoice; createCharge stays for the RelayPay path. RelayPay is not an option
+// for this business (owner, 2026-12-03) and stays only as code - see
+// activeProvider().
 
 import { usdTo } from "./fx.ts";
 
@@ -183,6 +185,153 @@ export const nowPayments: CryptoProvider = {
     };
   },
 };
+
+// ---- In-site payment screen (NOWPayments payment API) ----------------------
+// The hosted invoice above sends the buyer to nowpayments.io. These calls let
+// coldd draw its own payment screen at /checkout/crypto/ instead: list the coins
+// the store accepts, create a payment in one coin (an address and an exact
+// amount), and read that payment's status. Settlement is unchanged: the same
+// signed IPN reaches crypto-webhook, which alone marks the order paid.
+
+export type NpCoin = { code: string; name: string; network: string; logo: string; extraId: boolean };
+
+export type NpPayment = {
+  id: string;
+  status: string;
+  address: string;
+  amount: number;
+  coin: string;
+  network: string;
+  extraId: string;
+  expiresAt: string | null;
+};
+
+/** Shown first, in this order, when the store accepts them. */
+const POPULAR_COINS = [
+  "usdcsol", "usdcmatic", "usdcbase", "usdc", "usdtsol", "usdttrc20", "usdtmatic", "usdtbsc", "usdterc20",
+  "btc", "eth", "sol", "ltc", "bnbbsc", "trx", "xrp", "doge", "ton",
+];
+
+class NpError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) { super(message); }
+}
+
+async function npFetch(path: string, init: RequestInit = {}): Promise<any> {
+  const res = await fetch(`${NOWPAY_BASE}${path}`, {
+    ...init,
+    headers: { "x-api-key": nowpaymentsKey(), "Content-Type": "application/json", ...(init.headers ?? {}) },
+  });
+  const text = await res.text();
+  let data: any = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* keep null */ }
+  if (!res.ok || data?.status === false) {
+    // Only the provider's short code/message, never the body: it can quote request fields back.
+    throw new NpError(res.status, String(data?.code ?? ""), String(data?.message ?? `HTTP ${res.status}`).slice(0, 200));
+  }
+  return data;
+}
+
+let coinCache: { at: number; coins: NpCoin[] } | null = null;
+const minCache = new Map<string, { at: number; usd: number | null }>();
+const CACHE_MS = 10 * 60 * 1000;
+
+/** The coins this store accepts (dashboard "Coins" settings), popular ones first. */
+export async function npCoins(): Promise<NpCoin[]> {
+  if (coinCache && Date.now() - coinCache.at < CACHE_MS) return coinCache.coins;
+  const [selected, full] = await Promise.all([npFetch("/merchant/coins"), npFetch("/full-currencies")]);
+  const enabled = new Set<string>((selected?.selectedCurrencies ?? []).map((c: unknown) => String(c).toLowerCase()));
+  const coins: NpCoin[] = (Array.isArray(full?.currencies) ? full.currencies : [])
+    .filter((c: any) => c && c.enable !== false && enabled.has(String(c.code).toLowerCase()))
+    .map((c: any) => {
+      let logo = "";
+      try {
+        const u = new URL(String(c.logo_url || ""), "https://nowpayments.io");
+        if (u.protocol === "https:" && u.hostname.endsWith("nowpayments.io")) logo = u.href;
+      } catch { /* no logo */ }
+      return {
+        code: String(c.code).toLowerCase(),
+        name: String(c.name || c.code),
+        network: String(c.network || "").toLowerCase(),
+        logo,
+        extraId: !!c.extra_id_exists,
+      };
+    });
+  const rank = (code: string) => { const i = POPULAR_COINS.indexOf(code); return i < 0 ? 999 : i; };
+  coins.sort((a, b) => rank(a.code) - rank(b.code) || a.name.localeCompare(b.name));
+  coinCache = { at: Date.now(), coins };
+  return coins;
+}
+
+/** Smallest order (in USD) NOWPayments will take in this coin, or null when it will not say. */
+export async function npMinUsd(code: string): Promise<number | null> {
+  const hit = minCache.get(code);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.usd;
+  let usd: number | null = null;
+  try {
+    const d = await npFetch(`/min-amount?currency_from=${encodeURIComponent(code)}&fiat_equivalent=usd`);
+    const n = Number(d?.fiat_equivalent);
+    usd = Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+  } catch { usd = null; }
+  minCache.set(code, { at: Date.now(), usd });
+  return usd;
+}
+
+function toPayment(d: any): NpPayment {
+  const exp = d?.expiration_estimate_date || d?.valid_until || null;
+  return {
+    id: String(d?.payment_id ?? ""),
+    status: String(d?.payment_status ?? "").toLowerCase(),
+    address: String(d?.pay_address ?? ""),
+    amount: Number(d?.pay_amount ?? NaN),
+    coin: String(d?.pay_currency ?? "").toLowerCase(),
+    network: String(d?.network ?? "").toLowerCase(),
+    extraId: d?.payin_extra_id ? String(d.payin_extra_id) : "",
+    expiresAt: exp && Number.isFinite(Date.parse(exp)) ? new Date(exp).toISOString() : null,
+  };
+}
+
+/** One payment for an order we have already priced: an address and an exact amount in one coin. */
+export async function npCreatePayment(input: {
+  orderId: string;
+  amountUsd: number;
+  coin: string;
+  description: string;
+  callbackUrl: string;
+}): Promise<{ ok: true; payment: NpPayment } | { ok: false; tooSmall: boolean; error: string }> {
+  try {
+    const d = await npFetch("/payment", {
+      method: "POST",
+      body: JSON.stringify({
+        price_amount: Math.round(input.amountUsd * 100) / 100,
+        price_currency: "usd",
+        pay_currency: input.coin,
+        order_id: input.orderId,
+        order_description: input.description,
+        ipn_callback_url: input.callbackUrl,
+      }),
+    });
+    const payment = toPayment(d);
+    if (!payment.id || !payment.address || !(payment.amount > 0)) {
+      return { ok: false, tooSmall: false, error: "The crypto provider did not return a payment address." };
+    }
+    return { ok: true, payment };
+  } catch (e) {
+    const err = e instanceof NpError ? e : null;
+    const tooSmall = !!err && /AMOUNT_MINIMAL|too small|less than min/i.test(`${err.code} ${err.message}`);
+    console.error("npCreatePayment failed", err ? `${err.status} ${err.code} ${err.message}` : String(e));
+    return { ok: false, tooSmall, error: tooSmall ? "This order is below the minimum for that coin." : "The crypto provider could not create a payment. Try another coin." };
+  }
+}
+
+/** Live status of a payment: waiting, confirming, confirmed, sending, partially_paid, finished, failed, refunded, expired. */
+export async function npGetPayment(id: string): Promise<{ status: string; actuallyPaid: number; amount: number }> {
+  const d = await npFetch(`/payment/${encodeURIComponent(id)}`);
+  return {
+    status: String(d?.payment_status ?? "").toLowerCase(),
+    actuallyPaid: Number(d?.actually_paid ?? 0) || 0,
+    amount: Number(d?.pay_amount ?? NaN),
+  };
+}
 
 const RELAYPAY_HOSTS: Record<string, string> = {
   sandbox: "https://api.sandbox.relaypay.io",

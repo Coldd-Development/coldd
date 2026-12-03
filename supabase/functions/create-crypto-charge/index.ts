@@ -1,5 +1,9 @@
-// Creates a coldd order and a hosted crypto invoice, and returns the URL to
-// send the buyer to.
+// Creates a coldd order for a crypto payment and returns the URL to send the
+// buyer to: coldd's own payment screen (/checkout/crypto/) for NOWPayments,
+// a hosted page for any other provider.
+//
+// The payment screen calls back into this function with an `action`
+// (coins / pay / status) for the order it was given; see payAction below.
 //
 // Mirrors create-paypal-order / create-checkout-session: same server-side
 // repricing, same pending-order-before-provider ordering, same optional
@@ -14,9 +18,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount } from "../_shared/coupon.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
-import { activeProvider } from "../_shared/crypto.ts";
+import { activeProvider, npCoins, npCreatePayment, npGetPayment, npMinUsd } from "../_shared/crypto.ts";
 import { isSiteInMaintenance } from "../_shared/maintenance.ts";
-import { genClaimToken, sha256Hex } from "../_shared/order_access.ts";
+import { genClaimToken, sha256Hex, verifyOrderAccess } from "../_shared/order_access.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
 import { cleanCountry } from "../_shared/gst.ts";
@@ -36,6 +40,151 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
+}
+
+// ---- coldd's own crypto payment screen --------------------------------------
+// /checkout/crypto/?order=<id>&t=<guest token> calls this function with:
+//   status  - the order summary, the current payment (if any) and its live status
+//   coins   - the coins the store accepts, with minimums for the popular ones
+//   pay     - create (or reuse) a payment in one coin: address + exact amount
+// Access is the success page's rule (verifyOrderAccess): the account's JWT, or
+// the guest claim token from the redirect. Nothing here marks an order paid;
+// the signed webhook still does that.
+
+const PAY_ACTIONS = new Set(["status", "coins", "pay"]);
+const MAX_PAYMENTS_PER_ORDER = 12;
+
+type StoredPay = {
+  id: string; coin: string; name: string; network: string; logo: string;
+  address: string; amount: number; extra_id: string; expires_at: string | null;
+  created_at: string; n: number;
+};
+
+function publicPay(p: StoredPay | null) {
+  if (!p || !p.id) return null;
+  return {
+    coin: p.coin, name: p.name, network: p.network, logo: p.logo, address: p.address,
+    amount: p.amount, extraId: p.extra_id || "", expiresAt: p.expires_at, createdAt: p.created_at,
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+async function orderSummary(admin: any, order: any) {
+  const [{ data: items }, { data: addons }] = await Promise.all([
+    admin.from("order_items").select("title, qty, unit_price_usd").eq("order_id", order.id),
+    admin.from("order_addons").select("title, unit_price_usd").eq("order_id", order.id),
+  ]);
+  const credit = Number(order.store_credit_applied) || 0;
+  return {
+    id: order.id,
+    short: String(order.id).slice(0, 8),
+    totalUsd: Number(order.total_usd) || 0,
+    creditUsd: credit,
+    dueUsd: Number(order.crypto_settle_amount) || 0,
+    items: [
+      ...(items ?? []).map((i: { title: string; qty: number; unit_price_usd: number }) => ({ title: i.title, qty: Number(i.qty) || 1, usd: Number(i.unit_price_usd) || 0 })),
+      ...(addons ?? []).map((a: { title: string; unit_price_usd: number }) => ({ title: a.title, qty: 1, usd: Number(a.unit_price_usd) || 0, addon: true })),
+    ],
+    cancelUrl: credit > 0 ? `/checkout/?credit_cancel_order=${order.id}` : "/checkout/?canceled=1",
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+async function payAction(admin: any, body: any, user: { id: string } | null, supabaseUrl: string): Promise<Response> {
+  const action = String(body.action);
+  const orderId = String(body.orderId || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)) {
+    return json({ ok: false, error: "Order not found." }, 404);
+  }
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, status, user_id, purchased_by_user_id, claim_token_hash, created_at, paid_at, payment_provider, crypto_provider, crypto_settle_amount, crypto_settle_currency, crypto_pay, total_usd, store_credit_applied")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!order || order.payment_provider !== "crypto" || order.crypto_provider !== "nowpayments") {
+    return json({ ok: false, error: "Order not found." }, 404);
+  }
+  const access = await verifyOrderAccess(order, async () => user?.id ?? null, String(body.t || ""));
+  if (!access.ok) return json({ ok: false, code: access.code, error: access.error }, access.status);
+
+  const stored: StoredPay | null = order.crypto_pay && order.crypto_pay.id ? order.crypto_pay : null;
+
+  if (action === "status") {
+    const summary = await orderSummary(admin, order);
+    if (order.status === "paid") return json({ ok: true, paid: true, order: summary });
+    if (order.status !== "pending") return json({ ok: true, paid: false, closed: order.status, order: summary });
+    let live: { status: string; actuallyPaid: number } | null = null;
+    if (stored) {
+      try { const p = await npGetPayment(stored.id); live = { status: p.status, actuallyPaid: p.actuallyPaid }; }
+      catch (e) { console.error("status: payment lookup failed", e instanceof Error ? e.message : e); }
+    }
+    return json({ ok: true, paid: false, order: summary, pay: publicPay(stored), live });
+  }
+
+  if (order.status !== "pending") {
+    return json({ ok: false, code: order.status === "paid" ? "PAID" : "CLOSED", error: order.status === "paid" ? "This order is already paid." : "This order is no longer open. Start again from checkout." }, 409);
+  }
+  const dueUsd = Number(order.crypto_settle_amount);
+  if (!(dueUsd > 0) || String(order.crypto_settle_currency || "").toLowerCase() !== "usd") {
+    return json({ ok: false, error: "This order cannot be paid with crypto. Start again from checkout." }, 409);
+  }
+
+  if (action === "coins") {
+    const coins = await npCoins();
+    // Minimums only for the first few (one provider call each); the rest are checked when picked.
+    const mins = new Map<string, number | null>();
+    await Promise.all(coins.slice(0, 12).map(async (c) => { mins.set(c.code, await npMinUsd(c.code)); }));
+    return json({
+      ok: true,
+      dueUsd,
+      coins: coins.map((c) => ({ ...c, minUsd: mins.has(c.code) ? mins.get(c.code) : null })),
+    });
+  }
+
+  // action === "pay"
+  const coin = String(body.coin || "").toLowerCase();
+  const meta = (await npCoins()).find((c) => c.code === coin);
+  if (!meta) return json({ ok: false, error: "That coin isn't available. Pick another one." }, 400);
+
+  // Same coin again (a reload, or "back" then the same pick): hand back the open payment
+  // rather than minting a new address, while it has a few minutes left and is still waiting.
+  if (stored && stored.coin === coin && !body.renew) {
+    const exp = Date.parse(stored.expires_at || "");
+    const fresh = Number.isFinite(exp) ? exp - Date.now() > 3 * 60 * 1000 : Date.now() - Date.parse(stored.created_at) < 20 * 60 * 1000;
+    if (fresh) {
+      try {
+        const p = await npGetPayment(stored.id);
+        if (p.status === "waiting") return json({ ok: true, pay: publicPay(stored), live: { status: p.status, actuallyPaid: p.actuallyPaid } });
+      } catch { /* fall through to a new payment */ }
+    }
+  }
+
+  const n = (Number(stored?.n) || 0) + 1;
+  if (n > MAX_PAYMENTS_PER_ORDER) {
+    return json({ ok: false, error: "Too many payment attempts on this order. Start again from checkout." }, 429);
+  }
+  const created = await npCreatePayment({
+    orderId: order.id,
+    amountUsd: dueUsd,
+    coin,
+    description: `coldd order ${String(order.id).slice(0, 8)}`,
+    callbackUrl: `${supabaseUrl}/functions/v1/crypto-webhook`,
+  });
+  if (!created.ok) {
+    if (created.tooSmall) {
+      const minUsd = await npMinUsd(coin);
+      return json({ ok: false, code: "TOO_SMALL", minUsd, error: minUsd ? `${meta.name} needs an order of at least $${minUsd.toFixed(2)}. Pick another coin.` : created.error }, 400);
+    }
+    return json({ ok: false, error: created.error }, 502);
+  }
+  const p = created.payment;
+  const pay: StoredPay = {
+    id: p.id, coin, name: meta.name, network: p.network || meta.network, logo: meta.logo,
+    address: p.address, amount: p.amount, extra_id: p.extraId, expires_at: p.expiresAt,
+    created_at: new Date().toISOString(), n,
+  };
+  await admin.from("orders").update({ crypto_pay: pay, crypto_charge_id: p.id }).eq("id", order.id).eq("status", "pending");
+  return json({ ok: true, pay: publicPay(pay), live: { status: p.status || "waiting", actuallyPaid: 0 } });
 }
 
 Deno.serve(async (req: Request) => {
@@ -58,6 +207,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json().catch(() => ({}));
+    // The payment screen's calls for an order that already exists (no country, no repricing).
+    if (PAY_ACTIONS.has(String(body.action || ""))) {
+      return await payAction(createClient(supabaseUrl, serviceKey), body, user, supabaseUrl);
+    }
     // The buyer's country, picked at checkout (no prefill, no IP guess): GST needs it.
     // Saved as declared_country; the gateway's own country is checked after payment.
     const declaredCountry = cleanCountry(body.country);
@@ -211,9 +364,25 @@ Deno.serve(async (req: Request) => {
       await admin.from("orders").update({ claim_token_hash: await sha256Hex(claimToken) }).eq("id", order.id);
     }
 
+    const amountDue = Math.round((total - creditApplied) * 100) / 100;
+
+    // NOWPayments: the buyer picks a coin and pays on coldd's own screen, which creates the
+    // payment through payAction. Only the amount to invoice is fixed here.
+    if (provider.name === "nowpayments") {
+      const { error: settleErr } = await admin.from("orders")
+        .update({ crypto_settle_amount: amountDue, crypto_settle_currency: "usd" })
+        .eq("id", order.id);
+      if (settleErr) {
+        await admin.from("orders").update({ status: "failed" }).eq("id", order.id);
+        return json({ ok: false, error: "Could not start crypto checkout." }, 500);
+      }
+      const payUrl = `${siteUrl}/checkout/crypto/?order=${order.id}${isGuest ? `&t=${claimToken}` : ""}`;
+      return json({ ok: true, url: payUrl, orderId: order.id });
+    }
+
     const charge = await provider.createCharge({
       orderId: order.id,
-      amountUsd: Math.round((total - creditApplied) * 100) / 100,
+      amountUsd: amountDue,
       description: `coldd order ${String(order.id).slice(0, 8)}`,
       // The success page only ever POLLS the order; it cannot mark it paid.
       returnUrl: `${siteUrl}/success/?provider=crypto&orderId=${order.id}${isGuest ? `&t=${claimToken}` : ""}`,
