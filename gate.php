@@ -116,6 +116,33 @@ function gate_json(int $code, array $body): void {
 
 const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{REQUEST_URI} !^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
 
+// Page files are owner-only while closed, so the web server cannot hand them out by
+// their .html name; gate.php runs as the owner and still reads them.
+function gate_lock_pages(string $root, bool $lock): array {
+    $want = $lock ? 0600 : 0644;
+    $changed = 0; $seen = 0; $skip = '#^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock|\.git|node_modules)(/|$)#';
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+    $first = true;
+    foreach ($it as $f) {
+        if ($f->getFilename() !== 'index.html') continue;
+        $rel = substr($f->getPathname(), strlen($root));
+        if (preg_match($skip, $rel)) continue;
+        $seen++;
+        $p = $f->getPathname();
+        if ((fileperms($p) & 0777) === $want) continue;
+        if (!@chmod($p, $want)) continue;
+        clearstatcache(true, $p);
+        if ($first && $lock) {
+            $first = false;
+            $h = @fopen($p, 'rb');
+            if ($h === false) { @chmod($p, 0644); return ['seen' => $seen, 'changed' => 0, 'error' => 'unreadable']; }
+            fclose($h);
+        }
+        $changed++;
+    }
+    return ['seen' => $seen, 'changed' => $changed];
+}
+
 if (isset($_GET['probe'])) {
     if ($_GET['probe'] === '2') gate_json(200, ['rewrite' => true]);
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') gate_json(405, ['ok' => false]);
@@ -126,15 +153,9 @@ if (isset($_GET['probe'])) {
     if ($before === null || strpos($before, 'gate.php') === false) {
         $wrote = @file_put_contents($ht, ($before !== null ? $before . "\n" : '') . GATE_HTACCESS) !== false;
     }
-    gate_json(200, [
-        'htaccessBefore' => $before === null ? 'missing' : (strpos($before, 'gate.php') !== false ? 'gate' : 'other'),
-        'wrote' => $wrote,
-        'sameDir' => realpath(__DIR__) === realpath($root),
-        'git' => is_dir($root . '/.git'),
-        'store' => gate_dir() !== '' ? (strpos(gate_dir(), '/private') !== false ? 'private' : 'tmp') : 'none',
-        'mode' => gate_mode(),
-        'sapi' => PHP_SAPI,
-    ]);
+    $mode = gate_mode();
+    $pages = gate_lock_pages($root, $mode === 'maintenance');
+    gate_json(200, ['ok' => true, 'wrote' => $wrote, 'mode' => $mode, 'pages' => $pages]);
 }
 
 // POST /gate.php?pass=1 (t=<access token>): staff and testers get a signed pass cookie.
