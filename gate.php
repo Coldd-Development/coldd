@@ -1,0 +1,186 @@
+<?php
+// Serves every page (via .htaccess) and holds it back while the site is in maintenance.
+declare(strict_types=1);
+
+const GATE_SB_URL = 'https://ekinmytmudjwfaqaqswp.supabase.co';
+const GATE_SB_KEY = 'sb_publishable_q5JwjFnMT_0Uhu5rAlAkQA_DEGnhwV7';
+const GATE_COOKIE = 'coldd_gate';
+const GATE_PASS_TTL = 43200;
+const GATE_MODE_TTL = 10;
+const GATE_OPEN_PATHS = '#^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)#';
+
+function gate_dir(): string {
+    static $dir = null;
+    if ($dir !== null) return $dir;
+    $root = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__), '/');
+    foreach ([dirname($root) . '/private', sys_get_temp_dir()] as $d) {
+        if (is_dir($d) && is_writable($d)) { $dir = $d; return $dir; }
+    }
+    $dir = '';
+    return $dir;
+}
+
+function gate_key(): string {
+    $d = gate_dir();
+    if ($d === '') return '';
+    $f = $d . '/coldd-gate.key';
+    $k = @file_get_contents($f);
+    if (is_string($k) && strlen($k) >= 32) return $k;
+    $k = bin2hex(random_bytes(32));
+    $tmp = $f . '.' . bin2hex(random_bytes(4));
+    if (@file_put_contents($tmp, $k) === false) return '';
+    @chmod($tmp, 0600);
+    if (!@rename($tmp, $f)) { @unlink($tmp); }
+    $again = @file_get_contents($f);
+    return (is_string($again) && strlen($again) >= 32) ? $again : '';
+}
+
+function gate_http(string $method, string $path, array $headers, ?string $body = null): ?array {
+    if (!function_exists('curl_init')) return null;
+    $ch = curl_init(GATE_SB_URL . $path);
+    $h = ['apikey: ' . GATE_SB_KEY];
+    foreach ($headers as $x) $h[] = $x;
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_HTTPHEADER => $h,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_TIMEOUT => 4,
+    ]);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+    $out = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    if (!is_string($out)) return null;
+    return ['code' => $code, 'body' => $out];
+}
+
+// Last known mode, refreshed at most every GATE_MODE_TTL seconds.
+function gate_mode(): string {
+    $d = gate_dir();
+    $f = $d !== '' ? $d . '/coldd-gate-mode.json' : '';
+    $cached = null;
+    if ($f !== '') {
+        $raw = @file_get_contents($f);
+        $j = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($j) && isset($j['mode'], $j['at'])) $cached = $j;
+    }
+    if ($cached && (time() - (int)$cached['at']) < GATE_MODE_TTL) return (string)$cached['mode'];
+    $r = gate_http('GET', '/rest/v1/site_status?id=eq.true&select=mode', ['Authorization: Bearer ' . GATE_SB_KEY]);
+    $mode = null;
+    if ($r && $r['code'] === 200) {
+        $rows = json_decode($r['body'], true);
+        if (is_array($rows)) $mode = (isset($rows[0]['mode']) && $rows[0]['mode'] === 'maintenance') ? 'maintenance' : 'open';
+    }
+    if ($mode === null) return $cached ? (string)$cached['mode'] : 'open';
+    if ($f !== '') {
+        $tmp = $f . '.' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmp, json_encode(['mode' => $mode, 'at' => time()])) !== false) {
+            if (!@rename($tmp, $f)) @unlink($tmp);
+        }
+    }
+    return $mode;
+}
+
+function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+function b64u_dec(string $s): string { return (string)base64_decode(strtr($s, '-_', '+/')); }
+
+function gate_pass_ok(): bool {
+    $c = (string)($_COOKIE[GATE_COOKIE] ?? '');
+    if ($c === '' || substr_count($c, '.') !== 1) return false;
+    $key = gate_key();
+    if ($key === '') return false;
+    [$p, $s] = explode('.', $c, 2);
+    if (!hash_equals(b64u(hash_hmac('sha256', $p, $key, true)), $s)) return false;
+    $j = json_decode(b64u_dec($p), true);
+    return is_array($j) && isset($j['e']) && (int)$j['e'] > time();
+}
+
+function gate_set_cookie(string $value, int $maxAge): void {
+    setcookie(GATE_COOKIE, $value, [
+        'expires' => $maxAge > 0 ? time() + $maxAge : time() - 3600,
+        'path' => '/',
+        'secure' => true,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function gate_json(int $code, array $body): void {
+    http_response_code($code);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode($body);
+    exit;
+}
+
+// POST /gate.php?pass=1 (t=<access token>): staff and testers get a signed pass cookie.
+if (isset($_GET['pass']) || isset($_GET['clear'])) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') gate_json(405, ['ok' => false]);
+    if (isset($_GET['clear'])) { gate_set_cookie('', 0); gate_json(200, ['ok' => true]); }
+    $t = (string)($_POST['t'] ?? '');
+    if ($t === '' || strlen($t) > 8192 || substr_count($t, '.') !== 2) gate_json(400, ['ok' => false]);
+    $r = gate_http('POST', '/rest/v1/rpc/site_gate_allowed', ['Authorization: Bearer ' . $t, 'Content-Type: application/json'], '{}');
+    if (!$r || $r['code'] !== 200 || trim($r['body']) !== 'true') { gate_set_cookie('', 0); gate_json(403, ['ok' => false]); }
+    $claims = json_decode(b64u_dec(explode('.', $t)[1]), true);
+    $key = gate_key();
+    if ($key === '') gate_json(500, ['ok' => false]);
+    $exp = time() + GATE_PASS_TTL;
+    $p = b64u((string)json_encode(['u' => (string)($claims['sub'] ?? ''), 'e' => $exp]));
+    gate_set_cookie($p . '.' . b64u(hash_hmac('sha256', $p, $key, true)), GATE_PASS_TTL);
+    gate_json(200, ['ok' => true, 'exp' => $exp]);
+}
+
+$uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
+$path = rawurldecode((string)parse_url($uri, PHP_URL_PATH));
+$root = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__));
+$file = ($root && substr($path, -1) === '/') ? realpath($root . $path . 'index.html') : false;
+if (!$root || !$file || strpos($file, $root . DIRECTORY_SEPARATOR) !== 0 || !is_file($file)) {
+    http_response_code(404);
+    header('Content-Type: text/html; charset=utf-8');
+    $nf = $root ? $root . '/404.html' : '';
+    if ($nf !== '' && is_file($nf)) readfile($nf);
+    exit;
+}
+
+function gate_serve(string $file, bool $private): void {
+    header('Content-Type: text/html; charset=utf-8');
+    header($private ? 'Cache-Control: private, no-store' : 'Cache-Control: no-cache');
+    header('Last-Modified: ' . gmdate('D, d M Y H:i:s', (int)filemtime($file)) . ' GMT');
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
+    readfile($file);
+    exit;
+}
+
+if (preg_match(GATE_OPEN_PATHS, $path)) gate_serve($file, false);
+$mode = gate_mode();
+if ($mode !== 'maintenance') gate_serve($file, false);
+if (gate_pass_ok()) gate_serve($file, true);
+
+// Maintenance screen: only the sign-in pieces of the page, none of its content.
+$html = (string)@file_get_contents($file);
+$pick = function (string $re, string $fallback) use ($html): string {
+    return preg_match($re, $html, $m) ? $m[0] : $fallback;
+};
+$css = $pick('#<link rel="stylesheet" href="/styles\.css[^"]*"\s*/?>#', '<link rel="stylesheet" href="/styles.css?v=20261126v" />');
+$sdk = $pick('#<script src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@[^>]*></script>#', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>');
+$init = $pick('#<script src="/supabase-init\.js[^"]*"></script>#', '<script src="/supabase-init.js?v=20261014d"></script>');
+$sg = $pick('#<script src="/site-gate\.js[^"]*"></script>#', '<script src="/site-gate.js?v=20261008c"></script>');
+
+http_response_code(503);
+header('Retry-After: 600');
+header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: private, no-store');
+header('X-Robots-Tag: noindex');
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
+echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" />'
+    . '<meta name="viewport" content="width=device-width, initial-scale=1" />'
+    . '<meta name="robots" content="noindex" />'
+    . '<title>coldd Development</title><link rel="icon" type="image/png" href="/logo.png" />'
+    . '<script>try{var t=localStorage.getItem("coldd_theme");if(t==="light"||(t==="system"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.setAttribute("data-theme","light");localStorage.setItem("coldd_site_mode","maintenance");}catch(e){}</script>'
+    . $css . '</head><body>' . $sdk . $init
+    . '<script>(function(){var c=window.coldSupabase;if(!c)return;var k="coldd_gate_try",n=Date.now();try{if(n-Number(sessionStorage.getItem(k)||0)<30000)return;}catch(e){}'
+    . 'c.auth.getSession().then(function(r){var s=r&&r.data&&r.data.session;if(!s)return;'
+    . 'return fetch("/gate.php?pass=1",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"t="+encodeURIComponent(s.access_token)}).then(function(x){if(x.ok){try{sessionStorage.setItem(k,String(n));}catch(e){}location.reload();}});'
+    . '}).catch(function(){});})();</script>'
+    . $sg . '</body></html>';
