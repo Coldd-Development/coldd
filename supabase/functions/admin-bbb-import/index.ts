@@ -28,7 +28,12 @@
 //          "Uploaded on" marketplaces are marked live: BuiltByBit for a BuiltByBit link;
 //          BuiltByBit AND ClearlyDev for a ClearlyDev-only link.
 //          A BuiltByBit listing already in bbb_imports is skipped; a title that already exists is
-//          skipped unless force is set.
+//          skipped unless force is set. A full BuiltByBit carousel (cover + 15) means the listing's
+//          description holds every image, so the description images become the gallery;
+//          repeated images (same bytes) are copied once.
+//   fill_images { items: [{ slug, urls? }], dry?, stage? }
+//          Adds the images a product is missing (see the action below).
+//   drop_staged { urls } - removes staged image copies that no product uses.
 //
 // Auth: an admin's session, or the shared x-cron-secret. Secret: BUILTBYBIT_API_TOKEN.
 
@@ -44,7 +49,10 @@ const MAX_ATTEMPTS = 4;
 const BUDGET_MS = 110000;
 const IDS_PER_REQUEST = 50;
 const MAX_ITEMS = 25;
-const MAX_GALLERY = 15;
+const MAX_GALLERY = 60;
+// BuiltByBit's carousel holds the cover plus 15 images. A listing with more puts every image in its
+// description instead, so a full carousel means the description images belong in the gallery too.
+const BBB_CAROUSEL_FULL = 16;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const IMAGE_GAP: Record<string, number> = { builtbybit: 1000, clearlydev: 150 };
 const DEVEX_USD_PER_ROBUX = 0.0038; // same as admin.js
@@ -140,6 +148,24 @@ const fullSize = (u: string) => {
     return x.toString().replace(/\?$/, "");
   } catch { return u; }
 };
+// Images placed in a listing's description (attachments and linked images), smilies and YouTube
+// thumbnails left out.
+function descriptionImages(html: string): string[] {
+  const out: string[] = [];
+  for (const m of String(html ?? "").matchAll(/<img\b[^>]*>/gi)) {
+    const tag = m[0];
+    if (/\bclass="[^"]*\bsmilie\b/i.test(tag)) continue;
+    const src = decodeEntities((tag.match(/\bdata-url="([^"]+)"/i) || tag.match(/\bsrc="([^"]+)"/i) || [])[1] || "");
+    if (!/^https?:\/\//i.test(src) || YT_THUMB.test(src)) continue;
+    out.push(src);
+  }
+  return out;
+}
+// Same bytes = same picture, whatever link it came from (the description often repeats the carousel).
+async function sha256(b: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", b as unknown as BufferSource));
+  return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("");
+}
 function youtubeIds(src: string): string[] {
   const out: string[] = [];
   for (const m of src.matchAll(YT_RE)) if (!out.includes(m[1])) out.push(m[1]);
@@ -210,7 +236,11 @@ function listing(r: Obj) {
   const html = String(r.Description?.html ?? "");
   const carousel: unknown[] = Array.isArray(r.carousel_image_urls) ? r.carousel_image_urls : [];
   const yt = youtubeIds([bbcode, html, ...carousel.filter((u): u is string => typeof u === "string")].join("\n"));
-  const { cover, gallery } = splitImages(r.cover_image_url, carousel);
+  const descImages = descriptionImages(html);
+  const carouselFull = carousel.length >= BBB_CAROUSEL_FULL;
+  // A full carousel: the description holds every image (the carousel ones re-uploaded under other
+  // names, so they would show twice), so the description images ARE the gallery.
+  const { cover, gallery } = splitImages(r.cover_image_url, carouselFull && descImages.length ? descImages : carousel);
   const text = plain(bbcode || html);
   const price = r.ListPrice ? num(r.ListPrice.value) : 0;
   return {
@@ -227,6 +257,8 @@ function listing(r: Obj) {
     robux_price: robuxFor(price),
     cover,
     gallery,
+    carousel_full: carouselFull,
+    description_images: descImages.length,
     youtube: yt,
     video: yt.length ? `https://www.youtube.com/embed/${yt[0]}` : null,
     version: r.LatestVersion?.version_string ?? null,
@@ -258,6 +290,8 @@ function fromClearly(e: Obj) {
     robux_price: robuxFor(price),
     cover,
     gallery,
+    carousel_full: false,
+    description_images: 0,
     youtube: yt,
     video: yt.length ? `https://www.youtube.com/embed/${yt[0]}` : null,
     version: null,
@@ -452,11 +486,16 @@ Deno.serve(async (req: Request) => {
         for (const g of l.gallery.slice(0, MAX_GALLERY)) jobs.push({ sub: "gallery", url: g });
         if (l.gallery.length > MAX_GALLERY) warnings.push(`Only the first ${MAX_GALLERY} of ${l.gallery.length} gallery images were copied`);
         const pending: Array<Promise<{ sub: string; url?: string }>> = [];
+        const seenBytes = new Set<string>();
+        let dupes = 0;
         for (const j of jobs) {
           if (!useCdn) { pending.push(Promise.resolve({ sub: j.sub, url: j.url })); continue; }
           if (overBudget(15000)) { warnings.push("Ran short on time, some images were not copied"); break; }
           try {
             const img = await downloadImage(j.url, host);
+            const h = await sha256(img.bytes);
+            if (seenBytes.has(h)) { dupes++; continue; }
+            seenBytes.add(h);
             pending.push(uploadImage(admin, img, slug, j.sub, userId).then((u) => ({ sub: j.sub, url: u }), (e) => { warnings.push(`${j.sub === "thumbnails" ? "Cover" : "Gallery image"} did not upload: ${(e as Error).message}`); return { sub: j.sub }; }));
           } catch (e) { warnings.push(`${j.sub === "thumbnails" ? "Cover" : "Gallery image"} did not download: ${(e as Error).message}`); }
         }
@@ -464,6 +503,7 @@ Deno.serve(async (req: Request) => {
         let image: string | null = done.find((d) => d.sub === "thumbnails" && d.url)?.url ?? null;
         const gallery = done.filter((d) => d.sub === "gallery" && d.url).map((d) => d.url as string);
         if (!image && gallery.length) { image = gallery.shift()!; warnings.push("No cover, used the first gallery image"); }
+        if (dupes) warnings.push(`${dupes} repeated image${dupes === 1 ? "" : "s"} left out`);
 
         const price = it.price_usd != null ? Math.max(0, num(it.price_usd)) : l.list_price;
         const subcat = String(it.subcat || "").trim() || guessSubcat(String(it.cat), `${title} ${l.tags} ${l.summary}`);
@@ -544,6 +584,95 @@ Deno.serve(async (req: Request) => {
 
     // check_stored: re-checks every product file, add-on file and legal proof file, gently (4 at a time,
     // unknown answers retried). Same checks as the daily file audit, nothing is notified or changed.
+    // fill_images { items: [{ slug, urls? }], dry? } (max 10, run one at a time for big galleries)
+    //   Adds the listing's images a product is missing to the end of its gallery: the BuiltByBit
+    //   listing's gallery (its description images when the carousel is full); or the given urls
+    //   (BuiltByBit links for a product with no bbb_imports row, or a ClearlyDev page's images). An image whose bytes match the cover or a
+    //   gallery image already on the product is never added twice. dry = count only, no writes.
+    //   stage = copy the new images to the CDN and return their links WITHOUT touching the
+    //   gallery: a byte match misses the same picture saved twice (re-uploads, hand-added
+    //   galleries), so the admin compares the pictures, saves the gallery, then drop_staged.
+    // drop_staged { urls } - deletes staged gallery copies no product uses (CDN + ledger row).
+    if (action === "drop_staged") {
+      const prefix = cdnPublicUrl("media/");
+      const urls: string[] = (Array.isArray(body.urls) ? body.urls : []).filter((u: unknown): u is string => typeof u === "string" && u.startsWith(prefix) && u.includes("/gallery/")).slice(0, 200);
+      const { data: prods } = await admin.from("products").select("image, gallery").limit(5000);
+      const used = new Set<string>();
+      for (const p of (prods ?? []) as Obj[]) {
+        if (typeof p.image === "string") used.add(p.image);
+        if (Array.isArray(p.gallery)) for (const g of p.gallery) if (typeof g === "string") used.add(g);
+      }
+      const dropped: string[] = [], kept: string[] = [];
+      for (const u of urls) {
+        if (used.has(u)) { kept.push(u); continue; }
+        const res = await fetch(await cdnSignedUrl("delete", u.slice(cdnPublicUrl("").length)), { method: "POST" }).catch(() => null);
+        if (!res?.ok) { await res?.body?.cancel(); kept.push(u); continue; }
+        await res.body?.cancel();
+        await admin.from("storage_uploads").delete().eq("stored_path", u);
+        dropped.push(u);
+      }
+      return json({ ok: true, dropped: dropped.length, kept });
+    }
+
+    if (action === "fill_images") {
+      const reqItems: Obj[] = (Array.isArray(body.items) ? body.items : []).filter((x: Obj) => x && x.slug).slice(0, 10);
+      if (!reqItems.length) return json({ ok: false, error: "Send items: [{ slug }]." }, 400);
+      const dry = body.dry === true;
+      const stage = !dry && body.stage === true;
+      const { data: rows } = await admin.from("products").select("id, slug, image, gallery").in("slug", reqItems.map((x) => String(x.slug)));
+      const bySlug = new Map<string, Obj>(((rows ?? []) as Obj[]).map((p) => [p.slug, p]));
+      const ridByProduct = new Map<string, number>([...imported].map(([rid, pid]) => [pid, rid]));
+      const needBbb = reqItems.filter((x) => !Array.isArray(x.urls)).map((x) => ridByProduct.get(bySlug.get(String(x.slug))?.id)).filter((n): n is number => !!n);
+      const found = needBbb.length ? await fetchListings(token, needBbb) : new Map<number, Obj>();
+      const results: Obj[] = [];
+      for (const x of reqItems) {
+        const p = bySlug.get(String(x.slug));
+        if (!p) { results.push({ slug: x.slug, ok: false, reason: "No such product" }); continue; }
+        if (overBudget(30000)) { results.push({ slug: p.slug, ok: false, reason: "Out of time, send it again." }); continue; }
+        let urls: string[] = [], host = "builtbybit";
+        if (Array.isArray(x.urls)) { urls = x.urls.filter((u: unknown): u is string => typeof u === "string" && /^https?:\/\//i.test(u)).map(https); host = "clearlydev"; }
+        else {
+          const rid = ridByProduct.get(p.id);
+          const r = rid ? found.get(rid) : null;
+          if (!r) { results.push({ slug: p.slug, ok: false, reason: "No BuiltByBit listing for this product" }); continue; }
+          urls = listing(r).gallery;
+        }
+        const have: string[] = Array.isArray(p.gallery) ? p.gallery.filter((u: unknown): u is string => typeof u === "string") : [];
+        const seen = new Set<string>();
+        let unread = 0;
+        for (const u of [p.image, ...have].filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u))) {
+          try {
+            const res = await fetch(u, { signal: AbortSignal.timeout(25000) });
+            if (!res.ok) { await res.body?.cancel(); unread++; continue; }
+            seen.add(await sha256(new Uint8Array(await res.arrayBuffer())));
+          } catch { unread++; }
+        }
+        if (unread) { results.push({ slug: p.slug, ok: false, reason: `${unread} of the product's own images could not be read, nothing added (could not rule out repeats)` }); continue; }
+        const added: string[] = [], warnings: string[] = [];
+        let dupes = 0;
+        for (const u of urls) {
+          if (overBudget(15000)) { warnings.push("Ran short on time, send it again for the rest"); break; }
+          try {
+            const img = await downloadImage(u, /^https?:\/\/(www\.)?builtbybit\.com\//i.test(u) ? "builtbybit" : host);
+            const h = await sha256(img.bytes);
+            if (seen.has(h)) { dupes++; continue; }
+            seen.add(h);
+            added.push(dry ? u : await uploadImage(admin, img, p.slug, "gallery", userId));
+          } catch (e) { warnings.push(`Image did not copy: ${(e as Error).message}`); }
+        }
+        if (stage) {
+          results.push({ slug: p.slug, ok: true, stage, had: have.length, candidates: urls.length, uploaded: added, repeats_skipped: dupes, warnings });
+          continue;
+        }
+        if (!dry && added.length) {
+          const { error: upErr } = await admin.from("products").update({ gallery: [...have, ...added] }).eq("id", p.id);
+          if (upErr) { results.push({ slug: p.slug, ok: false, reason: "Gallery did not save: " + upErr.message, uploaded: added }); continue; }
+        }
+        results.push({ slug: p.slug, ok: true, dry, had: have.length, candidates: urls.length, added: added.length, repeats_skipped: dupes, gallery_now: have.length + (dry ? 0 : added.length), warnings });
+      }
+      return json({ ok: true, results });
+    }
+
     if (action === "check_stored") {
       const [{ data: prods }, { data: legal }, { data: addons }] = await Promise.all([
         admin.from("products").select("id, slug, storage_path").limit(5000),
