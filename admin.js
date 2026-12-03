@@ -7843,6 +7843,8 @@
   // (reported issues, bugs), not about one product.
   var MP_TASK_TARGETS = MARKETPLACES.concat([{ key: 'site', label: 'coldd.dev' }, { key: 'sitedev', label: 'Site development' }]);
   var SITEDEV_P = { dbId: '', title: 'Site development', image: '', visible: true };
+  // Marketplace listings that have no coldd.dev product (old items to take down).
+  var OFFSITE_P = { dbId: 'offsite', title: 'Not on coldd.dev', image: '', visible: true };
   var MP_LISTINGS = {};   // product db id -> { marketplace key -> status }
   var MP_TASKS = [];      // custom per-product tasks (open and done)
   var MP_FILTER = 'all', MP_KIND = 'all', MP_Q = '';
@@ -7947,6 +7949,7 @@
       var p = prods.filter(function (x) { return x.dbId === t.product_id; })[0];
       if (p) items.push({ kind: 'task', product: p, mk: t.marketplace, text: t.title, taskId: t.id });
       else if (!t.product_id && t.marketplace === 'sitedev') items.push({ kind: 'task', product: SITEDEV_P, mk: 'sitedev', text: t.title, taskId: t.id });
+      else if (!t.product_id) items.push({ kind: 'task', product: OFFSITE_P, mk: t.marketplace, text: t.title, taskId: t.id });
     });
     return items;
   }
