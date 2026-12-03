@@ -126,38 +126,18 @@
   }
 
   /* ---- Loading ---- */
-  function chunks(from, to) { var out = [], s = from; while (s <= to) { var e = add(s, 80); if (e > to) e = to; out.push([s, e]); s = add(e, 1); } return out; }
-  function pageAll(make) {
-    var out = [];
-    function next(lo) { return q(make().range(lo, lo + 999)).then(function (rows) { out = out.concat(rows || []); return rows && rows.length === 1000 ? next(lo + 1000) : out; }); }
-    return next(0);
-  }
-  function soft(p) { return p.then(function (r) { return r.error ? [] : r.data || []; }, function () { return []; }); }
+  // Everything in one request (fin_page_data): the admin page sends about 70 requests when it
+  // opens, and 20 separate Finances requests queued behind them for a database connection.
+  // Resolves with the data, or null when this account may not see Finances.
   function load(force) {
     if (F.loading && !force) return F.loading;
-    var sales = Promise.all(chunks(SALES_FROM, today()).map(function (c) { return q(sb().rpc('fin_sales_daily', { p_from: c[0], p_to: c[1] })); }))
-      .then(function (parts) { return [].concat.apply([], parts); });
-    F.loading = Promise.all([
-      sales,
-      pageAll(function () { return sb().from('fin_fx_rates').select('day, usd_aud').order('day'); }),
-      pageAll(function () { return sb().from('fin_payouts').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false }); }),
-      pageAll(function () { return sb().from('fin_bank_txns').select('*').order('txn_date', { ascending: false }).order('bank_ref'); }),
-      pageAll(function () { return sb().from('fin_manual_sales').select('*').order('sold_on', { ascending: false }); }),
-      pageAll(function () { return sb().from('finance_expenses').select('*').order('spent_on', { ascending: false }).order('created_at', { ascending: false }); }),
-      q(sb().from('finance_expense_categories').select('name').order('name')),
-      q(sb().from('fin_settings').select('*').eq('id', true).maybeSingle()),
-      q(sb().from('finance_settings').select('*').eq('id', true).maybeSingle()),
-      q(sb().from('gst_settings').select('gst_start_date, abn').limit(1).maybeSingle()),
-      q(sb().from('finance_instalments').select('*')),
-      pageAll(function () { return sb().from('finance_weeks').select('*').order('week_ending'); }),
-      soft(sb().from('fin_sync_state').select('*')),
-      soft(sb().from('finance_receipt_inbox').select('id, message_id, account, sent_at, mail_from, subject, vendor, status, expense_id, files, error').in('status', ['waiting', 'unmatched', 'failed']).order('sent_at', { ascending: false }).limit(100)),
-      soft(sb().from('mailbox_poll_state').select('account, login_ok, last_error, last_run_at, last_ok_at'))
-    ]).then(function (r) {
-      if (!r[8]) throw new Error('No tax settings row');
-      var D = { raw: r[0], fxRows: r[1], payouts: r[2], bank: r[3], manual: r[4], exp: r[5], cats: (r[6] || []).map(function (c) { return c.name; }),
-        fs: r[7] || { clearlydev_mor: true, creatorstore_platform_gst: true, unknown_country_is_au: true, bank_rules: [] },
-        ts: r[8], gst: r[9], inst: r[10] || [], weeks: r[11], sync: r[12], inbox: r[13], mail: r[14] };
+    F.loading = q(sb().rpc('fin_page_data', { p_from: SALES_FROM })).then(function (r) {
+      F.access = !!(r && r.allowed);
+      if (!F.access) { F.loading = null; return null; }
+      if (!r.ts) throw new Error('No tax settings row');
+      var D = { raw: r.sales || [], fxRows: r.fx || [], payouts: r.payouts || [], bank: r.bank || [], manual: r.manual || [], exp: r.exp || [], cats: r.cats || [],
+        fs: r.fs || { clearlydev_mor: true, creatorstore_platform_gst: true, unknown_country_is_au: true, bank_rules: [] },
+        ts: r.ts, gst: r.gst, inst: r.inst || [], weeks: r.weeks || [], sync: r.sync || [], inbox: r.inbox || [], mail: r.mail || [] };
       F.D = D; prep(D); F.err = '';
       return D;
     }, function (e) { F.loading = null; F.err = (e && e.message) || 'Could not load'; throw e; });
@@ -417,18 +397,18 @@
     var lock = $('fin2Locked'), body = $('fin2Body'), tools = $('fin2Tools');
     if (!body || !sb() || !window.ADM_UI) return;
     if (!F.built) build();
-    var check = F.access === null ? sb().rpc('finance_allowed').then(function (r) { F.access = !r.error && r.data === true; return F.access; }) : Promise.resolve(F.access);
-    check.then(function (ok) {
+    function show(ok) {
       var navLock = $('admNavFinLock'); if (navLock) navLock.hidden = ok;
-      if (!ok) { lock.hidden = false; body.hidden = true; tools.hidden = true; return; }
-      lock.hidden = true; body.hidden = false; tools.hidden = false;
-      if (!F.D) {
-        $('f2Kpis').innerHTML = '<p class="adm-empty">Loading…</p>';
-        load().then(renderView, function () { $('f2Kpis').innerHTML = '<p class="adm-empty">Could not load finances: ' + esc(F.err) + '</p>'; });
-        return;
-      }
-      renderView();
-    });
+      lock.hidden = ok; body.hidden = !ok; tools.hidden = !ok;
+    }
+    if (F.D) { show(true); renderView(); return; }
+    lock.hidden = true; body.hidden = false; tools.hidden = true;
+    $('f2Main').hidden = false; $('f2SettingsView').hidden = true;
+    $('f2Kpis').innerHTML = '<p class="adm-empty">Loading…</p>';
+    load().then(function (D) {
+      if (!D) { show(false); return; }
+      show(true); renderView();
+    }, function () { $('f2Kpis').innerHTML = '<p class="adm-empty">Could not load finances: ' + esc(F.err) + '</p>'; });
   }
   function renderView() {
     if (!F.D) return;
@@ -1889,4 +1869,7 @@
   }
 
   window.FINANCES = { render: render };
+  // Opened straight on /admin/finances/: ask for the data now, before admin.js sends its own
+  // requests, so it is first in the queue (supabase-js waits for the saved sign-in itself).
+  if (/^\/admin\/finances\/?$/.test(location.pathname) && sb()) load().catch(function () {});
 })();
