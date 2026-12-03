@@ -1,5 +1,6 @@
 <IfModule mod_rewrite.c>
 RewriteEngine On
+RewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]
 RewriteCond %{REQUEST_URI} /$
 RewriteCond %{REQUEST_URI} !^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)
 RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f

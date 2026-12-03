@@ -114,6 +114,29 @@ function gate_json(int $code, array $body): void {
     exit;
 }
 
+const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{REQUEST_URI} !^/(admin|signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
+
+if (isset($_GET['probe'])) {
+    if ($_GET['probe'] === '2') gate_json(200, ['rewrite' => true]);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') gate_json(405, ['ok' => false]);
+    $root = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__), '/');
+    $ht = $root . '/.htaccess';
+    $before = is_file($ht) ? (string)file_get_contents($ht) : null;
+    $wrote = false;
+    if ($before === null || strpos($before, 'gate.php') === false) {
+        $wrote = @file_put_contents($ht, ($before !== null ? $before . "\n" : '') . GATE_HTACCESS) !== false;
+    }
+    gate_json(200, [
+        'htaccessBefore' => $before === null ? 'missing' : (strpos($before, 'gate.php') !== false ? 'gate' : 'other'),
+        'wrote' => $wrote,
+        'sameDir' => realpath(__DIR__) === realpath($root),
+        'git' => is_dir($root . '/.git'),
+        'store' => gate_dir() !== '' ? (strpos(gate_dir(), '/private') !== false ? 'private' : 'tmp') : 'none',
+        'mode' => gate_mode(),
+        'sapi' => PHP_SAPI,
+    ]);
+}
+
 // POST /gate.php?pass=1 (t=<access token>): staff and testers get a signed pass cookie.
 if (isset($_GET['pass']) || isset($_GET['clear'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') gate_json(405, ['ok' => false]);
