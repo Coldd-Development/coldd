@@ -151,6 +151,10 @@
       menu.style.position = 'fixed'; menu.style.right = 'auto'; menu.style.zIndex = '10000';
       menu.hidden = false; wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); openMenu = close;
       place();
+      // Measure again once the page has laid the menu out (the referral dropdown first opened at
+      // the far left until a scroll re-measured it; 2026-12-04).
+      requestAnimationFrame(function () { place(); requestAnimationFrame(place); });
+      setTimeout(place, 160);
       window.addEventListener('scroll', onMove, true);
       window.addEventListener('resize', onMove);
       if (search) { search.value = ''; filter(); setTimeout(function () { search.focus(); }, 0); }

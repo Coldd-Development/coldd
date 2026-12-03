@@ -3313,6 +3313,19 @@
             if (!i.addons.length) delete i.addons;
           }
         });
+        // Bundle lines at the same % are rounded together, like priceItems on the server, so a
+        // bundle comes to exactly its percentage off instead of a few cents over.
+        var byPct = {};
+        list.forEach(function (i) { if (i.bundlePct > 0 && byId[slugOf(i)]) (byPct[i.bundlePct] = byPct[i.bundlePct] || []).push(i); });
+        Object.keys(byPct).forEach(function (k) {
+          var g = byPct[k]; if (g.length < 2) return;
+          var exact = g.map(function (i) { return byId[slugOf(i)].priceNum * (1 - Number(k) / 100); });
+          var cents = exact.map(function (v) { return Math.floor(v * 100 + 1e-7); });
+          var left = Math.round(exact.reduce(function (t, v) { return t + v; }, 0) * 100) - cents.reduce(function (t, c) { return t + c; }, 0);
+          exact.map(function (v, n) { return { n: n, r: v * 100 - cents[n] }; }).sort(function (x, y) { return y.r - x.r; })
+            .forEach(function (o) { if (left > 0) { cents[o.n]++; left--; } });
+          g.forEach(function (i, n) { i.price = cents[n] / 100; });
+        });
         return list;
       };
       var cart = [];
@@ -3560,7 +3573,7 @@
           tiers: SPEND_TIERS,
           thresholdFor: function (t) { return useRobux ? t.minRobux : t.minSubtotal; },
           fmt: function (n) { return useRobux ? ('R$ ' + Math.round(n).toLocaleString('en-US')) : money(n); },
-          fmtThreshold: function (n) { return useRobux ? ('R$ ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : Math.round(n))) : ('$' + Math.round(n)); }
+          fmtThreshold: function (n) { return useRobux ? ('R$ ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : Math.round(n))) : (window.__fiatRound ? window.__fiatRound(n) : '$' + Math.round(n)); }
         });
         box.className = 'cd-tier co-tier' + (res.tier ? ' co-tier-unlocked' : '');
         window.__coldTierLadder.apply(box, res);
@@ -4437,7 +4450,22 @@
             '<a href="' + (p.page || '/shop') + '?cat=' + catSlug + '">' + esc(p.cat) + '</a>';
           if (p.subcat) { var firstSub = p.subcat.split(',')[0]; crumb += '<span>›</span><span class="pd-crumb-cur">' + esc(window.__subcatLabel ? window.__subcatLabel(p.cat, firstSub) : humanize(firstSub)) + '</span>'; }
           else crumb = crumb.replace('<a href="' + (p.page || '/shop') + '?cat=' + catSlug + '">' + esc(p.cat) + '</a>', '<span class="pd-crumb-cur">' + esc(p.cat) + '</span>');
-          if (pdCrumb) pdCrumb.innerHTML = crumb;
+          // A Back button before the trail: back to the previous coldd page when there is one,
+          // otherwise to the product's category in the shop.
+          if (!document.getElementById('pd-back-css')) {
+            var backCss = document.createElement('style'); backCss.id = 'pd-back-css';
+            backCss.textContent = '.pd-back{display:inline-flex;align-items:center;gap:6px;margin-right:6px;padding:5px 12px 5px 9px;border-radius:999px;border:1px solid var(--hairline);background:rgba(255,255,255,.04);color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:color .15s,border-color .15s,background .15s}' +
+              '.pd-back:hover{color:var(--fg);border-color:var(--hairline-strong,rgba(255,255,255,.2));background:rgba(255,255,255,.07)}.pd-back svg{flex:none}';
+            document.head.appendChild(backCss);
+          }
+          var backHref = (p.page || '/shop') + '?cat=' + catSlug;
+          if (pdCrumb) pdCrumb.innerHTML = '<button type="button" class="pd-back" id="pdBack"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Back</span></button>' + crumb;
+          var pdBackBtn = document.getElementById('pdBack');
+          if (pdBackBtn) pdBackBtn.addEventListener('click', function () {
+            var fromHere = false;
+            try { fromHere = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+            if (fromHere && history.length > 1) history.back(); else location.href = backHref;
+          });
 
           if (pdTitle) pdTitle.innerHTML = esc(p.title) + ' <span class="pd-ver">' + version + '</span>';
           if (pdSub) pdSub.textContent = p.desc || '';
@@ -6944,7 +6972,10 @@
         var d = appliedCoupon ? appliedCoupon.discountUsd : 0;
         d += saleEventDiscountUsd();
         var tier = currentSpendTier(sub);
-        if (tier) d += Math.round(sub * (tier.pct / 100) * 100) / 100;
+        // The tier is reached on the whole cart but never takes anything off a resell licence
+        // (spendTierDiscount in _shared/coupon.ts).
+        var tierBase = cart.reduce(function (s, i) { return i.licence === 'resell' || /--resell$/.test(i.id) ? s : s + i.price * i.qty; }, 0);
+        if (tier) d += Math.round(tierBase * (tier.pct / 100) * 100) / 100;
         return Math.min(d, sub);
       }
       // Mirrors create-robux-order's own combination exactly: the coupon
@@ -7016,7 +7047,7 @@
           tiers: SPEND_TIERS,
           thresholdFor: function (t) { return useRobux ? t.minRobux : t.minSubtotal; },
           fmt: function (n) { return useRobux ? ('R$ ' + Math.round(n).toLocaleString('en-US')) : fiatMoney(n); },
-          fmtThreshold: function (n) { return useRobux ? ('R$ ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : Math.round(n))) : ('$' + Math.round(n)); }
+          fmtThreshold: function (n) { return useRobux ? ('R$ ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : Math.round(n))) : (window.__fiatRound ? window.__fiatRound(n) : '$' + Math.round(n)); }
         });
         box.classList.toggle('co-tier-unlocked', !!res.tier);
         window.__coldTierLadder.apply(box, res);
@@ -7055,7 +7086,17 @@
       // buyer see "Includes GST" under the total.
       var coCountrySel = document.getElementById('coCountry');
       var coGstActive = false;
-      var COUNTRY_MSG = 'Choose your country first.';
+      var COUNTRY_MSG = 'Choose your country to continue. It is required.';
+      var coCountryErr = document.getElementById('coCountryErr');
+      // Pressing Place order with no country: scroll to the field, open it, say it is required.
+      function askForCountry() {
+        var field = coCountrySel.closest('.co-country') || coCountrySel.parentNode;
+        if (field) field.classList.add('is-missing');
+        if (coCountryErr) coCountryErr.textContent = COUNTRY_MSG;
+        var cb = coCountrySel.nextElementSibling && coCountrySel.nextElementSibling.querySelector('.csel-btn');
+        try { field.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        setTimeout(function () { if (cb) { cb.focus(); cb.click(); } else coCountrySel.focus(); }, 380);
+      }
       function coCountryValue() { return coCountrySel && coCountrySel.value ? coCountrySel.value : ''; }
       if (coCountrySel && coCountrySel.options.length < 2) {
         var regionNames = null;
@@ -7067,9 +7108,10 @@
           var opt = document.createElement('option'); opt.value = o.c; opt.textContent = o.n; coCountrySel.appendChild(opt);
         });
         coCountrySel.addEventListener('change', function () {
-          var m = document.getElementById('coMsg');
-          if (m && m.textContent === COUNTRY_MSG) { m.className = 'co-msg'; m.textContent = ''; }
-          syncPlaceButtonToCart(); renderTotals();
+          var field = coCountrySel.closest('.co-country');
+          if (field) field.classList.remove('is-missing');
+          if (coCountryErr) coCountryErr.textContent = '';
+          renderTotals();
         });
       }
       if (coCountrySel && window.coldSupabase) {
@@ -7092,9 +7134,6 @@
         if (!cart.length) {
           btn.disabled = true;
           btn.textContent = 'Your cart is empty';
-        } else if (coCountrySel && !coCountryValue()) {
-          btn.disabled = true;
-          btn.textContent = 'Choose your country';
         } else if (btn.textContent === 'Your cart is empty' || btn.textContent === 'Choose your country') {
           btn.disabled = false;
           btn.textContent = 'Place order';
@@ -7185,7 +7224,8 @@
         var saveLine = document.getElementById('coSaveLine');
         if (saveLine) {
           saveLine.hidden = !(saved > 0);
-          set('coSaveLabel', saveParts.length ? 'You save (' + saveParts.join(' + ') + ')' : 'You save');
+          var saveDetail = document.getElementById('coSaveDetail');
+          if (saveDetail) { saveDetail.textContent = saveParts.join(' · '); saveDetail.hidden = !saveParts.length; }
           set('coSaveAmt', '-' + (rr ? 'R$ ' + Math.round(saved).toLocaleString('en-US') : fiatMoney(Math.round(saved * 100) / 100)));
         }
         var discLine = document.getElementById('coDiscLine');
@@ -7341,7 +7381,35 @@
           });
         });
       }
+      // An applied code's discount depends on the cart, so it is checked again (debounced)
+      // every time the cart changes: removing products no longer leaves the old amount, and
+      // adding one keeps the code. A code that stops applying says so and comes off.
+      var couponCartSig = '', couponRecheckTimer = null;
+      function couponSig() { try { return JSON.stringify(cartToItems()); } catch (e) { return ''; } }
+      function recheckCoupon() {
+        if (!appliedCoupon || !window.coldSupabase || !cart.length) return;
+        if (couponSig() === couponCartSig) return;
+        clearTimeout(couponRecheckTimer);
+        couponRecheckTimer = setTimeout(function () {
+          if (!appliedCoupon) return;
+          var code = appliedCoupon.code, asked = couponSig();
+          window.coldSupabase.functions.invoke('validate-coupon', { body: { code: code, items: cartToItems() } }).then(function (res) {
+            if (!appliedCoupon || appliedCoupon.code !== code || asked !== couponSig()) return;
+            var data = res && res.data;
+            couponCartSig = asked;
+            if (data && data.ok) {
+              appliedCoupon.discountUsd = data.discountUsd;
+            } else {
+              appliedCoupon = null;
+              var cm = document.getElementById('coCouponMsg');
+              if (cm) { cm.className = 'co-coupon-msg no'; cm.textContent = (data && data.error) || ('Code "' + code + '" no longer applies to this cart.'); }
+            }
+            renderTotals(); renderTierBanner();
+          }, function () {});
+        }, 300);
+      }
       function render() {
+        recheckCoupon();
         renderItems(); renderTotals(); updateResell();
         renderTierBanner(); renderBundleNudge(); renderCrossSell();
         if (typeof payMethod !== 'undefined' && payMethod === 'robux') renderRobuxPanel();
@@ -7539,6 +7607,7 @@
               if (couponMsg) { couponMsg.className = 'co-coupon-msg no'; couponMsg.textContent = (data && data.error) || 'That code is invalid or no longer active.'; }
             } else {
               appliedCoupon = { code: data.code, discountUsd: data.discountUsd };
+              couponCartSig = couponSig();
               if (couponMsg) { couponMsg.className = 'co-coupon-msg ok'; couponMsg.textContent = data.note ? ('Code "' + data.code + '" applied - ' + data.note) : ('Code "' + data.code + '" applied!'); }
             }
             renderTotals();
@@ -8152,7 +8221,7 @@
             tiers: SPEND_TIERS,
             thresholdFor: function (t) { return useRobux ? t.minRobux : t.minSubtotal; },
             fmt: function (n) { return useRobux ? ('R$ ' + Math.round(n).toLocaleString('en-US')) : fiatMoney(n); },
-            fmtThreshold: function (n) { return useRobux ? ('R$ ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : Math.round(n))) : ('$' + Math.round(n)); }
+            fmtThreshold: function (n) { return useRobux ? ('R$ ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : Math.round(n))) : (window.__fiatRound ? window.__fiatRound(n) : '$' + Math.round(n)); }
           })
         };
       }
@@ -8425,12 +8494,7 @@
 
       if (placeBtn) placeBtn.addEventListener('click', function () {
         if (!cart.length) return;
-        if (coCountrySel && !coCountryValue()) {
-          if (msg) { msg.className = 'co-msg err show'; msg.textContent = COUNTRY_MSG; }
-          var cb = coCountrySel.nextElementSibling && coCountrySel.nextElementSibling.querySelector('.csel-btn');
-          (cb || coCountrySel).focus();
-          return;
-        }
+        if (coCountrySel && !coCountryValue()) { askForCountry(); return; }
         // Card, PayPal and Robux all place an order from this button; they
         // differ only in what happens after. Crypto drives its own panel
         // and never reaches here.

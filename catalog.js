@@ -453,6 +453,13 @@
     window.__fiatCode = function () { return fiatCode; };
     // Units of a currency per 1 USD at the site's display rates (checkout's GST estimate uses AUD).
     window.__fxRate = function (code) { var f = byCode[String(code || '').toUpperCase()]; return f ? f.rate : null; };
+    // A whole-number amount in the shown currency (spend-tier steps: $30 shows as €28 in EUR).
+    window.__fiatRound = function (usd) {
+      var f = byCode[fiatCode] || byCode.USD;
+      var v = Math.round((Number(usd) || 0) * f.rate).toLocaleString('en-US');
+      var sym = f.sym.trim();
+      return sym.length > 1 ? sym + ' ' + v : sym + v;
+    };
 
     const switchEl = document.getElementById('curSwitch');
     const fiatBtn = document.getElementById('curFiat');
