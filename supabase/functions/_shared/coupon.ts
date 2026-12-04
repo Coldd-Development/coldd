@@ -22,6 +22,8 @@ const NONFREE_MIN_ROBUX = 1;
 
 export const RESELL_MULT = 3; // must match app.js's RESELL_MULT and create-checkout-session's
 
+const CROSS_SELL_POOL = 16;
+const CROSS_SELL_MAX = 4;
 export const CROSS_SELL_PCT = 10; // must match app.js's checkout cross-sell offer text
 
 export type CartItem = { slug: string; qty: number; licence?: string; crossSell?: boolean };
@@ -92,6 +94,20 @@ export async function priceItems(
   }
   const bundleFullySatisfied = bundle ? bundle.slugs.every((s) => slugs.includes(s)) : false;
 
+  // The checkout cross-sell discount is only for products the server itself would
+  // offer next to the full-price lines in this cart (top CROSS_SELL_POOL picks, the
+  // client sees 4 of them), and for at most CROSS_SELL_MAX lines. The crossSell flag
+  // comes from the browser, so on its own it could take 10% off any product.
+  const crossSellOk = new Set<string>();
+  if (items.some((i) => i.crossSell)) {
+    const anchors = Array.from(new Set(items.filter((i) => !i.crossSell).map((i) => String(i.slug || "")).filter(Boolean)));
+    if (anchors.length) {
+      const { data: picks } = await admin.rpc("get_checkout_cross_sell", { p_slugs: anchors, p_limit: CROSS_SELL_POOL, p_interest: {}, p_user_id: null });
+      for (const r of (picks ?? []) as { product_slug: string }[]) crossSellOk.add(String(r.product_slug));
+    }
+  }
+  let crossSellLeft = CROSS_SELL_MAX;
+
   // Curated bundles (admin Sales & Discounts > Bundles) apply by themselves:
   // when EVERY product in a live bundle is in the cart, each of its products
   // takes the bundle's percentage - no token, no code. A product in several
@@ -153,7 +169,8 @@ export async function priceItems(
     // still be added, just at full price).
     let unitPrice = baseUnitPrice;
     let isCrossSellDeal = false;
-    if (raw.crossSell && !disallowSales) {
+    if (raw.crossSell && !disallowSales && crossSellOk.has(slug) && crossSellLeft > 0) {
+      crossSellLeft--;
       const discounted = Math.round(baseUnitPrice * (1 - CROSS_SELL_PCT / 100) * 100) / 100;
       const floored = floorUsd > 0 ? Math.max(discounted, floorUsd) : discounted;
       if (floored < baseUnitPrice) { unitPrice = floored; isCrossSellDeal = true; }
