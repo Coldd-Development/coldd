@@ -420,26 +420,26 @@
         </div>
         <div class="free-grid">
           <article class="free-card reveal d1">
-            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/ragdoll-on-death/thumbnails/c31e4b11-image-2024-07-16-202115937.png')"><span class="free-badge">Free</span></div>
+            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/mobile-shift-lock/thumbnails/6681c98f-image-2026-03-02-154609458.png')"><span class="free-badge">Free</span></div>
             <div class="free-body">
-              <h3>Ragdoll on Death</h3>
-              <p>A simple script that ragdolls players when they die.</p>
+              <h3>Mobile Shift Lock</h3>
+              <p>This product allows your mobile/tablet players to enable shift lock.</p>
               <a class="btn btn-ghost free-btn" href="https://discord.gg/coldd" target="_blank" rel="noopener">Join Discord to unlock</a>
             </div>
           </article>
           <article class="free-card reveal d2">
-            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/prestige-imports-dealership/thumbnails/4be919f0-image-2026-02-14t140334-935.png')"><span class="free-badge">Free</span></div>
+            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/draft-mw1a3uzl-cg9nh2/thumbnails/b32fd682-image-2026-11-04-094807318.png')"><span class="free-badge">Free</span></div>
             <div class="free-body">
-              <h3>Prestige Imports Dealership</h3>
-              <p>Modern open-floor building with detailed interior and decorative assets.</p>
+              <h3>Low Poly Treadmill Pack</h3>
+              <p>Pack of 12 low poly treadmills</p>
               <a class="btn btn-ghost free-btn" href="https://discord.gg/coldd" target="_blank" rel="noopener">Join Discord to unlock</a>
             </div>
           </article>
           <article class="free-card reveal d3">
-            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/modern-house-2/thumbnails/f54be7ad-image-2024-08-11-184246297.png')"><span class="free-badge">Free</span></div>
+            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/spin-the-wheel-system/thumbnails/754522f3-image-2026-04-01-190428619.png')"><span class="free-badge">Free</span></div>
             <div class="free-body">
-              <h3>Modern House</h3>
-              <p>Experience realism with our modern house, completed with a furnished interior!</p>
+              <h3>Spin The Wheel System</h3>
+              <p>A modular, animated reward wheel with configurable spins, SFX &amp; more!</p>
               <a class="btn btn-ghost free-btn" href="https://discord.gg/coldd" target="_blank" rel="noopener">Join Discord to unlock</a>
             </div>
           </article>
@@ -664,7 +664,9 @@
       function draw() {
         var list = (window.__CATALOG || []).filter(function (p) { return p && p.title && p.platform === 'Roblox' && !(Number(p.priceNum) > 0); });
         list.sort(function (a, b) { return score(b) - score(a) || weight(b) - weight(a) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
-        var pick = list.slice(0, cards.length);
+        var pinned = ['mobile-shift-lock', 'low-poly-treadmill-pack', 'spin-the-wheel-system'];
+        var pick = pinned.map(function (id) { return list.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);
+        list.forEach(function (p) { if (pick.length < cards.length && pick.indexOf(p) < 0) pick.push(p); });
         var sig = pick.map(function (p) { return p.id; }).join('|');
         if (sig === shown) return;
         shown = sig;
