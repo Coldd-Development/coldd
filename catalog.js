@@ -375,6 +375,14 @@
     window.__price = function (usd) { return (Number(usd) || 0) <= 0 ? 'Free' : window.__money(usd); };
     window.__currencyMode = function () { return mode; };
     window.__fiatCode = function () { return fiatCode; };
+    // A currency chosen on another device (account sync in app.js), keeping that choice's time.
+    window.__setCurrency = function (value, at) {
+      if (value === 'robux') mode = 'robux';
+      else if (byCode[value]) { mode = 'fiat'; fiatCode = value; }
+      else return;
+      apply();
+      try { if (at) localStorage.setItem(KEY + '_at', String(at)); } catch (_) {}
+    };
     window.__fxRate = function (code) { var f = byCode[String(code || '').toUpperCase()]; return f ? f.rate : null; };
     window.__fiatRound = function (usd) {
       var f = byCode[fiatCode] || byCode.USD;
@@ -423,7 +431,7 @@
       moveThumb();
     }
     function apply() {
-      try { localStorage.setItem(KEY, mode === 'robux' ? 'robux' : fiatCode); } catch (_) {}
+      try { localStorage.setItem(KEY, mode === 'robux' ? 'robux' : fiatCode); localStorage.setItem(KEY + '_at', String(Date.now())); } catch (_) {}
       applyStatic(); syncUI();
       window.dispatchEvent(new Event('currencychange'));
     }

@@ -1288,7 +1288,9 @@
         var tiers = (opts.tiers || []).map(function (t) {
           return { pct: t.pct, at: rawThr(t) };
         }).sort(function (a, b) { return a.at - b.at; });
-        if (!(sub > 0) || !tiers.length) return { hidden: true, html: '', tier: null, next: null, gap: 0 };
+        // A cart of only resell licences gets no tier discount, so no ladder; a mixed cart says so.
+        var resellOnly = opts.lines > 0 && opts.resellLines >= opts.lines;
+        if (!(sub > 0) || !tiers.length || resellOnly) return { hidden: true, html: '', tier: null, next: null, gap: 0 };
 
         var reached = 0, tier = null, next = null;
         for (var i = 0; i < tiers.length; i++) { if (sub >= tiers[i].at) { reached = i + 1; tier = tiers[i]; } }
@@ -1321,7 +1323,8 @@
         var html =
           '<div class="co-tier-status' + (tier ? ' unlocked' : '') + '">' + tick + '<span>' + msg + '</span></div>' +
           '<div class="co-tier-meter"><div class="co-tier-fill" style="width:' + fillPct.toFixed(1) + '%"></div></div>' +
-          '<div class="co-tier-scale">' + steps + '</div>';
+          '<div class="co-tier-scale">' + steps + '</div>' +
+          (opts.resellLines > 0 ? '<p class="co-tier-note" style="margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--fg-3)">Resell licences count toward these tiers but are never discounted.</p>' : '');
         return { hidden: false, html: html, tier: tier, next: next, gap: gap };
       }
       function apply(box, res) {
@@ -2731,6 +2734,7 @@
         stampRobux();
         try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) {}
         try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'drawer' } })); } catch (_) {}
+        if (window.__coldAccountSync) window.__coldAccountSync.localChange();
       }
       function reloadCart() {
         try { cart = normalizeCart(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (_) { cart = []; }
@@ -2739,10 +2743,93 @@
       window.addEventListener('coldd:cart-sync', function (e) {
         if (e.detail && e.detail.source === 'drawer') return;
         reloadCart();
+        // A change made by checkout, the success page or the upsell on this device.
+        if (!(e.detail && e.detail.source === 'account') && window.__coldAccountSync) window.__coldAccountSync.localChange();
       });
       window.addEventListener('storage', function (e) {
         if (e.key === KEY || e.key === null) reloadCart();
       });
+
+      // A signed-in buyer's cart and currency follow the account to every device (user_carts,
+      // 2026-12-05: a cart filled on PC was empty on the phone). The first time an account syncs
+      // on a device the two carts are merged; after that the side changed last wins, so taking
+      // something out on one device sticks on the others. Checked again whenever the tab comes back.
+      window.__coldAccountSync = (function () {
+        var SYNC_KEY = 'coldd_cart_sync', CUR_KEY = 'coldd_currency';
+        var uid = null, pushTimer = null, lastPull = 0;
+        function st() { try { return JSON.parse(localStorage.getItem(SYNC_KEY) || 'null') || {}; } catch (e) { return {}; } }
+        function setSt(o) { try { localStorage.setItem(SYNC_KEY, JSON.stringify(o)); } catch (e) {} }
+        function curVal() { try { return localStorage.getItem(CUR_KEY) || ''; } catch (e) { return ''; } }
+        function curAt() { try { return Number(localStorage.getItem(CUR_KEY + '_at')) || 0; } catch (e) { return 0; } }
+        function push() {
+          if (!uid || !window.coldSupabase) return;
+          clearTimeout(pushTimer);
+          pushTimer = setTimeout(function () {
+            var s = st(); if (s.uid !== uid) return;
+            var row = { user_id: uid, items: cart, items_at: new Date(s.at || Date.now()).toISOString(), updated_at: new Date().toISOString() };
+            if (curVal() && curAt()) { row.currency = curVal(); row.currency_at = new Date(curAt()).toISOString(); }
+            window.coldSupabase.from('user_carts').upsert(row, { onConflict: 'user_id' }).then(function () {}, function () {});
+          }, 700);
+        }
+        function localChange() {
+          if (!uid) return;
+          if (st().uid !== uid) return; // not merged on this device yet: pull() does that first
+          setSt({ uid: uid, at: Date.now() });
+          push();
+        }
+        function pull(force) {
+          if (!window.coldSupabase || (!force && Date.now() - lastPull < 5000)) return;
+          lastPull = Date.now();
+          window.coldSupabase.auth.getSession().then(function (r) {
+            var sess = r && r.data && r.data.session;
+            if (!sess) { uid = null; return; }
+            uid = sess.user.id;
+            return window.coldSupabase.from('user_carts').select('items, items_at, currency, currency_at').eq('user_id', uid).maybeSingle().then(function (res) {
+              if (!res || res.error) return;
+              var row = res.data || null, s = st();
+              var items = row && Array.isArray(row.items) ? row.items.filter(function (i) { return i && i.id; }) : [];
+              var serverAt = row && row.items_at ? Date.parse(row.items_at) : 0;
+              var next = null, needPush = false;
+              if (s.uid !== uid) {
+                var have = {};
+                cart.forEach(function (i) { have[i.id] = true; });
+                next = cart.concat(items.filter(function (i) { return !have[i.id]; }));
+                setSt({ uid: uid, at: Date.now() });
+                needPush = true;
+              } else if (serverAt > (s.at || 0)) {
+                next = items;
+                setSt({ uid: uid, at: serverAt });
+              } else if ((s.at || 0) > serverAt) {
+                needPush = true;
+              }
+              if (next && JSON.stringify(next.map(function (i) { return i.id; })) !== JSON.stringify(cart.map(function (i) { return i.id; }))) {
+                cart = normalizeCart(window.__coldRepriceCart ? window.__coldRepriceCart(next) : next);
+                stampRobux();
+                try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {}
+                updateBadge(); renderCart();
+                try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'account' } })); } catch (e) {}
+              }
+              // Currency: the choice made last, on whichever device, wins.
+              var rAt = row && row.currency_at ? Date.parse(row.currency_at) : 0;
+              if (row && row.currency && rAt > curAt() && row.currency !== curVal() && window.__setCurrency) window.__setCurrency(row.currency, rAt);
+              else if (curAt() > rAt && curVal()) needPush = true;
+              if (needPush) push();
+            });
+          }).catch(function () {});
+        }
+        window.addEventListener('currencychange', function () { if (uid && st().uid === uid) push(); });
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pull(); });
+        try {
+          if (window.coldSupabase && window.coldSupabase.auth.onAuthStateChange) {
+            window.coldSupabase.auth.onAuthStateChange(function (ev) {
+              if (ev === 'SIGNED_IN') pull(true);
+              if (ev === 'SIGNED_OUT') uid = null;
+            });
+          }
+        } catch (e) {}
+        setTimeout(function () { pull(true); }, 0);
+        return { pull: pull, localChange: localChange };
+      })();
       function money(n) { return window.__money ? window.__money(n) : ('$' + n); }
       function count() { return cart.reduce(function (s, i) { return s + i.qty; }, 0); }
       function subtotal() { return cart.reduce(function (s, i) { return s + i.price * i.qty; }, 0); }
@@ -2877,6 +2964,7 @@
         var useRobux = (window.__currencyMode && window.__currencyMode() === 'robux') && cart.length > 0;
         var sub = useRobux ? robuxSubtotalWithFallback() : subtotal();
         var res = window.__coldTierLadder.build(sub, {
+          lines: cart.length, resellLines: cart.filter(function (i) { return i.licence === 'resell' || /--resell$/.test(String(i.id)); }).length,
           tiers: SPEND_TIERS,
           thresholdFor: function (t) { return useRobux ? t.minRobux : t.minSubtotal; },
           fmt: function (n) { return useRobux ? ('R$ ' + Math.round(n).toLocaleString('en-US')) : money(n); },
@@ -5803,6 +5891,7 @@
         var useRobux = robuxPricing() && cart.length > 0;
         var sub = useRobux ? robuxSubtotalRaw() : subtotal();
         var res = window.__coldTierLadder.build(sub, {
+          lines: cart.length, resellLines: cart.filter(function (i) { return i.licence === 'resell' || /--resell$/.test(String(i.id)); }).length,
           tiers: SPEND_TIERS,
           thresholdFor: function (t) { return useRobux ? t.minRobux : t.minSubtotal; },
           fmt: function (n) { return useRobux ? ('R$ ' + Math.round(n).toLocaleString('en-US')) : fiatMoney(n); },
@@ -6727,6 +6816,7 @@
           useRobux: useRobux,
           sub: sub,
           res: window.__coldTierLadder.build(sub, {
+          lines: cart.length, resellLines: cart.filter(function (i) { return i.licence === 'resell' || /--resell$/.test(String(i.id)); }).length,
             tiers: SPEND_TIERS,
             thresholdFor: function (t) { return useRobux ? t.minRobux : t.minSubtotal; },
             fmt: function (n) { return useRobux ? ('R$ ' + Math.round(n).toLocaleString('en-US')) : fiatMoney(n); },
