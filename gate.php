@@ -225,7 +225,10 @@ $uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
 $path = rawurldecode((string)parse_url($uri, PHP_URL_PATH));
 $root = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__));
 $file = ($root && substr($path, -1) === '/') ? realpath($root . $path . 'index.html') : false;
-if (!$root || !$file || strpos($file, $root . DIRECTORY_SEPARATOR) !== 0 || !is_file($file)) {
+// The rules below match on $path, so it must name the very folder of the file served:
+// "/signin/../shop/" would otherwise pass as a sign-in page and serve the shop.
+$dir = $file ? str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen((string)$root), -strlen('index.html'))) : '';
+if (!$root || !$file || strpos($file, $root . DIRECTORY_SEPARATOR) !== 0 || !is_file($file) || $dir !== $path) {
     http_response_code(404);
     header('Content-Type: text/html; charset=utf-8');
     $nf = $root ? $root . '/404.html' : '';
