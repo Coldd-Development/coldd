@@ -420,26 +420,26 @@
         </div>
         <div class="free-grid">
           <article class="free-card reveal d1">
-            <div class="free-thumb" style="background-image:url('/scripts.jpg')"><span class="free-badge">Free</span></div>
+            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/ragdoll-on-death/thumbnails/c31e4b11-image-2024-07-16-202115937.png')"><span class="free-badge">Free</span></div>
             <div class="free-body">
-              <h3>Combat HUD Lite</h3>
-              <p>A stripped-down build of our Combat HUD: health, ammo, and hitmarkers, drop-in ready.</p>
+              <h3>Ragdoll on Death</h3>
+              <p>A simple script that ragdolls players when they die.</p>
               <a class="btn btn-ghost free-btn" href="https://discord.gg/coldd" target="_blank" rel="noopener">Join Discord to unlock</a>
             </div>
           </article>
           <article class="free-card reveal d2">
-            <div class="free-thumb" style="background-image:url('/builds.jpg')"><span class="free-badge">Free</span></div>
+            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/prestige-imports-dealership/thumbnails/4be919f0-image-2026-02-14t140334-935.png')"><span class="free-badge">Free</span></div>
             <div class="free-body">
-              <h3>Starter Spawn</h3>
-              <p>A clean, neutral lobby spawn to get a new game off the ground in minutes.</p>
+              <h3>Prestige Imports Dealership</h3>
+              <p>Modern open-floor building with detailed interior and decorative assets.</p>
               <a class="btn btn-ghost free-btn" href="https://discord.gg/coldd" target="_blank" rel="noopener">Join Discord to unlock</a>
             </div>
           </article>
           <article class="free-card reveal d3">
-            <div class="free-thumb" style="background-image:url('/products.jpg')"><span class="free-badge">Free</span></div>
+            <div class="free-thumb" style="background-image:url('https://cdn.coldd.dev/media/modern-house-2/thumbnails/f54be7ad-image-2024-08-11-184246297.png')"><span class="free-badge">Free</span></div>
             <div class="free-body">
-              <h3>UI Sound Pack</h3>
-              <p>20 clicks, hovers, and ambient cues we use in our own builds. Royalty-free.</p>
+              <h3>Modern House</h3>
+              <p>Experience realism with our modern house, completed with a furnished interior!</p>
               <a class="btn btn-ghost free-btn" href="https://discord.gg/coldd" target="_blank" rel="noopener">Join Discord to unlock</a>
             </div>
           </article>
@@ -651,6 +651,41 @@
           totalEl.textContent = !robux ? window.__money(subtotal) : (rbxKnown ? 'R$ ' + Math.round(rbx).toLocaleString('en-US') : '');
         }
       } catch (e) {}
+    })();
+  </script>
+  <script>
+    (function () {
+      var section = document.querySelector('.free-section');
+      var cards = Array.prototype.slice.call(document.querySelectorAll('.free-section .free-card'));
+      if (!section || !cards.length) return;
+      var shown = '';
+      function score(p) { var d = window.__DEMAND && window.__DEMAND[p.id]; return d && d.score != null ? Number(d.score) : -1; }
+      function weight(p) { return (Number(p.rating) || 0) * (Number(p.reviews) || 0); }
+      function draw() {
+        var list = (window.__CATALOG || []).filter(function (p) { return p && p.title && p.platform === 'Roblox' && !(Number(p.priceNum) > 0); });
+        list.sort(function (a, b) { return score(b) - score(a) || weight(b) - weight(a) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
+        var pick = list.slice(0, cards.length);
+        var sig = pick.map(function (p) { return p.id; }).join('|');
+        if (sig === shown) return;
+        shown = sig;
+        section.style.display = pick.length ? '' : 'none';
+        cards.forEach(function (card, i) {
+          var p = pick[i];
+          card.style.display = p ? '' : 'none';
+          if (!p) return;
+          card.setAttribute('data-id', p.id);
+          var thumb = card.querySelector('.free-thumb'), h = card.querySelector('h3'), d = card.querySelector('.free-body p');
+          if (thumb) thumb.style.backgroundImage = 'url("' + String(p.image || '/banner.jpg').replace(/["\\\n]/g, encodeURIComponent) + '")';
+          if (h) h.textContent = p.title;
+          if (d) d.textContent = p.desc || '';
+        });
+      }
+      var waited = 0;
+      (function ready() {
+        if (!window.__CATALOG_OK) { if (++waited < 200) setTimeout(ready, 150); return; }
+        if (window.__DEMAND) draw(); else setTimeout(draw, 4000);
+      })();
+      document.addEventListener('coldd:demand-ready', function () { if (window.__CATALOG_OK) draw(); });
     })();
   </script>
 </body>
