@@ -100,8 +100,15 @@ export default {
     if (!id) return fetch(request);
 
     // /product/<slug> has no file on the static origin, so fetch the shell;
-    // a plain /product(/) request fetches itself.
-    var originResponse = await fetch(prodPath ? (ORIGIN + '/product/') : request);
+    // a plain /product(/) request fetches itself. The shell fetch is a new
+    // request, so it carries the visitor's cookies: while the site is in
+    // maintenance the origin only serves pages to holders of the coldd_gate
+    // pass, and without the cookie staff and testers got the maintenance
+    // screen on every product page.
+    var shellHeaders = new Headers();
+    var cookie = request.headers.get('cookie');
+    if (cookie) shellHeaders.set('cookie', cookie);
+    var originResponse = await fetch(prodPath ? new Request(ORIGIN + '/product/', { headers: shellHeaders }) : request);
     var contentType = originResponse.headers.get('content-type') || '';
     if (!contentType.includes('text/html') || !originResponse.ok) return originResponse;
 

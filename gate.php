@@ -348,8 +348,11 @@ echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" />'
     . '<title>coldd Development</title><link rel="icon" type="image/png" href="/logo.png" />'
     . '<script>try{var t=localStorage.getItem("coldd_theme");if(t==="light"||(t==="system"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.setAttribute("data-theme","light");localStorage.setItem("coldd_site_mode","maintenance");}catch(e){}</script>'
     . $css . '</head><body>' . $sdk . $init
-    . '<script>(function(){var c=window.coldSupabase;if(!c)return;var k="coldd_gate_try",n=Date.now();try{if(n-Number(sessionStorage.getItem(k)||0)<30000)return;}catch(e){}'
+    . '<script>(function(){var c=window.coldSupabase;if(!c)return;var k="coldd_gate_try",n=Date.now();var pm=location.pathname.match(/^\/product\/([^\/]+)\/?$/);'
+    . 'if(!pm){try{if(n-Number(sessionStorage.getItem(k)||0)<30000)return;}catch(e){}}'
     . 'c.auth.getSession().then(function(r){var s=r&&r.data&&r.data.session;if(!s)return;'
-    . 'return fetch("/gate.php?pass=1",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"t="+encodeURIComponent(s.access_token)}).then(function(x){if(x.ok){try{sessionStorage.setItem(k,String(n));}catch(e){}location.reload();}});'
+    . 'return fetch("/gate.php?pass=1",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"t="+encodeURIComponent(s.access_token)}).then(function(x){if(!x.ok)return;'
+    . 'if(pm){var id;try{id=encodeURIComponent(decodeURIComponent(pm[1]));}catch(e){id=encodeURIComponent(pm[1]);}var q=location.search.replace(/^\?/,"");location.replace("/product/?id="+id+(q?"&"+q:"")+location.hash);return;}'
+    . 'try{sessionStorage.setItem(k,String(n));}catch(e){}location.reload();});'
     . '}).catch(function(){});})();</script>'
     . $sg . '</body></html>';
