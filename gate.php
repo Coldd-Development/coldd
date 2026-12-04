@@ -2,6 +2,11 @@
 // Serves every page (via .htaccess) and holds it back while the site is in maintenance.
 declare(strict_types=1);
 
+header('X-Frame-Options: SAMEORIGIN');
+header("Content-Security-Policy: frame-ancestors 'self'");
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+
 const GATE_SB_URL = 'https://ekinmytmudjwfaqaqswp.supabase.co';
 const GATE_SB_KEY = 'sb_publishable_q5JwjFnMT_0Uhu5rAlAkQA_DEGnhwV7';
 const GATE_COOKIE = 'coldd_gate';
@@ -70,9 +75,12 @@ function gate_mode(): string {
     $mode = null;
     if ($r && $r['code'] === 200) {
         $rows = json_decode($r['body'], true);
-        if (is_array($rows)) $mode = (isset($rows[0]['mode']) && $rows[0]['mode'] === 'maintenance') ? 'maintenance' : 'open';
+        $m = is_array($rows) && isset($rows[0]['mode']) ? $rows[0]['mode'] : null;
+        if ($m === 'open' || $m === 'maintenance') $mode = $m;
     }
-    if ($mode === null) return $cached ? (string)$cached['mode'] : 'open';
+    // Only an explicit "open" opens the site: a failed or empty lookup keeps the last
+    // known mode, or stays closed when there is none.
+    if ($mode === null) return $cached ? (string)$cached['mode'] : 'maintenance';
     if ($f !== '') {
         $tmp = $f . '.' . bin2hex(random_bytes(4));
         if (@file_put_contents($tmp, json_encode(['mode' => $mode, 'at' => time()])) !== false) {
@@ -123,10 +131,17 @@ const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^
 // Page files are owner-only while closed, so the web server cannot hand them out by
 // their .html name; gate.php runs as the owner and still reads them.
 // A fresh copy renamed over the page: new inode, so nginx drops any handle it kept open.
+// A file the deploy is still writing is left for the next pass (its mode is unchanged, so
+// it is retried): copying it mid-write would rename an old or cut-off page over the new one.
 function gate_set_mode(string $p, int $want): bool {
     $tmp = dirname($p) . '/.gate-' . bin2hex(random_bytes(4)) . '.tmp';
-    $mt = (int)filemtime($p);
+    clearstatcache(true, $p);
+    $mt = (int)@filemtime($p);
+    $sz = (int)@filesize($p);
+    if ($mt === 0 || time() - $mt < 5) return false;
     if (!@copy($p, $tmp)) return false;
+    clearstatcache(true, $p);
+    if ((int)@filemtime($p) !== $mt || (int)@filesize($p) !== $sz || (int)@filesize($tmp) !== $sz) { @unlink($tmp); return false; }
     @chmod($tmp, $want);
     @touch($tmp, $mt);
     if (!@rename($tmp, $p)) { @unlink($tmp); return false; }
@@ -169,6 +184,10 @@ function gate_lock_pages(string $root, bool $lock, bool $renew = false): array {
 if (isset($_GET['probe'])) {
     if ($_GET['probe'] === '2') gate_json(200, ['rewrite' => true]);
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') gate_json(405, ['ok' => false]);
+    if (!gate_admin_ok()) gate_json(403, ['ok' => false]);
+    $d = gate_dir();
+    $lk = $d !== '' ? @fopen($d . '/coldd-gate-lock.lock', 'c') : false;
+    if ($lk === false || !flock($lk, LOCK_EX | LOCK_NB)) gate_json(409, ['ok' => false, 'busy' => true]);
     $root = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__), '/');
     $ht = $root . '/.htaccess';
     $before = is_file($ht) ? (string)file_get_contents($ht) : null;
@@ -187,6 +206,8 @@ if (isset($_GET['pass']) || isset($_GET['clear'])) {
     if (isset($_GET['clear'])) { gate_set_cookie('', 0); gate_json(200, ['ok' => true]); }
     $t = (string)($_POST['t'] ?? '');
     if ($t === '' || strlen($t) > 8192 || substr_count($t, '.') !== 2) gate_json(400, ['ok' => false]);
+    $pre = json_decode(b64u_dec(explode('.', $t)[1]), true);
+    if (!is_array($pre) || (int)($pre['exp'] ?? 0) <= time() || (string)($pre['sub'] ?? '') === '') gate_json(400, ['ok' => false]);
     $ra = gate_http('POST', '/rest/v1/rpc/is_admin', ['Authorization: Bearer ' . $t, 'Content-Type: application/json'], '{}');
     $isAdmin = $ra && $ra['code'] === 200 && trim($ra['body']) === 'true';
     if (!$isAdmin) {
