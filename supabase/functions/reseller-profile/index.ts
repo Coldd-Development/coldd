@@ -38,6 +38,17 @@ function json(body: unknown, status = 200) {
 
 type ResellItem = { id: string; product_id: string; product_slug: string; title: string; orders: { id: string; created_at: string } };
 
+
+// Selling links are drawn as links in the admin: only http(s), never javascript: or data:.
+// A bare "builtbybit.com/..." gets https:// in front.
+function safeLink(raw: string): string {
+  const s = raw.trim().slice(0, 500);
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return "";
+  return "https://" + s.replace(/^\/+/, "");
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
 
@@ -114,7 +125,7 @@ Deno.serve(async (req: Request) => {
       const locations = (Array.isArray(body.sellingLocations) ? body.sellingLocations : [])
         .map((l: { platform?: unknown; url?: unknown }) => ({
           platform: String(l && l.platform || "").trim().slice(0, 120),
-          url: String(l && l.url || "").trim().slice(0, 500),
+          url: safeLink(String(l && l.url || "")),
         }))
         .filter((l: { platform: string; url: string }) => l.platform && l.url);
       if (!locations.length) {

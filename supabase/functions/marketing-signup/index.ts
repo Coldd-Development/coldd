@@ -151,16 +151,22 @@ Deno.serve(async (req: Request) => {
     // The discount is a POPUP-only incentive. The signup checkbox and the
     // checkout box are consent-only now - they record the opt-in (and
     // resurrect it if the address had unsubscribed) but mint no code.
+    // Anyone can call this with any address, so only the signed-in owner of the
+    // address may bring back one that unsubscribed, and only they learn whether it
+    // was already on the list. A stranger's address that is not on the list yet is
+    // added as before (the first email carries the unsubscribe link).
     if (source !== "popup") {
+      const ownsEmail = !!userId && userEmail === email;
+      if (existing && !ownsEmail) return json({ ok: true, code: null });
       await admin.from("marketing_optins").upsert({
         email,
-        user_id: userId,
+        user_id: ownsEmail ? userId : null,
         source,
         subscribed_at: new Date().toISOString(),
         unsubscribed_at: null,
       });
-      await syncPromotions();
-      return json({ ok: true, code: null, alreadySubscribed: !!existing });
+      if (ownsEmail) await syncPromotions();
+      return json({ ok: true, code: null, alreadySubscribed: ownsEmail ? !!existing : false });
     }
 
     // Popup path. First: does this visitor own the email?
@@ -170,7 +176,7 @@ Deno.serve(async (req: Request) => {
       owned = !!prof?.email_verified;
     }
     if (!owned) {
-      const typed = String(body.verifyCode || "").replace(/D/g, "");
+      const typed = String(body.verifyCode || "").replace(/\D/g, "");
       const { data: pending } = await admin.from("marketing_email_codes").select("*").eq("email", email).maybeSingle();
       if (!typed) {
         // Send (or resend) the 6-digit code to the address.

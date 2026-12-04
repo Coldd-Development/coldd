@@ -44,11 +44,29 @@ Deno.serve(async (req: Request) => {
     if (!sessionId) return json({ ok: true });
 
     // Keep only the small known shape of each cart line so this endpoint cannot be used to store arbitrary blobs.
-    const items = Array.isArray(body.items) ? body.items.slice(0, 50).map((i: Record<string, unknown>) => ({
-      id: String(i?.id ?? "").slice(0, 120), title: String(i?.title ?? "").slice(0, 200), price: Number(i?.price) || 0,
-      image: String(i?.image ?? "").slice(0, 500), tag: String(i?.tag ?? "").slice(0, 60), licence: String(i?.licence ?? "").slice(0, 20), qty: Math.max(1, Math.min(20, Number(i?.qty) || 1)),
+    const rawItems = Array.isArray(body.items) ? body.items.slice(0, 50).map((i: Record<string, unknown>) => ({
+      id: String(i?.id ?? "").slice(0, 120), tag: String(i?.tag ?? "").slice(0, 60), licence: String(i?.licence ?? "").slice(0, 20), qty: Math.max(1, Math.min(20, Number(i?.qty) || 1)),
     })) : [];
-    const valueUsd = Math.max(0, Number(body.valueUsd) || 0);
+    // Titles, prices and pictures come from the catalogue, never from the request: the
+    // abandoned-cart emails print them, so a hand-made cart could otherwise put any
+    // text into an email sent from coldd.
+    const baseSlug = (id: string) => id.replace(/--(addons|resell|bundle|crosssell)$/, "");
+    const slugs = Array.from(new Set(rawItems.map((i: { id: string }) => baseSlug(i.id)).filter(Boolean)));
+    const { data: prods } = slugs.length
+      ? await admin.from("products").select("slug, title, price_usd, resell_price_usd, image").in("slug", slugs).eq("is_active", true)
+      : { data: [] };
+    // deno-lint-ignore no-explicit-any
+    const bySlug = new Map<string, any>((prods ?? []).map((p: { slug: string }) => [p.slug, p]));
+    const items = rawItems
+      .map((i: { id: string; tag: string; licence: string; qty: number }) => {
+        const p = bySlug.get(baseSlug(i.id));
+        if (!p) return null;
+        const resell = i.licence === "resell";
+        const price = resell ? (Number(p.resell_price_usd) || Math.round(Number(p.price_usd) * 3)) : Number(p.price_usd) || 0;
+        return { id: i.id, title: String(p.title || "").slice(0, 200) + (resell ? " (Resell licence)" : ""), price, image: String(p.image || "").slice(0, 500), tag: i.tag, licence: i.licence, qty: i.qty };
+      })
+      .filter(Boolean) as { price: number; qty: number }[];
+    const valueUsd = Math.round(items.reduce((s, i) => s + i.price * i.qty, 0) * 100) / 100;
 
     let userId: string | null = null;
     let email: string | null = null;

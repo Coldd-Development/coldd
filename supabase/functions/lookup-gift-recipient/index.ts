@@ -80,7 +80,7 @@ Deno.serve(async (req: Request) => {
     const { data: profile } = await admin
       .from("profiles")
       .select("id, username, email")
-      .ilike("email", query)
+      .ilike("email", query.replace(/[\\%_]/g, "\\$&"))
       .maybeSingle();
 
     if (!profile) return json({ ok: true, found: false });

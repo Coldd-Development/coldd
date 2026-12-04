@@ -41,7 +41,9 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const sessionId = String(body.sessionId || "").slice(0, 64);
-    const path = String(body.path || "").slice(0, 200);
+    const rawPath = String(body.path || "").slice(0, 200);
+    // Paths are drawn as links in the admin's analytics: an on-site path only.
+    const path = /^\/(?![\/\\])/.test(rawPath) ? rawPath : "/";
     const visitorId = String(body.visitorId || "").slice(0, 64) || null;
     if (!sessionId) return json({ ok: true });
 
