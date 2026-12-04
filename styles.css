@@ -2386,6 +2386,8 @@ body.auth-page { min-height: 100vh; min-height: 100dvh; }
 .csel-opt.active { background: rgba(255,255,255,0.06); color: #fff; }
 .csel-tick { flex: 0 0 auto; color: var(--accent); opacity: 0; }
 .csel-opt.active .csel-tick { opacity: 1; }
+html[data-theme="light"] .csel-opt.active { background: rgba(21, 22, 27, 0.06); color: var(--fg); }
+@media (hover: hover) and (pointer: fine) { html[data-theme="light"] .csel-opt:hover { background: rgba(21, 22, 27, 0.06); color: var(--fg); } }
 /* In auth-style forms (contact page) the custom select matches the taller,
    softer, 16px input treatment those fields use. */
 .auth-field .csel-btn { min-height: 46px; padding: 0 15px; border-radius: 16px; font-size: 16px;
