@@ -16,7 +16,7 @@ import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCom
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
 import { paypalToken, paypalFetch, money, approveLink, paypalEnv } from "../_shared/paypal.ts";
-import { isSiteInMaintenance } from "../_shared/maintenance.ts";
+import { isSiteInMaintenance, testPaymentsBlocked } from "../_shared/maintenance.ts";
 import { genClaimToken, sha256Hex } from "../_shared/order_access.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
@@ -76,6 +76,9 @@ Deno.serve(async (req: Request) => {
         isStaff = !!profile?.is_admin;
       }
       if (!isStaff) return json({ ok: false, error: "coldd is temporarily down for maintenance. Please check back shortly." }, 503);
+    }
+    if (paypalEnv() !== "live" && await testPaymentsBlocked(admin, user?.id)) {
+      return json({ ok: false, error: "PayPal checkout is not open yet." }, 503);
     }
 
     // Items flagged addonOnly are add-ons for a product the buyer already owns: no product line to price.

@@ -27,3 +27,18 @@ export async function isSiteInMaintenance(admin: any, userId?: string | null): P
   }
   return true;
 }
+
+// A payment provider still on test keys (Stripe sk_test_, PayPal sandbox, RelayPay
+// sandbox) marks a fake payment as paid, and a paid order unlocks the real files.
+// Until the live keys are in, only staff and allowlisted testers may start such an order.
+// deno-lint-ignore no-explicit-any
+export async function testPaymentsBlocked(admin: any, userId?: string | null): Promise<boolean> {
+  if (!userId) return true;
+  const [{ data: profile }, { data: status }] = await Promise.all([
+    admin.from("profiles").select("is_admin").eq("id", userId).maybeSingle(),
+    admin.from("site_status").select("maintenance_allow_user_ids").eq("id", true).maybeSingle(),
+  ]);
+  if (profile?.is_admin) return false;
+  const allow = status?.maintenance_allow_user_ids;
+  return !(Array.isArray(allow) && allow.includes(userId));
+}

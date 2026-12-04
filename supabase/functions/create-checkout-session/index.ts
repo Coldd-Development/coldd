@@ -36,7 +36,7 @@ import Stripe from "https://esm.sh/stripe@17?target=deno";
 import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount } from "../_shared/coupon.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
-import { isSiteInMaintenance } from "../_shared/maintenance.ts";
+import { isSiteInMaintenance, testPaymentsBlocked } from "../_shared/maintenance.ts";
 import { genClaimToken, sha256Hex } from "../_shared/order_access.ts";
 import { usdTo } from "../_shared/fx.ts";
 import { priceAddons, insertOrderAddons, addonLineName } from "../_shared/addons.ts";
@@ -150,6 +150,9 @@ Deno.serve(async (req: Request) => {
         isStaff = !!profile?.is_admin;
       }
       if (!isStaff) return json({ ok: false, error: "coldd is temporarily down for maintenance. Please check back shortly." }, 503);
+    }
+    if (!/^(sk|rk)_live_/.test(Deno.env.get("STRIPE_SECRET_KEY") ?? "") && await testPaymentsBlocked(admin, user?.id)) {
+      return json({ ok: false, error: "Card checkout is not open yet." }, 503);
     }
 
     // Items flagged addonOnly are add-ons for a product the buyer already owns: no product line to price.

@@ -18,8 +18,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount } from "../_shared/coupon.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
-import { activeProvider, npCoins, npCreatePayment, npGetPayment, npMinUsd } from "../_shared/crypto.ts";
-import { isSiteInMaintenance } from "../_shared/maintenance.ts";
+import { activeProvider, cryptoIsTest, npCoins, npCreatePayment, npGetPayment, npMinUsd } from "../_shared/crypto.ts";
+import { isSiteInMaintenance, testPaymentsBlocked } from "../_shared/maintenance.ts";
 import { genClaimToken, sha256Hex, verifyOrderAccess } from "../_shared/order_access.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
@@ -226,6 +226,9 @@ Deno.serve(async (req: Request) => {
         isStaff = !!profile?.is_admin;
       }
       if (!isStaff) return json({ ok: false, error: "coldd is temporarily down for maintenance. Please check back shortly." }, 503);
+    }
+    if (cryptoIsTest() && await testPaymentsBlocked(admin, user?.id)) {
+      return json({ ok: false, error: "Crypto checkout is not open yet." }, 503);
     }
 
     // Items flagged addonOnly are add-ons for a product the buyer already owns: no product line to price.

@@ -478,3 +478,10 @@ export function activeProvider(): CryptoProvider {
       return nowPayments;
   }
 }
+
+// True when crypto checkout would settle against a sandbox (no real money moves).
+export function cryptoIsTest(): boolean {
+  const name = (Deno.env.get("CRYPTO_PROVIDER") ?? "nowpayments").trim().toLowerCase();
+  if (name !== "relaypay") return false;
+  return (Deno.env.get("RELAYPAY_ENV") ?? "sandbox").trim().toLowerCase() !== "production";
+}
