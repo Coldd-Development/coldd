@@ -29,6 +29,49 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261126v" />
+  <style id="pdZoomCss">
+    .pd-main { cursor: zoom-in; }
+    .pd-zoom-btn { position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 38px; height: 38px; padding: 0;
+      display: flex; align-items: center; justify-content: center; color: #fff; cursor: zoom-in;
+      border-radius: 50%; border: 1px solid var(--hairline); background: var(--ink-60);
+      transition: background .15s var(--ease), border-color .15s var(--ease); }
+    @media (hover: hover) and (pointer: fine) { .pd-zoom-btn:hover { background: var(--ink-75); border-color: var(--hairline-strong); } }
+    .pz { --pz-x: 76px; --pz-y: 68px; position: fixed; inset: 0; z-index: 100010; background: rgba(6, 7, 9, 0.97);
+      opacity: 0; transition: opacity .2s ease; overscroll-behavior: contain; touch-action: none; }
+    .pz[hidden] { display: none; }
+    .pz.open { opacity: 1; }
+    .pz-stage { position: absolute; inset: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      touch-action: none; transform: scale(0.97); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+    .pz.open .pz-stage { transform: none; }
+    .pz-img { display: block; max-width: calc(100% - 2 * var(--pz-x)); max-height: calc(100% - 2 * var(--pz-y));
+      border-radius: 10px; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none;
+      transform-origin: center center; will-change: transform; cursor: zoom-in;
+      transition: transform .28s cubic-bezier(.2, .8, .2, 1), border-radius .2s ease; }
+    .pz.zoomed .pz-img { cursor: grab; border-radius: 0; }
+    .pz.dragging .pz-img { cursor: grabbing; }
+    .pz.live .pz-img { transition: none; }
+    .pz-btn { position: absolute; z-index: 2; width: 42px; height: 42px; padding: 0; display: flex; align-items: center; justify-content: center;
+      color: #fff; cursor: pointer; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(22, 23, 28, 0.78);
+      transition: background .15s ease, border-color .15s ease; }
+    .pz-btn[hidden] { display: none; }
+    @media (hover: hover) and (pointer: fine) { .pz-btn:hover { background: rgba(40, 42, 50, 0.92); border-color: rgba(255, 255, 255, 0.26); } }
+    .pz-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .pz-close { top: 14px; right: 14px; }
+    .pz-zoom { top: 14px; right: 66px; }
+    .pz-prev { left: 16px; top: 50%; margin-top: -21px; }
+    .pz-next { right: 16px; top: 50%; margin-top: -21px; }
+    .pz-nav::after { content: ""; display: block; width: 20px; height: 20px; background-color: #fff;
+      -webkit-mask: var(--ico-arrow-r) center / 20px no-repeat; mask: var(--ico-arrow-r) center / 20px no-repeat; }
+    .pz-prev::after { -webkit-mask-image: var(--ico-arrow-l); mask-image: var(--ico-arrow-l); }
+    .pz-count { position: absolute; top: 25px; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
+      font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.78); font-variant-numeric: tabular-nums; }
+    @media (max-width: 700px) {
+      .pz { --pz-x: 0px; --pz-y: 64px; }
+      .pz-img { border-radius: 0; }
+      .pz-prev, .pz-next { top: auto; bottom: 16px; margin-top: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .pz, .pz-stage, .pz-img { transition: none; } }
+  </style>
   <!-- ld:start -->
   <script type="application/ld+json" id="ld-product">{"@context":"https://schema.org","@type":"Product","name":"Slash Orb Combat VFX","description":"Highly detailed & cheap combat VFX","image":["https://cdn.coldd.dev/media/draft-muyw54li-gcd69y/thumbnails/d3c9f92e-ezgif-5ef92de224a75486-1.gif"],"sku":"slash-orb-combat-vfx","category":"Animations & VFX","brand":{"@type":"Brand","name":"coldd Development"},"offers":{"@type":"Offer","url":"https://coldd.dev/product/slash-orb-combat-vfx","price":"1.99","priceCurrency":"USD","availability":"https://schema.org/InStock","itemCondition":"https://schema.org/NewCondition","seller":{"@type":"Organization","name":"coldd Development"}}}</script>
   <script type="application/ld+json" id="ld-crumbs">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://coldd.dev/"},{"@type":"ListItem","position":2,"name":"Roblox","item":"https://coldd.dev/shop"},{"@type":"ListItem","position":3,"name":"Animations & VFX","item":"https://coldd.dev/shop?cat=animations-vfx"},{"@type":"ListItem","position":4,"name":"Slash Orb Combat VFX","item":"https://coldd.dev/product/slash-orb-combat-vfx"}]}</script>
@@ -431,6 +474,218 @@
           totalEl.textContent = !robux ? window.__money(subtotal) : (rbxKnown ? 'R$ ' + Math.round(rbx).toLocaleString('en-US') : '');
         }
       } catch (e) {}
+    })();
+  </script>
+  <script>
+    (function () {
+      var main = document.querySelector('.pd-main'), pdImg = document.getElementById('pdImg');
+      if (!main || !pdImg) return;
+      var P = {
+        full: 'M120-120v-320h80v184l504-504H520v-80h320v320h-80v-184L256-200h184v80H120Z',
+        close: 'm256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z',
+        zin: 'M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Zm-40-60v-80h-80v-80h80v-80h80v80h80v80h-80v80h-80Z',
+        zout: 'M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400ZM280-540v-80h200v80H280Z'
+      };
+      function icon(d, n) { return '<svg viewBox="0 -960 960 960" width="' + n + '" height="' + n + '" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+      var openBtn = document.createElement('button');
+      openBtn.type = 'button'; openBtn.className = 'pd-zoom-btn'; openBtn.setAttribute('aria-label', 'View full size');
+      openBtn.innerHTML = icon(P.full, 18);
+      main.appendChild(openBtn);
+      var box = document.createElement('div');
+      box.className = 'pz'; box.hidden = true;
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer');
+      box.innerHTML = '<div class="pz-stage"><img class="pz-img" alt="" draggable="false" /></div><span class="pz-count"></span>' +
+        '<button type="button" class="pz-btn pz-zoom" aria-label="Zoom in">' + icon(P.zin, 22) + '</button>' +
+        '<button type="button" class="pz-btn pz-close" aria-label="Close">' + icon(P.close, 22) + '</button>' +
+        '<button type="button" class="pz-btn pz-nav pz-prev" aria-label="Previous image"></button>' +
+        '<button type="button" class="pz-btn pz-nav pz-next" aria-label="Next image"></button>';
+      document.body.appendChild(box);
+      var stage = box.querySelector('.pz-stage'), img = box.querySelector('.pz-img'), count = box.querySelector('.pz-count');
+      var zoomBtn = box.querySelector('.pz-zoom'), closeBtn = box.querySelector('.pz-close');
+      var prevBtn = box.querySelector('.pz-prev'), nextBtn = box.querySelector('.pz-next');
+      var list = [], idx = 0, s = 1, tx = 0, ty = 0, zoomed = false, lastFocus = null, oldOverflow = '', wheelT = 0;
+      var pts = {}, start = null, moved = false, pinch = null;
+
+      function sources() {
+        var out = [];
+        document.querySelectorAll('#pdThumbs .pd-thumb[data-src]').forEach(function (t) { out.push(t.getAttribute('data-src')); });
+        if (!out.length) {
+          var one = pdImg.__gv && pdImg.__gv.gif ? pdImg.__gv.gif : (pdImg.getAttribute('src') || '');
+          if (one && one.indexOf('data:') !== 0) out.push(one);
+        }
+        return out;
+      }
+      function activeIndex() {
+        var a = document.querySelector('#pdThumbs .pd-thumb.active');
+        var i = a ? list.indexOf(a.getAttribute('data-src')) : 0;
+        return i < 0 ? 0 : i;
+      }
+      function fitW() { return img.offsetWidth || 1; }
+      function maxScale() { return Math.min(6, Math.max(3, (img.naturalWidth || 0) / fitW() * 1.5)); }
+      function tapScale() { return Math.min(4, Math.max(2.5, (img.naturalWidth || 0) / fitW())); }
+      function apply() {
+        var mx = Math.max(0, (img.offsetWidth * s - stage.clientWidth) / 2);
+        var my = Math.max(0, (img.offsetHeight * s - stage.clientHeight) / 2);
+        tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty));
+        img.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + s + ')';
+        var z = s > 1.01;
+        if (z !== zoomed) {
+          zoomed = z;
+          box.classList.toggle('zoomed', z);
+          zoomBtn.setAttribute('aria-label', z ? 'Zoom out' : 'Zoom in');
+          zoomBtn.innerHTML = icon(z ? P.zout : P.zin, 22);
+        }
+      }
+      function rel(cx, cy) { var r = stage.getBoundingClientRect(); return { x: cx - r.left - r.width / 2, y: cy - r.top - r.height / 2 }; }
+      function zoomAt(ns, cx, cy) {
+        ns = Math.max(1, Math.min(maxScale(), ns));
+        var q = rel(cx, cy);
+        tx = q.x - (q.x - tx) * ns / s; ty = q.y - (q.y - ty) * ns / s; s = ns;
+        if (s < 1.01) { s = 1; tx = 0; ty = 0; }
+        apply();
+      }
+      function zoomCenter(ns) { var r = stage.getBoundingClientRect(); zoomAt(ns, r.left + r.width / 2, r.top + r.height / 2); }
+      function reset() { s = 1; tx = 0; ty = 0; apply(); }
+      function show(i) {
+        if (!list.length) return;
+        idx = (i + list.length) % list.length;
+        box.classList.add('live');
+        reset();
+        img.alt = pdImg.alt || '';
+        img.src = list[idx];
+        count.textContent = list.length > 1 ? (idx + 1) + ' / ' + list.length : '';
+        prevBtn.hidden = nextBtn.hidden = list.length < 2;
+        [idx - 1, idx + 1].forEach(function (j) { if (list.length > 1) { var pre = new Image(); pre.src = list[(j + list.length) % list.length]; } });
+        void img.offsetWidth;
+        setTimeout(function () { if (!start && !pinch) box.classList.remove('live'); }, 30);
+      }
+      function open() {
+        list = sources();
+        if (!list.length || !box.hidden) return;
+        lastFocus = document.activeElement;
+        oldOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = 'hidden';
+        box.hidden = false;
+        show(activeIndex());
+        void box.offsetWidth;
+        box.classList.add('open');
+        try { closeBtn.focus({ preventScroll: true }); } catch (e) {}
+      }
+      function close() {
+        if (box.hidden) return;
+        box.classList.remove('open');
+        document.documentElement.style.overflow = oldOverflow;
+        var cur = list[idx];
+        document.querySelectorAll('#pdThumbs .pd-thumb[data-src]').forEach(function (t) {
+          if (t.getAttribute('data-src') === cur && !t.classList.contains('active')) t.click();
+        });
+        pts = {}; start = null; pinch = null;
+        setTimeout(function () { if (!box.classList.contains('open')) { box.hidden = true; img.removeAttribute('src'); } }, 220);
+        if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) {} }
+      }
+
+      main.addEventListener('click', function (e) { if (e.target.closest('.pd-img-nav')) return; open(); });
+      closeBtn.addEventListener('click', close);
+      prevBtn.addEventListener('click', function () { show(idx - 1); });
+      nextBtn.addEventListener('click', function () { show(idx + 1); });
+      zoomBtn.addEventListener('click', function () { if (s > 1.01) reset(); else zoomCenter(tapScale()); });
+      img.addEventListener('load', function () { if (!box.hidden) apply(); });
+      window.addEventListener('resize', function () { if (!box.hidden) apply(); });
+
+      stage.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        box.classList.add('live');
+        var k = e.ctrlKey ? 0.01 : (e.deltaMode === 1 ? 0.05 : 0.0022);
+        zoomAt(s * Math.exp(-e.deltaY * k), e.clientX, e.clientY);
+        clearTimeout(wheelT);
+        wheelT = setTimeout(function () { box.classList.remove('live'); }, 160);
+      }, { passive: false });
+
+      function two() { var ids = Object.keys(pts); return ids.length >= 2 ? [pts[ids[0]], pts[ids[1]]] : null; }
+      stage.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        var ab = two();
+        if (ab) {
+          var m = rel((ab[0].x + ab[1].x) / 2, (ab[0].y + ab[1].y) / 2);
+          pinch = { d: Math.hypot(ab[0].x - ab[1].x, ab[0].y - ab[1].y) || 1, s: s, ux: (m.x - tx) / s, uy: (m.y - ty) / s };
+          moved = true;
+        } else {
+          start = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, onImg: e.target === img };
+          moved = false;
+        }
+        box.classList.add('live');
+      });
+      stage.addEventListener('pointermove', function (e) {
+        if (!pts[e.pointerId]) return;
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        var ab = two();
+        if (ab && pinch) {
+          var d = Math.hypot(ab[0].x - ab[1].x, ab[0].y - ab[1].y) || 1;
+          var m = rel((ab[0].x + ab[1].x) / 2, (ab[0].y + ab[1].y) / 2);
+          s = Math.max(1, Math.min(maxScale(), pinch.s * d / pinch.d));
+          tx = m.x - pinch.ux * s; ty = m.y - pinch.uy * s;
+          apply();
+          return;
+        }
+        if (!start) return;
+        var dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+        if (!moved) return;
+        if (s > 1.01) {
+          box.classList.add('dragging');
+          tx = start.tx + dx; ty = start.ty + dy;
+          apply();
+        } else if (e.pointerType !== 'mouse' && list.length > 1) {
+          img.style.transform = 'translate(' + dx + 'px, 0px)';
+        }
+      });
+      function release(e) {
+        if (!pts[e.pointerId]) return;
+        delete pts[e.pointerId];
+        var ids = Object.keys(pts);
+        if (ids.length === 1) {
+          var p = pts[ids[0]];
+          pinch = null;
+          start = { x: p.x, y: p.y, tx: tx, ty: ty, onImg: true };
+          moved = true;
+          return;
+        }
+        if (ids.length) return;
+        box.classList.remove('live', 'dragging');
+        if (pinch) { pinch = null; start = null; if (s < 1.05) reset(); return; }
+        if (!start) return;
+        var dx = e.clientX - start.x, dy = e.clientY - start.y, onImg = start.onImg;
+        start = null;
+        if (!moved && e.type === 'pointerup') {
+          if (s > 1.01) reset();
+          else if (onImg) zoomAt(tapScale(), e.clientX, e.clientY);
+          else close();
+          return;
+        }
+        if (s <= 1.01 && e.pointerType !== 'mouse' && list.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) { show(idx + (dx < 0 ? 1 : -1)); return; }
+        if (s <= 1.01) apply();
+      }
+      stage.addEventListener('pointerup', release);
+      stage.addEventListener('pointercancel', release);
+
+      document.addEventListener('keydown', function (e) {
+        if (box.hidden) return;
+        var k = e.key;
+        if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+        else if (k === 'ArrowLeft' && list.length > 1) { e.preventDefault(); show(idx - 1); }
+        else if (k === 'ArrowRight' && list.length > 1) { e.preventDefault(); show(idx + 1); }
+        else if (k === '+' || k === '=') { e.preventDefault(); zoomCenter(s * 1.5); }
+        else if (k === '-' || k === '_') { e.preventDefault(); zoomCenter(s / 1.5); }
+        else if (k === '0') { e.preventDefault(); reset(); }
+        else if (k === 'Tab') {
+          var f = [zoomBtn, closeBtn, prevBtn, nextBtn].filter(function (b) { return !b.hidden; });
+          var at = f.indexOf(document.activeElement);
+          e.preventDefault();
+          f[(at + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+        }
+      }, true);
     })();
   </script>
 </body>
