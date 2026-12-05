@@ -13305,7 +13305,7 @@
 
   /* ---- Expense log ---- */
   var finCatPick = null, finPayPick = null, finFilterDD = null;
-  var FIN_PAY = ['Debit Card', 'PayPal', 'Wise', 'Coinbase', 'Bank Transfer'];
+  var FIN_PAY = ['Debit Card', 'PayPal', 'Wise', 'Coinbase', 'Kraken', 'Bank Transfer'];
   var FIN_RCPT_BUCKET = 'finance-receipts';
   var FIN_CLIP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
   // Past values first (most used), then the presets, for the "Paid to" and "Reason" boxes.

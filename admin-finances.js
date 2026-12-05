@@ -38,7 +38,7 @@
   var CATS = ['Developer payment', 'Licence purchase', 'Giveaway payout', 'Refunds', 'AI tools', 'Software subscriptions', 'Utility subscriptions', 'Marketing', 'Robux purchases', 'Fees'];
   var COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0ca30c', '#9085e9', '#e66767', '#4fb3c8', '#a8a35a', '#b07cc6', '#7f8c99'];
   var AUTO = { 'Platform fees': '#a8a35a', 'Currency conversion': '#4fb3c8', 'Withdrawal fees': '#b07cc6' };
-  var PAY = ['Debit Card', 'PayPal', 'Wise', 'Coinbase', 'Bank Transfer'];
+  var PAY = ['Debit Card', 'PayPal', 'Wise', 'Coinbase', 'Kraken', 'Bank Transfer'];
   var WEEK_FIELDS = ['tcg_revenue', 'tcg_expenses', 'other_income', 'other_withheld'];
   var CHEV = '<svg class="adm-dd-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
   var CLIP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
