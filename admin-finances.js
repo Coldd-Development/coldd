@@ -913,8 +913,8 @@
     (presets || []).forEach(function (p) { if (!out.some(function (o) { return o.toLowerCase() === p.toLowerCase(); })) out.push(p); });
     return out;
   }
-  function comboHtml(id, value, placeholder) {
-    return '<div class="adm-fin-combo" id="' + id + '"><input type="text" class="adm-input" maxlength="80" autocomplete="off" spellcheck="false" placeholder="' + esc(placeholder) + '" value="' + esc(value || '') + '" />' +
+  function comboHtml(id, value, placeholder, max) {
+    return '<div class="adm-fin-combo" id="' + id + '"><input type="text" class="adm-input" maxlength="' + (max || 80) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(placeholder) + '" value="' + esc(value || '') + '" />' +
       '<div class="adm-fin-combo-menu" role="listbox" hidden></div></div>';
   }
   // A text box with suggestions: pick someone paid before, or keep typing to add someone new.
@@ -1271,7 +1271,7 @@
     if (F.editId && !e) F.editId = null;
     var keep = F.form && F.form.key === (e ? e.id : 'new') && $('f2ExpAmt');
     var prev = keep ? { date: $('f2ExpDate').value, amt: $('f2ExpAmt').value, gst: $('f2ExpGst').checked, cat: F.catPick ? F.catPick.get() : '', vendor: $('f2ExpVendor').querySelector('input').value,
-      pay: F.payPick ? F.payPick.get() : '', note: $('f2ExpNote').value, notes: $('f2ExpNotes').value, prod: F.prodDD ? F.prodDD.getValue() : '' } : null;
+      pay: F.payPick ? F.payPick.get() : '', note: $('f2ExpNote').querySelector('input').value, notes: $('f2ExpNotes').value, prod: F.prodDD ? F.prodDD.getValue() : '' } : null;
     var src = prev ? null : e || pre || null;
     formState(e);
     var gstOn = prev ? prev.gst : !!(src && src.gst_aud != null && num(src.gst_aud) > 0);
@@ -1284,7 +1284,7 @@
         '<div class="adm-field"><span>Paid to</span>' + comboHtml('f2ExpVendor', prev ? prev.vendor : src && src.vendor, 'Search or add') + '</div>' +
         '<div class="adm-field"><span>Payment processor</span>' + pickHtml('f2ExpPay', 'Payment processor') + '</div>' +
         '<div class="adm-field"><span>Associated product</span>' + ddHtml('f2ExpProd', 'Associated product') + '</div>' +
-        '<label class="adm-field adm-fin-span2"><span>Reason</span><input type="text" maxlength="300" class="adm-input" id="f2ExpNote" placeholder="e.g. Thumbnails for Catch a Fish" value="' + esc(prev ? prev.note : src && src.note || '') + '" /></label>' +
+        '<div class="adm-field adm-fin-span2"><span>Reason</span>' + comboHtml('f2ExpNote', prev ? prev.note : src && src.note, 'Search or add', 300) + '</div>' +
         '<label class="adm-field adm-fin-span2"><span>Notes</span><textarea class="adm-input adm-fin-notes" id="f2ExpNotes" maxlength="1000" rows="4" placeholder="Anything else worth keeping">' + esc(prev ? prev.notes : src && src.notes || '') + '</textarea></label>' +
         '<div class="adm-field adm-fin-span2"><span>Receipts</span><div class="adm-fin-rcpt-zone" id="f2RcptZone"><div class="adm-fin-rcpt-list" id="f2Rcpts"></div>' +
           '<label class="adm-fin-rcpt-add">' + CLIP + '<span>Add receipt</span><input type="file" id="f2ExpFiles" accept="image/*,application/pdf" multiple hidden /></label>' +
@@ -1296,6 +1296,7 @@
     F.payPick = pick($('f2ExpPay'), { options: function () { return used('payment_method', PAY).filter(function (p) { return PAY.indexOf(p) >= 0; }).concat(used('payment_method').filter(function (p) { return PAY.indexOf(p) < 0; })); },
       value: prev ? prev.pay : src ? src.payment_method || '' : 'Debit Card', placeholder: 'Choose' });
     combo($('f2ExpVendor'), function () { return used('vendor'); }, 'No one paid yet: type a name');
+    combo($('f2ExpNote'), function () { return used('note'); }, 'No reasons yet: type one');
     F.prodDD = U().makeDropdown($('f2ExpProd'), { placeholder: 'None', searchable: true });
     var prods = U().allProducts ? U().allProducts() || [] : [];
     F.prodDD.setOptions([{ value: '', label: 'None' }].concat(prods.filter(function (p) { return p.dbId; }).slice().sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); })
@@ -1313,7 +1314,7 @@
     var st = F.form, D = F.D;
     var date = $('f2ExpDate').value, amt = inNum($('f2ExpAmt').value), cat = F.catPick ? F.catPick.get() : '';
     var vendor = $('f2ExpVendor').querySelector('input').value.trim() || null, pay = (F.payPick ? F.payPick.get() : '') || null;
-    var note = $('f2ExpNote').value.trim() || null, notes = $('f2ExpNotes').value.trim() || null;
+    var note = $('f2ExpNote').querySelector('input').value.trim() || null, notes = $('f2ExpNotes').value.trim() || null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Pick a date.', false); return; }
     if (!(amt > 0)) { toast('Enter an amount above zero.', false); return; }
     if (st && st.uploading) { toast('Wait for the receipt to finish uploading.', false); return; }

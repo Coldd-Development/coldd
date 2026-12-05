@@ -13308,7 +13308,7 @@
   var FIN_PAY = ['Debit Card', 'PayPal', 'Wise', 'Coinbase', 'Bank Transfer'];
   var FIN_RCPT_BUCKET = 'finance-receipts';
   var FIN_CLIP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
-  // Past values first (most used), then the presets, for the "Paid to" box.
+  // Past values first (most used), then the presets, for the "Paid to" and "Reason" boxes.
   function finUsed(field, presets) {
     var count = {};
     FIN.expenses.forEach(function (e) { var v = String(e[field] || '').trim(); if (v) count[v] = (count[v] || 0) + 1; });
@@ -13316,8 +13316,8 @@
     (presets || []).forEach(function (p) { if (!out.some(function (o) { return o.toLowerCase() === p.toLowerCase(); })) out.push(p); });
     return out;
   }
-  function finComboHtml(id, value, placeholder) {
-    return '<div class="adm-fin-combo" id="' + id + '"><input type="text" class="adm-input" maxlength="80" autocomplete="off" spellcheck="false" placeholder="' + esc(placeholder) + '" value="' + esc(value || '') + '" />' +
+  function finComboHtml(id, value, placeholder, max) {
+    return '<div class="adm-fin-combo" id="' + id + '"><input type="text" class="adm-input" maxlength="' + (max || 80) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(placeholder) + '" value="' + esc(value || '') + '" />' +
       '<div class="adm-fin-combo-menu" role="listbox" hidden></div></div>';
   }
   // A text box with suggestions: pick someone paid before, or keep typing to add someone new.
@@ -13686,7 +13686,7 @@
     var e = FIN.editId ? FIN.expenses.filter(function (x) { return x.id === FIN.editId; })[0] : null;
     if (FIN.editId && !e) FIN.editId = null;
     var keep = FIN.form && FIN.form.key === (e ? e.id : 'new') && $('admFinExpAmt');
-    var prev = keep ? { date: $('admFinExpDate').value, amt: $('admFinExpAmt').value, cat: finCatPick ? finCatPick.get() : '', vendor: $('admFinExpVendor').querySelector('input').value, pay: finPayPick ? finPayPick.get() : '', note: $('admFinExpNote').value, notes: $('admFinExpNotes').value, prod: finProdDD ? finProdDD.getValue() : '' } : null;
+    var prev = keep ? { date: $('admFinExpDate').value, amt: $('admFinExpAmt').value, cat: finCatPick ? finCatPick.get() : '', vendor: $('admFinExpVendor').querySelector('input').value, pay: finPayPick ? finPayPick.get() : '', note: $('admFinExpNote').querySelector('input').value, notes: $('admFinExpNotes').value, prod: finProdDD ? finProdDD.getValue() : '' } : null;
     finFormState(e);
     box.innerHTML = (e ? '<p class="adm-fin-editing">Editing the ' + esc(finM(e.amount)) + ' expense from ' + esc(finLong(e.spent_on)) + '</p>' : '') +
       '<div class="adm-fin-form adm-fin-form4">' +
@@ -13696,7 +13696,7 @@
         '<div class="adm-field"><span>Paid to</span>' + finComboHtml('admFinExpVendor', prev ? prev.vendor : e && e.vendor, 'Search or add') + '</div>' +
         '<div class="adm-field"><span>Payment processor</span>' + finPickHtml('admFinExpPay', 'Payment processor') + '</div>' +
         '<div class="adm-field"><span>Associated product</span><div class="adm-dd adm-dd-inline adm-fin-pick" id="admFinExpProd"><button type="button" class="adm-dd-btn" aria-haspopup="listbox" aria-expanded="false"><span class="adm-dd-val"></span>' + FIN_DD_CHEV + '</button><div class="adm-dd-menu" role="listbox" aria-label="Associated product" hidden></div></div></div>' +
-        '<label class="adm-field adm-fin-span2"><span>Reason</span><input type="text" maxlength="300" class="adm-input" id="admFinExpNote" placeholder="e.g. Thumbnails for Catch a Fish" value="' + esc(prev ? prev.note : e && e.note || '') + '" /></label>' +
+        '<div class="adm-field adm-fin-span2"><span>Reason</span>' + finComboHtml('admFinExpNote', prev ? prev.note : e && e.note, 'Search or add', 300) + '</div>' +
         '<label class="adm-field adm-fin-span2"><span>Notes</span><textarea class="adm-input adm-fin-notes" id="admFinExpNotes" maxlength="1000" rows="4" placeholder="Anything else worth keeping">' + esc(prev ? prev.notes : e && e.notes || '') + '</textarea></label>' +
         '<div class="adm-field adm-fin-span2"><span>Receipts</span><div class="adm-fin-rcpt-zone" id="admFinRcptZone"><div class="adm-fin-rcpt-list" id="admFinRcpts"></div>' +
           '<label class="adm-fin-rcpt-add">' + FIN_CLIP + '<span>Add receipt</span><input type="file" id="admFinExpFiles" accept="image/*,application/pdf" multiple hidden /></label>' +
@@ -13707,6 +13707,7 @@
     finCatPick = finPick($('admFinExpCat'), { options: finAllCats, value: prev ? prev.cat : e ? e.category : '', placeholder: 'Choose a category' });
     finPayPick = finPick($('admFinExpPay'), { options: function () { return finUsed('payment_method', FIN_PAY).filter(function (p) { return FIN_PAY.indexOf(p) >= 0; }).concat(finUsed('payment_method').filter(function (p) { return FIN_PAY.indexOf(p) < 0; })); }, value: prev ? prev.pay : e ? e.payment_method || '' : 'Debit Card', placeholder: 'Choose' });
     finCombo($('admFinExpVendor'), function () { return finUsed('vendor'); }, 'No one paid yet: type a name');
+    finCombo($('admFinExpNote'), function () { return finUsed('note'); }, 'No reasons yet: type one');
     finProdDD = makeDropdown($('admFinExpProd'), { placeholder: 'None', searchable: true });
     finProdDD.setOptions([{ value: '', label: 'None' }].concat(allProducts().filter(function (p) { return p.dbId; }).slice().sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); })
       .map(function (p) { return { value: p.dbId, label: p.title }; })), prev ? prev.prod : (e && e.product_id) || '');
@@ -13723,7 +13724,7 @@
     var st = FIN.form;
     var date = $('admFinExpDate').value, amt = finNum($('admFinExpAmt').value), cat = finCatPick ? finCatPick.get() : '';
     var vendor = $('admFinExpVendor').querySelector('input').value.trim() || null, pay = (finPayPick ? finPayPick.get() : '') || null;
-    var note = $('admFinExpNote').value.trim() || null, notes = $('admFinExpNotes').value.trim() || null;
+    var note = $('admFinExpNote').querySelector('input').value.trim() || null, notes = $('admFinExpNotes').value.trim() || null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { admToast('Pick a date.', false); return; }
     if (!(amt > 0)) { admToast('Enter an amount above zero.', false); return; }
     if (st && st.uploading) { admToast('Wait for the receipt to finish uploading.', false); return; }
