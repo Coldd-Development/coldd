@@ -2143,6 +2143,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/r6-parkour-animation-pack</loc>
+    <lastmod>2026-11-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/steal-an-egg-ui-pack</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
@@ -2761,12 +2767,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/r6-parkour-animation-pack</loc>
-    <lastmod>2026-11-07</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/tic-tac-toe-system</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
@@ -3019,14 +3019,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/medieval-ui-pack</loc>
-    <lastmod>2026-12-03</lastmod>
+    <loc>https://coldd.dev/product/500-anime-combat-vfx-asset-pack</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/500-anime-combat-vfx-asset-pack</loc>
-    <lastmod>2026-12-02</lastmod>
+    <loc>https://coldd.dev/product/medieval-ui-pack</loc>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
