@@ -278,7 +278,7 @@ if (preg_match('#^/admin(/|$)#', $path)) {
     $pk = function (string $re, string $fallback) use ($html): string { return preg_match($re, $html, $m) ? $m[0] : $fallback; };
     $css = $pk('#<link rel="stylesheet" href="/styles\.css[^"]*"\s*/?>#', '<link rel="stylesheet" href="/styles.css?v=20261205csel" />');
     $sdk = $pk('#<script src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@[^>]*></script>#', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>');
-    $init = $pk('#<script src="/supabase-init\.js[^"]*"></script>#', '<script src="/supabase-init.js?v=20261014d"></script>');
+    $init = $pk('#<script src="/supabase-init\.js[^"]*"></script>#', '<script src="/supabase-init.js?v=20261208sec"></script>');
     http_response_code(403);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: private, no-store');
@@ -336,7 +336,7 @@ $pick = function (string $re, string $fallback) use ($html): string {
 };
 $css = $pick('#<link rel="stylesheet" href="/styles\.css[^"]*"\s*/?>#', '<link rel="stylesheet" href="/styles.css?v=20261205csel" />');
 $sdk = $pick('#<script src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@[^>]*></script>#', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>');
-$init = $pick('#<script src="/supabase-init\.js[^"]*"></script>#', '<script src="/supabase-init.js?v=20261014d"></script>');
+$init = $pick('#<script src="/supabase-init\.js[^"]*"></script>#', '<script src="/supabase-init.js?v=20261208sec"></script>');
 $sg = $pick('#<script src="/site-gate\.js[^"]*"></script>#', '<script src="/site-gate.js?v=20261008c"></script>');
 
 http_response_code(503);
