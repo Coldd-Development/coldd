@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 header('X-Frame-Options: SAMEORIGIN');
-header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
-header("Content-Security-Policy-Report-Only: script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/ https://static.cloudflareinsights.com");
+header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/ https://static.cloudflareinsights.com");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), payment=(self)');
