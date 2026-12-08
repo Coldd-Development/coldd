@@ -61,6 +61,9 @@ Deno.serve(async (req: Request) => {
     if (type === "how_heard" && !HOW_HEARD.has(String(meta.id || ""))) return json({ ok: true });
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown").trim();
+    const { data: underLimit } = await admin.rpc("check_rate_limit", { p_key: "beacon:" + ip.slice(0, 64), p_max: 400, p_window_seconds: 600 });
+    if (underLimit === false) return json({ ok: true });
     await admin.from("client_events").insert({ type, session_id: sessionId, visitor_id: visitorId, meta });
     return json({ ok: true });
   } catch (err) {

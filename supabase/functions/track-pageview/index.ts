@@ -47,6 +47,9 @@ Deno.serve(async (req: Request) => {
     const visitorId = String(body.visitorId || "").slice(0, 64) || null;
     if (!sessionId) return json({ ok: true });
 
+    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown").trim();
+    const { data: underLimit } = await admin.rpc("check_rate_limit", { p_key: "beacon:" + ip.slice(0, 64), p_max: 400, p_window_seconds: 600 });
+    if (underLimit === false) return json({ ok: true });
     await admin.from("page_views").insert({ session_id: sessionId, path, visitor_id: visitorId });
     return json({ ok: true });
   } catch (err) {

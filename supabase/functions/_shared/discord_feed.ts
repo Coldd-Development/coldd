@@ -56,6 +56,13 @@ export async function handleBot(req: Request, body: Obj, sb: Obj): Promise<Respo
 
   if (body.bot === "pair") {
     if (row) return json({ status: row.status, fingerprint });
+    // Pairing is open (the owner approves keys by fingerprint in the admin), so a
+    // stranger could fill the pending list and lock the real bot out. Unapproved
+    // keys lapse after a day, and one address may only ask a few times an hour.
+    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown").trim();
+    const { data: pairOk } = await sb.rpc("check_rate_limit", { p_key: "bot-pair:" + ip.slice(0, 64), p_max: 5, p_window_seconds: 3600 });
+    if (pairOk === false) return json({ error: "Too many pairing requests. Try again later." }, 429);
+    await sb.from("bot_ingest_keys").delete().eq("status", "pending").lt("created_at", new Date(Date.now() - 86400000).toISOString());
     const { count } = await sb.from("bot_ingest_keys").select("key_hash", { count: "exact", head: true }).eq("status", "pending");
     if ((count ?? 0) >= MAX_PENDING) return json({ error: "Too many keys waiting for approval." }, 429);
     const { error } = await sb.from("bot_ingest_keys").insert({
