@@ -1947,6 +1947,7 @@
       PSYNC = {};
       (r.data || []).forEach(function (row) { PSYNC[row.platform] = row; });
       renderWork();
+      if (curPanel === 'analytics') renderAnCreator();
     });
     return fetchAllRows(function () {
       return window.coldSupabase.from('platform_sales').select('id, platform, external_id, product_id, sold_at, product_name, buyer_name, currency, amount, amount_usd, net_amount, net_usd, quantity, status, source, method:raw->>method, sale_type:raw->>sale_type, items:raw->items').order('sold_at', { ascending: false }).order('id');
@@ -5268,6 +5269,16 @@
       anFig('In escrow', fmtA(escrow), '', '', plural(escrowN, 'sale') + ' from the last 30 days') +
       anFig('Coverage', prods.length ? sharePct(cov.live / prods.length * 100) : '–', '', '',
         num(cov.live) + ' of ' + plural(prods.length, 'live product') + ' listed' + (cov.upd ? ', ' + num(cov.upd) + ' to update' : ''));
+    // What Roblox itself reports (creator-store-sync reads it hourly): cleared balance, escrow, last payout.
+    var cpi = PSYNC['creatorstore-payouts'] && PSYNC['creatorstore-payouts'].info, note = $('admCsPaid');
+    if (!note) { note = document.createElement('p'); note.id = 'admCsPaid'; note.className = 'adm-hint'; note.style.margin = '0 0 12px'; facts.parentNode.insertBefore(note, facts.nextSibling); }
+    var csM = function (x) { return x && x.amount != null ? (x.currency === 'AUD' ? fmtA(x.amount) : x.currency + ' ' + Number(x.amount).toFixed(2)) : ''; };
+    var cb = cpi && cpi.balance, cl = cpi && cpi.last, ct = cpi && cpi.totals && cpi.totals.paid;
+    note.textContent = cpi ? [
+      cb && cb.available ? 'Roblox now: ' + csM(cb.available) + ' cleared for the next payout' + (cb.pending ? ', ' + csM(cb.pending) + ' still in escrow.' : '.') : '',
+      cl ? 'Last payout ' + csM(cl) + ' on ' + csDay(new Date(cl.on + 'T00:00:00')) + (ct ? ', ' + csM(ct) + ' paid out in total.' : '.') : ''
+    ].filter(Boolean).join(' ') : '';
+    note.hidden = !note.textContent;
 
     var box = $('admCsChart');
     if (box) {

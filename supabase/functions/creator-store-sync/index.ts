@@ -11,9 +11,13 @@
 //
 // Auth: the shared x-cron-secret (CRON_SECRET), or a signed-in admin.
 // Secret: ROBLOX_CREATOR_COOKIE = the .ROBLOSECURITY of the account that owns
-// the Creator Store items. It is used for exactly one read-only request (the
-// sales list below), never logged, never returned. Signing that session out
+// the Creator Store items. It is used only for read-only requests (the
+// sales list and the payouts below), never logged, never returned. Signing that session out
 // on Roblox kills it immediately; the admin then shows "cookie expired".
+//
+// Payouts once an hour with the same cookie (read-only): Roblox's seller payouts, balance and
+// totals (marketplace-fiat-service/v1/seller/payouts, /balance, /payouts-total). See syncPayouts.
+// {"action":"payouts"} runs just that step.
 //
 // Reviews (the comments under each asset on the Creator Store) every 15 minutes through
 // Roblox's public asset-reviews API, without the cookie: one count request per asset we have
@@ -34,6 +38,7 @@ const BUDGET_MS = 120000;
 const REVIEWS_API = "https://apis.roblox.com/asset-reviews-api/v1/assets/";
 const REVIEWS_EVERY_MS = 15 * 60 * 1000;
 const REVIEW_GAP_MS = 400;
+const PAYOUTS_EVERY_MS = 60 * 60 * 1000;
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -81,6 +86,97 @@ function toRow(p: Obj) {
     buyer_ref: buyerId || null,
     raw: { assetId, assetType: base.assetType || null },
   };
+}
+
+// Roblox money: { currencyCode, quantity: { significand, exponent } } (exponent -9 when missing).
+function money(m: Obj | undefined) {
+  const q = m?.quantity;
+  if (!q) return null;
+  const exp = q.exponent == null ? -9 : Number(q.exponent);
+  const v = Number(q.significand) * Math.pow(10, exp);
+  return Number.isFinite(v) ? { amount: Math.round(v * 10000) / 10000, currency: String(m?.currencyCode || "USD").toUpperCase() } : null;
+}
+
+// The seller's payouts (Creator Hub > Payouts), newest first, plus the balance and all-time totals.
+async function readPayouts(sess: Parameters<typeof robloxFetch>[0], deadline: number) {
+  const base = "https://apis.roblox.com/marketplace-fiat-service/v1/seller/";
+  const get = async (path: string) => {
+    const res = await robloxFetch(sess, base + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+    if (res.status === 401 || res.status === 403) throw new Error(`Roblox rejected the cookie (${res.status})`);
+    if (!res.ok) throw new Error(`Roblox returned ${res.status} for ${path.split("?")[0]}`);
+    return await res.json() as Obj;
+  };
+  const payouts: Obj[] = [];
+  let cursor = "";
+  for (let page = 0; page < 50 && Date.now() < deadline; page++) {
+    const d = await get(`payouts?pageInfo.cursor=${encodeURIComponent(cursor)}&pageInfo.pageSize=100&pageInfo.previous=false`);
+    for (const p of (Array.isArray(d.payouts) ? d.payouts : []) as Obj[]) {
+      const when = new Date(p.payoutDateTime || 0), m = money(p.amount);
+      if (isNaN(when.getTime()) || when.getTime() <= 0 || !m) continue;
+      payouts.push({ at: when.toISOString(), status: String(p.status || ""), ...m });
+    }
+    if (!d.pageInfo?.hasMore || !d.pageInfo?.nextCursor) break;
+    cursor = String(d.pageInfo.nextCursor);
+    await sleep(250);
+  }
+  const bal = await get("balance").catch(() => null);
+  const tot = await get("payouts-total").catch(() => null);
+  return {
+    payouts,
+    balance: bal ? { total: money(bal.totalBalance), available: money(bal.availableBalance), pending: money(bal.pendingBalance) } : null,
+    totals: tot ? { paid: money(tot.totalPayoutAmount), pending: money(tot.totalPendingPayoutAmount) } : null,
+  };
+}
+
+const addDays = (day: string, n: number) => new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+const sydneyDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(iso));
+
+// Each paid payout becomes a Finances payout row (fin_payouts, owner only), added once and never
+// overwritten, so the owner's edits stay. Roblox pays in A$, so what landed is the amount itself.
+// Sale days covered: a sale clears its 30-day escrow and is paid on the 1st of the next month
+// (the admin forecast's rule), so the payout in month M covers sales up to (1st of M) - 31 days,
+// from the day after the previous payout's last day (the first one from the first sale).
+// The balance and totals go to platform_sync_state 'creatorstore-payouts'.info for the admin.
+async function syncPayouts(admin: Obj, sess: Parameters<typeof robloxFetch>[0], deadline: number): Promise<Obj> {
+  const started = new Date().toISOString();
+  const { error: timerErr } = await admin.from("platform_sync_state").upsert({ platform: "creatorstore-payouts", last_run_at: started, updated_at: started });
+  if (timerErr) return { error: "payout timer: " + timerErr.message };
+  try {
+    const r = await readPayouts(sess, deadline);
+    const paid = r.payouts.filter((p) => /SUCCEEDED|COMPLETED|PAID/i.test(p.status)).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    const { data: first } = await admin.from("platform_sales").select("sold_at").eq("platform", "creatorstore").order("sold_at").limit(1).maybeSingle();
+    let from: string | null = first?.sold_at ? sydneyDay(first.sold_at) : null;
+    const rows = paid.map((p) => {
+      const day = String(p.at).slice(0, 10), to = addDays(day.slice(0, 8) + "01", -31);
+      const row = {
+        source: "creatorstore", external_id: "roblox:" + p.at, origin: "roblox", paid_on: day, sent_on: day,
+        sent_amount: p.amount, sent_currency: p.currency, landed_aud: p.currency === "AUD" ? p.amount : null, extra_fee: 0,
+        covers_from: from && from <= to ? from : null, covers_to: to, note: "Creator Store payout (from Roblox)",
+      };
+      from = addDays(to, 1);
+      return row;
+    });
+    let added = 0;
+    if (rows.length) {
+      const up = await admin.from("fin_payouts").upsert(rows, { onConflict: "source,external_id", ignoreDuplicates: true }).select("id");
+      if (up.error) throw new Error("Could not save payouts: " + up.error.message);
+      added = (up.data ?? []).length;
+    }
+    const last = paid[paid.length - 1];
+    const info = {
+      read_at: new Date().toISOString(), balance: r.balance, totals: r.totals, count: paid.length,
+      last: last ? { on: String(last.at).slice(0, 10), amount: last.amount, currency: last.currency } : null,
+    };
+    await admin.from("platform_sync_state").upsert({
+      platform: "creatorstore-payouts", last_run_at: started, updated_at: new Date().toISOString(),
+      last_ok_at: new Date().toISOString(), last_error: null, last_written: added, info,
+    });
+    return { payouts: paid.length, added, info };
+  } catch (e) {
+    const msg = (e as Error).message.slice(0, 500);
+    await admin.from("platform_sync_state").upsert({ platform: "creatorstore-payouts", last_run_at: started, updated_at: new Date().toISOString(), last_error: msg });
+    return { error: msg };
+  }
 }
 
 async function robloxJson(url: string): Promise<Obj | number | null> {
@@ -157,7 +253,8 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
-  if (String(body.action || "sync") !== "sync") return json({ ok: false, error: "Unknown action." }, 400);
+  const action = String(body.action || "sync");
+  if (action !== "sync" && action !== "payouts") return json({ ok: false, error: "Unknown action." }, 400);
 
   const cronSecret = Deno.env.get("CRON_SECRET") || "";
   if (!(cronSecret && req.headers.get("x-cron-secret") === cronSecret)) {
@@ -178,6 +275,10 @@ Deno.serve(async (req) => {
   if (!sess) {
     await saveState({ last_error: "ROBLOX_CREATOR_COOKIE is not set", cookie_ok: null });
     return json({ ok: true, configured: false });
+  }
+  if (action === "payouts") {
+    const p = await syncPayouts(admin, sess, Date.now() + 60000);
+    return json({ ok: !p.error, ...p }, p.error ? 502 : 200);
   }
 
   // Incremental: stop once a whole page is older than (newest stored sale - 3 days).
@@ -293,5 +394,9 @@ Deno.serve(async (req) => {
       await admin.from("platform_sync_state").upsert({ platform: "creatorstore-reviews", last_run_at: now.toISOString(), updated_at: new Date().toISOString(), last_error: (e as Error).message.slice(0, 500) });
     }
   }
-  return json({ ok: !error, pages, read: rows.length, written, refill, blankAssets, withAsset: rows.filter((r) => r.raw?.assetId).length, reviews, error: error || undefined });
+  let payouts: Obj | undefined;
+  const { data: pst } = await admin.from("platform_sync_state").select("last_run_at").eq("platform", "creatorstore-payouts").maybeSingle();
+  const payoutsAge = pst?.last_run_at ? Date.now() - new Date(pst.last_run_at).getTime() : Infinity;
+  if (cookieOk !== false && (body.force === true || payoutsAge >= PAYOUTS_EVERY_MS)) payouts = await syncPayouts(admin, sess, deadline + 30000);
+  return json({ ok: !error, pages, read: rows.length, written, refill, blankAssets, withAsset: rows.filter((r) => r.raw?.assetId).length, reviews, payouts, error: error || undefined });
 });
