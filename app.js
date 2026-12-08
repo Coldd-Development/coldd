@@ -1082,7 +1082,7 @@
           cats.forEach(function (c) {
             const a = document.createElement('a');
             a.className = 'sresult sresult-cat';
-            a.href = c.page + '?cat=' + c.slug;
+            a.href = c.page + '/' + c.slug + '/';
             a.innerHTML =
               '<span class="sresult-cicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>' +
               '<span class="sresult-info"><span class="sresult-title">' + highlight(c.label, q) + '</span></span>' +
@@ -1759,6 +1759,7 @@
         const clearBtn = shop.querySelector('.fc-clear');
         const countEl = shop.querySelector('.shop-count');
         const base = shop.getAttribute('data-page') || (location.pathname.split('/').pop() || '/shop');
+        const pathCat = location.pathname.indexOf(base + '/') === 0 ? ((location.pathname.slice(base.length).match(/^\/([a-z0-9-]+)\/?$/) || [])[1] || null) : null;
         const RESELL_MULT = 3;
 
         var CAT_SEO = {
@@ -1776,11 +1777,12 @@
         };
         var srH1 = document.querySelector('main h1.sr-only');
         var seoBase = {
-          title: document.title,
-          desc: (document.querySelector('meta[name="description"]') || {}).content || '',
+          title: shop.getAttribute('data-base-title') || document.title,
+          desc: shop.getAttribute('data-base-desc') || (document.querySelector('meta[name="description"]') || {}).content || '',
           canonical: 'https://coldd.dev' + (base && base.charAt(0) === '/' ? base : '/shop'),
-          h1: srH1 ? srH1.textContent : ''
+          h1: shop.getAttribute('data-base-h1') || (srH1 ? srH1.textContent : '')
         };
+        var shellImg = pathCat ? ((document.querySelector('meta[property="og:image"]') || {}).content || '') : '';
         function applyCatSeo(cat) {
           if (!window.coldSeo) return;
           var entry = cat && cat !== 'all' && CAT_SEO[cat];
@@ -1788,8 +1790,8 @@
             window.coldSeo.apply({
               title: entry[0] + ' - coldd',
               description: entry[1],
-              path: (base && base.charAt(0) === '/' ? base : '/shop') + '?cat=' + cat,
-              image: 'https://coldd.dev/banner.jpg',
+              path: (base && base.charAt(0) === '/' ? base : '/shop') + '/' + cat + '/',
+              image: (cat === pathCat && shellImg) || 'https://coldd.dev/banner.jpg',
               type: 'website'
             });
             if (srH1) srH1.textContent = entry[0];
@@ -2467,10 +2469,10 @@
         function syncFilterUrl() {
           try {
             var params = new URLSearchParams(location.search);
-            if (curCat === 'all') params.delete('cat'); else params.set('cat', curCat);
+            params.delete('cat');
             if (onResell) params.set('resell', '1'); else params.delete('resell');
             if (onFree) params.set('free', '1'); else params.delete('free');
-            history.replaceState(null, '', base + (params.toString() ? '?' + params.toString() : ''));
+            history.replaceState(null, '', base + (curCat === 'all' ? '' : '/' + curCat + '/') + (params.toString() ? '?' + params.toString() : ''));
           } catch (_) {}
         }
         shop.__applyCat = setCat;
@@ -2573,7 +2575,7 @@
           if (gridRevealed) return;
           gridRevealed = true;
           clearTimeout(revealSafetyTimer);
-          const initial = new URLSearchParams(location.search).get('cat');
+          const initial = new URLSearchParams(location.search).get('cat') || pathCat;
           onFree = new URLSearchParams(location.search).get('free') === '1';
           if (freeBox) freeBox.checked = onFree;
           onResell = initial === 'resell' || new URLSearchParams(location.search).get('resell') === '1';
@@ -3701,16 +3703,16 @@
           var catSlug = catSlugFor(p);
           var crumb = '<a href="/">Home</a><span>›</span>' +
             '<a href="' + (p.page || '/shop') + '">' + esc(p.platform) + '</a><span>›</span>' +
-            '<a href="' + (p.page || '/shop') + '?cat=' + catSlug + '">' + esc(p.cat) + '</a>';
+            '<a href="' + (p.page || '/shop') + '/' + catSlug + '/' + '">' + esc(p.cat) + '</a>';
           if (p.subcat) { var firstSub = p.subcat.split(',')[0]; crumb += '<span>›</span><span class="pd-crumb-cur">' + esc(window.__subcatLabel ? window.__subcatLabel(p.cat, firstSub) : humanize(firstSub)) + '</span>'; }
-          else crumb = crumb.replace('<a href="' + (p.page || '/shop') + '?cat=' + catSlug + '">' + esc(p.cat) + '</a>', '<span class="pd-crumb-cur">' + esc(p.cat) + '</span>');
+          else crumb = crumb.replace('<a href="' + (p.page || '/shop') + '/' + catSlug + '/' + '">' + esc(p.cat) + '</a>', '<span class="pd-crumb-cur">' + esc(p.cat) + '</span>');
           if (!document.getElementById('pd-back-css')) {
             var backCss = document.createElement('style'); backCss.id = 'pd-back-css';
             backCss.textContent = '.pd-back{display:inline-flex;align-items:center;gap:6px;margin-right:6px;padding:5px 12px 5px 9px;border-radius:999px;border:1px solid var(--hairline);background:rgba(255,255,255,.04);color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:color .15s,border-color .15s,background .15s}' +
               '.pd-back:hover{color:var(--fg);border-color:var(--hairline-strong,rgba(255,255,255,.2));background:rgba(255,255,255,.07)}.pd-back svg{flex:none}';
             document.head.appendChild(backCss);
           }
-          var backHref = (p.page || '/shop') + '?cat=' + catSlug;
+          var backHref = (p.page || '/shop') + '/' + catSlug + '/';
           if (pdCrumb) pdCrumb.innerHTML = '<button type="button" class="pd-back" id="pdBack"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Back</span></button>' + crumb;
           var pdBackBtn = document.getElementById('pdBack');
           if (pdBackBtn) pdBackBtn.addEventListener('click', function () {
@@ -3850,7 +3852,7 @@
           var catSlug = catSlugFor(p);
           var trail = [{ name: 'Home', path: '/' },
                        { name: p.platform || 'Shop', path: p.page || '/shop' }];
-          if (p.cat) trail.push({ name: p.cat, path: (p.page || '/shop') + '?cat=' + catSlug });
+          if (p.cat) trail.push({ name: p.cat, path: (p.page || '/shop') + '/' + catSlug + '/' });
           trail.push({ name: p.title, path: path });
           seo.jsonLd('ld-crumbs', seo.breadcrumbs(trail));
         }
