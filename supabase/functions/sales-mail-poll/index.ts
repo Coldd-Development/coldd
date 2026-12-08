@@ -19,11 +19,15 @@
 // no login; proves the mailbox host is reachable from here).
 // Every sync also reads again the ClearlyDev emails that failed in the last 7
 // days, so a parser fix picks them up without anyone touching the mailbox.
+// Every sync also runs the ClearlyDev dashboard step (_shared/clearlydev_dash.ts:
+// reviews, customer messages, disputes, copyright cases) at most once per 5 minutes;
+// "dash" runs that step on its own straight away.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import PostalMime from "npm:postal-mime@2";
 import { forwardedSentAt, parseClearlyDevOrder, type ParsedOrder } from "../_shared/clearlydev_email.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
+import { syncClearlyDevDashboard } from "../_shared/clearlydev_dash.ts";
 
 const MAX_PER_RUN = 25;
 // deno-lint-ignore no-explicit-any
@@ -139,6 +143,10 @@ Deno.serve(async (req) => {
     try { const greeting = await imap.open(host); return json({ ok: /^\* OK/i.test(greeting), host, greeting: greeting.slice(0, 120) }); }
     catch (e) { return json({ ok: false, host, error: (e as Error).message }); }
     finally { imap.close(); }
+  }
+  if (action === "dash") {
+    try { const dash = await syncClearlyDevDashboard(admin, { force: true }); return json({ ok: !dash.error, dash }); }
+    catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
   }
   if (action !== "sync") return json({ ok: false, error: "Unknown action." }, 400);
 
@@ -288,5 +296,6 @@ Deno.serve(async (req) => {
   // New sales just saved: send their phone alerts now (the database trigger and the
   // sale-alerts cron job are the backups).
   await flushSaleAlerts(admin).catch(() => null);
-  return json({ ok: !error, ...summary, error: error || undefined });
+  const dash = await syncClearlyDevDashboard(admin).catch((e) => ({ error: (e as Error).message }));
+  return json({ ok: !error, ...summary, dash, error: error || undefined });
 });

@@ -1,5 +1,6 @@
-// Reviews left on BuiltByBit, the Roblox Creator Store and Parcel, stored in public.reviews
-// (admin-bbb-v2-sync, creator-store-sync and the Parcel Discord feed call this).
+// Reviews left on BuiltByBit, the Roblox Creator Store, Parcel and ClearlyDev, stored in
+// public.reviews (admin-bbb-v2-sync, creator-store-sync, the Parcel Discord feed and the
+// ClearlyDev dashboard step of sales-mail-poll call this).
 //
 // Matching uses the admin's sales rules (admin.js matchProduct), against the products on the
 // site (is_active): a BuiltByBit listing imported through bbb_imports is that product; else the
@@ -19,8 +20,12 @@ type Obj = Record<string, any>;
 
 export type PlatformReview = {
   external_id: string;
-  source: "BuiltByBit" | "Creator Store" | "Parcel";
+  source: "BuiltByBit" | "Creator Store" | "Parcel" | "ClearlyDev";
   listing_name: string;
+  // A review of the store itself (no product): never matched to a product, shown
+  // only on /reviews with its byline under the name ("ClearlyDev Customer").
+  store?: boolean;
+  byline?: string | null;
   listing_ref: string;
   bbb_resource_id?: number | null;
   price_usd?: number | null;
@@ -160,15 +165,15 @@ export async function savePlatformReviews(admin: Obj, list: PlatformReview[], op
       out.updated++;
       continue;
     }
-    const pid = matcher.match(r);
-    if (!pid && opts.skipUnmatched) { out.skipped++; continue; }
-    if (pid) out.matched++; else out.unmatched++;
+    const pid = r.store ? null : matcher.match(r);
+    if (!pid && !r.store && opts.skipUnmatched) { out.skipped++; continue; }
+    if (pid) out.matched++; else if (!r.store) out.unmatched++;
     inserts.push({
       product_id: pid, user_id: null, stars: r.stars, recommended: r.recommended, text: r.text,
-      status: "approved", hidden_reason: pid ? null : "unmatched",
+      status: "approved", hidden_reason: pid || r.store ? null : "unmatched", byline: r.byline ?? null,
       user_name: r.user_name, avatar_url: r.avatar_url, reply: r.reply, reply_at: r.reply ? (r.reply_at ?? r.created_at) : null,
       created_at: r.created_at, updated_at: now, source: r.source, external_id: r.external_id,
-      listing_name: r.listing_name, listing_ref: r.listing_ref, auto_imported: true, external_author: r.external_author ?? null,
+      listing_name: r.listing_name || null, listing_ref: r.listing_ref, auto_imported: true, external_author: r.external_author ?? null,
       admin_reviewed_at: opts.markSeen ? now : null,
     });
   }
