@@ -85,6 +85,12 @@ Deno.serve(async (req: Request) => {
 
     if (!profile) return json({ ok: true, found: false });
 
+    // An account whose email was never proven (email sign-ups are
+    // auto-confirmed) may not belong to the person the buyer means, so it
+    // is treated as not found rather than handed someone else's gift.
+    const { data: proven } = await admin.rpc("email_proven", { p_user: profile.id, p_email: profile.email });
+    if (proven !== true) return json({ ok: true, found: false });
+
     if (profile.id === userData.user.id) {
       return json({ ok: false, error: "You can't gift an order to yourself." }, 400);
     }

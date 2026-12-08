@@ -187,8 +187,12 @@ Deno.serve(async (req: Request) => {
       }
       // Otherwise, link by matching contact email to an account.
       if (!userId && contactType === "email") {
-        const { data: prof } = await admin.from("profiles").select("id").ilike("email", contactValue).maybeSingle();
-        userId = prof?.id ?? null;
+        const { data: prof } = await admin.from("profiles").select("id, email").ilike("email", contactValue.replace(/[\\%_]/g, "\\$&")).maybeSingle();
+        if (prof) {
+          // Only link to an account that has proven it owns the address.
+          const { data: proven } = await admin.rpc("email_proven", { p_user: prof.id, p_email: prof.email });
+          userId = proven === true ? prof.id : null;
+        }
       }
 
       const record = {

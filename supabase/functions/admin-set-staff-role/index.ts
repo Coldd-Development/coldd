@@ -74,6 +74,18 @@ Deno.serve(async (req: Request) => {
     if (!target) return json({ ok: false, error: "No account with that email has signed in yet." }, 404);
     if (target.id === userData.user.id) return json({ ok: false, error: "You can't change your own role here." }, 400);
 
+    // Email sign-ups are auto-confirmed, so anyone can register an address
+    // they don't own. Only grant staff to an account that has proven the
+    // inbox (coldd's emailed code, or a Discord/Google sign-in with it).
+    // Removing a role never needs this.
+    if (role !== null) {
+      const { data: proven, error: provenErr } = await admin.rpc("email_proven", { p_user: target.id, p_email: target.email });
+      if (provenErr) return json({ ok: false, error: "Lookup failed." }, 500);
+      if (proven !== true) {
+        return json({ ok: false, error: "That account hasn't verified this email yet. Ask them to sign in and enter the emailed code (or sign in with Discord or Google), then try again." }, 409);
+      }
+    }
+
     const { error: updateErr } = await admin
       .from("profiles")
       .update({ is_admin: role !== null, role })

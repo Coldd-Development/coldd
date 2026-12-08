@@ -57,9 +57,16 @@ Deno.serve(async (req: Request) => {
     if (cartErr) console.error("[delete-account] cart_snapshots cleanup failed:", cartErr.message);
     const { error: bundleErr } = await admin.from("bundle_deals").delete().eq("user_id", userId);
     if (bundleErr) console.error("[delete-account] bundle_deals cleanup failed:", bundleErr.message);
+    // By email only when this account has proven it owns the address: an
+    // auto-confirmed sign-up must not wipe someone else's opt-in.
+    const { error: mktUidErr } = await admin.from("marketing_optins").delete().eq("user_id", userId);
+    if (mktUidErr) console.error("[delete-account] marketing_optins cleanup failed:", mktUidErr.message);
     if (email) {
-      const { error: mktErr } = await admin.from("marketing_optins").delete().eq("email", email);
-      if (mktErr) console.error("[delete-account] marketing_optins cleanup failed:", mktErr.message);
+      const { data: proven } = await admin.rpc("email_proven", { p_user: userId, p_email: email });
+      if (proven === true) {
+        const { error: mktErr } = await admin.from("marketing_optins").delete().eq("email", email);
+        if (mktErr) console.error("[delete-account] marketing_optins cleanup failed:", mktErr.message);
+      }
     }
 
     const { error: delErr } = await admin.auth.admin.deleteUser(userId);

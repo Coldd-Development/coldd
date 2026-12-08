@@ -98,6 +98,10 @@ async function eligibleProfile(admin: any, userId: string): Promise<{ email: str
     .eq("id", userId)
     .maybeSingle();
   if (!data || !data.email || /@roblox\.coldd\.internal$/i.test(data.email) || data.marketing_unsubscribed || data.banned || data.notification_prefs?.promotions !== true) return null;
+  // Never mail an address the account has not proven it owns (email
+  // sign-ups are auto-confirmed, so it could be anyone's inbox).
+  const { data: proven, error: provenErr } = await admin.rpc('email_proven', { p_user: userId, p_email: data.email });
+  if (provenErr || proven !== true) return null;
   const { data: allowed, error } = await admin.rpc('email_marketing_allowed', { p_email: data.email });
   if (error || !allowed) return null;
   return { email: data.email, email_unsub_token: data.email_unsub_token, hasMarketingOptIn: !!data.notification_prefs?.promotions };
