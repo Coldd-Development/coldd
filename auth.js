@@ -133,7 +133,7 @@
         lower: /[a-z]/.test(v),
         number: /[0-9]/.test(v),
         special: /[^A-Za-z0-9]/.test(v),
-        length: v.length > 8
+        length: v.length >= 8
       };
       var met = 0;
       Object.keys(rules).forEach(function (k) {

@@ -5184,7 +5184,7 @@
         window.coldSupabase.auth.getUser().then(function (res) { cb(res && res.data ? res.data.user : null); });
       }
       function evalPwStrength(v, fillEl, listEl) {
-        var rules = { upper: /[A-Z]/.test(v), lower: /[a-z]/.test(v), number: /[0-9]/.test(v), special: /[^A-Za-z0-9]/.test(v), length: v.length > 8 };
+        var rules = { upper: /[A-Z]/.test(v), lower: /[a-z]/.test(v), number: /[0-9]/.test(v), special: /[^A-Za-z0-9]/.test(v), length: v.length >= 8 };
         var met = 0;
         Object.keys(rules).forEach(function (k) {
           var li = listEl.querySelector('[data-rule="' + k + '"]');
