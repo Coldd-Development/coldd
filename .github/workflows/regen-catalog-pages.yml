@@ -49,12 +49,13 @@ jobs:
         run: |
           python gen-product-pages.py
           python gen-sitemap.py
+          node gen-category-pages.cjs
 
       - name: Commit if changed
         run: |
           git config user.name  "coldd-bot"
           git config user.email "bot@coldd.dev"
-          git add -A -- product sitemap.xml
+          git add -A -- product shop sitemap.xml
           if git diff --cached --quiet; then
             echo "No catalogue changes."
             exit 0

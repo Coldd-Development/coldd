@@ -172,7 +172,7 @@ def ld_block(p, url, desc, img):
     trail = [{'name': 'Home', 'path': '/'},
              {'name': p.get('platform') or 'Shop', 'path': shop_page}]
     if cat:
-        trail.append({'name': cat, 'path': shop_page + '?cat=' + cat_slug})
+        trail.append({'name': cat, 'path': shop_page + '/' + cat_slug + '/'})
     trail.append({'name': p['title'], 'path': '/product/' + p['slug']})
     crumbs = {
         '@context': 'https://schema.org',
@@ -199,7 +199,7 @@ def visible_crumb(p):
     parts = ['<a href="/">Home</a><span>›</span>',
              '<a href="%s">%s</a><span>›</span>' % (esc_attr(shop_page), esc_text(p.get('platform') or 'Shop'))]
     if cat:
-        parts.append('<a href="%s?cat=%s">%s</a><span>›</span>' % (esc_attr(shop_page), esc_attr(cat_slug), esc_text(cat)))
+        parts.append('<a href="%s/%s/">%s</a><span>›</span>' % (esc_attr(shop_page), esc_attr(cat_slug), esc_text(cat)))
     parts.append('<span class="pd-crumb-cur">%s</span>' % esc_text(p['title']))
     return ''.join(parts)
 
