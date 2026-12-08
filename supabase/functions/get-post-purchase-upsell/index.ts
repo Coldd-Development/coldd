@@ -56,6 +56,8 @@ const isoIn = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOSt
 // deno-lint-ignore no-explicit-any
 type Row = any;
 
+const OFFER_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
 
@@ -70,9 +72,13 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "offer");
     if (!sessionId && !orderId) return json({ ok: false, error: "Missing order reference." }, 400);
 
-    const query = admin.from("orders").select("id, user_id, status, order_items(product_slug)");
+    const query = admin.from("orders").select("id, user_id, status, paid_at, created_at, order_items(product_slug)");
     const { data: order } = await (orderId ? query.eq("id", orderId) : query.eq("stripe_checkout_session_id", sessionId)).maybeSingle();
     if (!order || order.status !== "paid") return json({ ok: true, items: [] });
+    // The offer belongs to the success page right after paying. Without a limit an
+    // old order id minted a fresh discount token for anyone, again and again.
+    const paidMs = new Date(order.paid_at || order.created_at).getTime();
+    if (!(paidMs > Date.now() - OFFER_WINDOW_MS)) return json({ ok: true, items: [], state: "ended" });
 
     // The order's "buy all" offer, if one was made.
     const { data: allRowData } = await admin
