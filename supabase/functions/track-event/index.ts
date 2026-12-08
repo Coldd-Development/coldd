@@ -18,6 +18,7 @@ const ALLOWED_ORIGIN = "https://coldd.dev";
 // opened from a list (id, position). They feed the shop's learning place and click-through term.
 const ALLOWED_TYPES = new Set(["add_to_cart", "checkout_started", "search", "how_heard", "ab_exposure", "ab_convert", "list_view", "product_click"]);
 const LISTS = new Set(["shop", "home_deals", "related", "search"]);
+const HOW_HEARD = new Set(["youtube", "tiktok", "discord", "friend", "search", "roblox", "other"]);
 
 function corsHeaders() {
   return {
@@ -56,6 +57,8 @@ Deno.serve(async (req: Request) => {
     if (rawMeta.explore != null) meta.explore = String(rawMeta.explore).slice(0, 80);
     if (Array.isArray(rawMeta.ids)) meta.ids = rawMeta.ids.slice(0, 24).map((x: unknown) => String(x).slice(0, 80));
     if ((type === "list_view" && !Array.isArray(meta.ids)) || (type === "product_click" && !meta.id)) return json({ ok: true });
+    // how_heard ids are drawn as the admin pie's labels: only the survey's own answers.
+    if (type === "how_heard" && !HOW_HEARD.has(String(meta.id || ""))) return json({ ok: true });
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     await admin.from("client_events").insert({ type, session_id: sessionId, visitor_id: visitorId, meta });

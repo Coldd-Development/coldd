@@ -1845,8 +1845,7 @@
     panel.addEventListener('mouseover', function (e) {
       var s = e.target.closest && e.target.closest('.adm-donut [data-tip]');
       if (!s) { tip.hidden = true; return; }
-      var parts = s.getAttribute('data-tip').split('|');
-      tip.innerHTML = '<h4>' + parts[0] + '</h4><div>' + (parts[1] || '') + '</div>';
+      if (window.__admDonutTip) window.__admDonutTip(tip, s); else tip.textContent = s.getAttribute('data-tip') || '';
       tip.hidden = false;
     });
     panel.addEventListener('mousemove', function (e) {

@@ -93,8 +93,12 @@
       var sub = document.getElementById('resetSub');
       if (form) form.hidden = true;
       if (sub) {
-        sub.innerHTML = (desc ? desc.replace(/\+/g, ' ') : 'This reset link is invalid or has expired.') +
-          ' <a href="/forgot">Request a new link</a>.';
+        var link = document.createElement('a');
+        link.href = '/forgot';
+        link.textContent = 'Request a new link';
+        sub.textContent = (desc ? desc.replace(/\+/g, ' ').slice(0, 200) : 'This reset link is invalid or has expired.') + ' ';
+        sub.appendChild(link);
+        sub.appendChild(document.createTextNode('.'));
       }
       history.replaceState(null, '', location.pathname);
     })();

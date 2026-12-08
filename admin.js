@@ -3337,8 +3337,7 @@
     panel.addEventListener('mouseover', function (e) {
       var s = e.target.closest && e.target.closest('.adm-donut [data-tip]');
       if (!s) { tip.hidden = true; return; }
-      var parts = s.getAttribute('data-tip').split('|');
-      tip.innerHTML = '<h4>' + parts[0] + '</h4><div>' + (parts[1] || '') + '</div>';
+      window.__admDonutTip(tip, s);
       tip.hidden = false;
     });
     panel.addEventListener('mousemove', function (e) {
@@ -4740,6 +4739,24 @@
 
   // A donut: one slice per share, a hairline of surface between slices, the
   // total in the middle. Each slice carries its own hover text.
+  window.__admDonutTip = function (tip, s) {
+    var raw = s.getAttribute('data-tip') || '', cut = raw.indexOf('|');
+    var h = document.createElement('h4'), d = document.createElement('div');
+    h.textContent = cut < 0 ? raw : raw.slice(0, cut);
+    var body = cut < 0 ? '' : raw.slice(cut + 1);
+    if (s.getAttribute('data-tip-html') === '1') {
+      var t = document.createElement('template');
+      t.innerHTML = body;
+      Array.prototype.forEach.call(t.content.childNodes, function (n) {
+        if (n.nodeName === 'BR') d.appendChild(document.createElement('br'));
+        else if (n.nodeName === 'SMALL') { var sm = document.createElement('small'); sm.textContent = n.textContent; d.appendChild(sm); }
+        else d.appendChild(document.createTextNode(n.textContent));
+      });
+    } else d.textContent = body;
+    tip.textContent = '';
+    tip.appendChild(h);
+    tip.appendChild(d);
+  };
   function donutSvg(slices, o) {
     var size = o.size || 168, r = size / 2, ri = r * 0.62, cx = r, cy = r;
     var tot = anSum(slices.map(function (s) { return s.v; }));
@@ -4752,12 +4769,12 @@
         var tip = esc(s.label) + '|' + (s.tipHtml ? esc(s.tip) : esc(s.tip || sharePct(s.v / tot * 100)));
         if (live.length === 1) {
           // One source has it all: a full ring (an arc can't close on itself).
-          out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((r + ri) / 2) + '" fill="none" style="stroke:' + s.color + ';stroke-width:' + (r - ri) + 'px" data-tip="' + tip + '"/>';
+          out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((r + ri) / 2) + '" fill="none" style="stroke:' + s.color + ';stroke-width:' + (r - ri) + 'px" data-tip="' + tip + (s.tipHtml ? '" data-tip-html="1' : '') + '"/>';
           return;
         }
         var a1 = a0 + s.v / tot * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0;
         function pt(rad, a) { return (cx + rad * Math.cos(a)).toFixed(2) + ' ' + (cy + rad * Math.sin(a)).toFixed(2); }
-        out += '<path d="M' + pt(r, a0) + 'A' + r + ' ' + r + ' 0 ' + big + ' 1 ' + pt(r, a1) + 'L' + pt(ri, a1) + 'A' + ri + ' ' + ri + ' 0 ' + big + ' 0 ' + pt(ri, a0) + 'Z" style="fill:' + s.color + '" data-tip="' + tip + '"/>';
+        out += '<path d="M' + pt(r, a0) + 'A' + r + ' ' + r + ' 0 ' + big + ' 1 ' + pt(r, a1) + 'L' + pt(ri, a1) + 'A' + ri + ' ' + ri + ' 0 ' + big + ' 0 ' + pt(ri, a0) + 'Z" style="fill:' + s.color + '" data-tip="' + tip + (s.tipHtml ? '" data-tip-html="1' : '') + '"/>';
         a0 = a1;
       });
     }
@@ -4781,8 +4798,7 @@
     panel.addEventListener('mouseover', function (e) {
       var s = e.target.closest && e.target.closest('.adm-donut [data-tip]');
       if (!s) { tip.hidden = true; return; }
-      var parts = s.getAttribute('data-tip').split('|');
-      tip.innerHTML = '<h4>' + parts[0] + '</h4><div>' + (parts[1] || '') + '</div>';
+      window.__admDonutTip(tip, s);
       tip.hidden = false;
     });
     panel.addEventListener('mousemove', function (e) {
@@ -14210,8 +14226,7 @@
     panel.addEventListener('mouseover', function (e) {
       var s = e.target.closest && e.target.closest('.adm-donut [data-tip]');
       if (!s) { tip.hidden = true; return; }
-      var parts = s.getAttribute('data-tip').split('|');
-      tip.innerHTML = '<h4>' + parts[0] + '</h4><div>' + (parts[1] || '') + '</div>';
+      window.__admDonutTip(tip, s);
       tip.hidden = false;
     });
     panel.addEventListener('mousemove', function (e) {
