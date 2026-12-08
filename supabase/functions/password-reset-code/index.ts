@@ -69,13 +69,32 @@ Deno.serve(async (req: Request) => {
     if (email.length > 254 || !EMAIL_RE.test(email)) return json({ ok: false, error: "Enter a valid email." }, 400);
 
     if (action === "send") {
+      if (/@roblox\.coldd\.internal$/i.test(email)) return json({ ok: true });
+      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown").trim();
+      const [{ data: ipOk }, { data: allOk }] = await Promise.all([
+        admin.rpc("check_rate_limit", { p_key: "pwreset:" + ip.slice(0, 64), p_max: 10, p_window_seconds: 3600 }),
+        admin.rpc("check_rate_limit", { p_key: "pwreset:all", p_max: 300, p_window_seconds: 3600 }),
+      ]);
+      if (ipOk === false || allOk === false) {
+        return json({ ok: false, error: "Too many reset requests. Please try again later." }, 429);
+      }
       const { data: existing } = await admin.from("password_reset_codes").select("last_sent_at").eq("email", email).maybeSingle();
       if (existing && (Date.now() - new Date(existing.last_sent_at).getTime()) / 1000 < RESEND_COOLDOWN_SECONDS) {
         return json({ ok: false, error: "Please wait a moment before requesting another code." }, 429);
       }
       const { data: userId } = await admin.rpc("auth_user_id_by_email", { p_email: email });
-      // Same answer whether or not an account exists.
-      if (!userId) return json({ ok: true });
+      // Same answer whether or not an account exists, cooldown included: an
+      // unknown address gets a dead row so a quick second request also says wait.
+      if (!userId) {
+        await admin.from("password_reset_codes").upsert({
+          email,
+          code_hash: await hashCode(crypto.randomUUID()),
+          expires_at: new Date().toISOString(),
+          attempts: MAX_ATTEMPTS,
+          last_sent_at: new Date().toISOString(),
+        });
+        return json({ ok: true });
+      }
 
       const code = generateCode();
       const { error: upsertErr } = await admin.from("password_reset_codes").upsert({
@@ -120,8 +139,9 @@ Deno.serve(async (req: Request) => {
       if (!row || new Date(row.expires_at).getTime() < Date.now() || row.attempts >= MAX_ATTEMPTS) {
         return json({ ok: false, error: "Incorrect or expired code." }, 400);
       }
+      const { data: mayTry } = await admin.rpc("claim_code_attempt", { p_table: "password_reset_codes", p_email: email, p_max: MAX_ATTEMPTS });
+      if (mayTry !== true) return json({ ok: false, error: "Incorrect or expired code." }, 400);
       if (!constantTimeEqual(await hashCode(code), row.code_hash)) {
-        await admin.from("password_reset_codes").update({ attempts: row.attempts + 1 }).eq("email", email);
         return json({ ok: false, error: "Incorrect or expired code." }, 400);
       }
       const { data: userId } = await admin.rpc("auth_user_id_by_email", { p_email: email });
@@ -129,6 +149,9 @@ Deno.serve(async (req: Request) => {
       const { error: updErr } = await admin.auth.admin.updateUserById(userId as string, { password: newPassword });
       if (updErr) return json({ ok: false, error: "Could not update the password. Try a different one." }, 400);
       await admin.from("password_reset_codes").delete().eq("email", email);
+      // Whoever was signed in to this account before the reset is signed out.
+      const { error: revokeErr } = await admin.rpc("revoke_user_sessions", { p_user: userId });
+      if (revokeErr) console.error("[password-reset-code] session revoke failed:", revokeErr.message);
       return json({ ok: true });
     }
 

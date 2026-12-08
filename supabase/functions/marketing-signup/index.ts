@@ -202,8 +202,9 @@ Deno.serve(async (req: Request) => {
       if (!pending) return json({ ok: false, needsCode: true, error: "That code has expired. Send a new one." });
       if (new Date(pending.expires_at).getTime() < Date.now()) return json({ ok: false, needsCode: true, error: "That code has expired. Send a new one." });
       if (pending.attempts >= MAX_ATTEMPTS) return json({ ok: false, needsCode: true, error: "Too many tries. Send a new code." });
+      const { data: mayTry } = await admin.rpc("claim_code_attempt", { p_table: "marketing_email_codes", p_email: email, p_max: MAX_ATTEMPTS });
+      if (mayTry !== true) return json({ ok: false, needsCode: true, error: "Too many tries. Send a new code." });
       if ((await sha256(email + ":" + typed)) !== pending.code_hash) {
-        await admin.from("marketing_email_codes").update({ attempts: pending.attempts + 1 }).eq("email", email);
         return json({ ok: false, needsCode: true, error: "That code is not right. Check the email and try again." });
       }
       await admin.from("marketing_email_codes").delete().eq("email", email);

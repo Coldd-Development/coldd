@@ -164,9 +164,10 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, error: "Too many attempts. Request a new code." });
       }
 
+      const { data: mayTry } = await admin.rpc("claim_code_attempt", { p_table: "email_otps", p_email: email, p_max: MAX_ATTEMPTS });
+      if (mayTry !== true) return json({ ok: false, error: "Too many attempts. Request a new code." });
       const hash = await hashCode(code);
       if (hash !== row.code_hash) {
-        await admin.from("email_otps").update({ attempts: row.attempts + 1 }).eq("email", email);
         return json({ ok: false, error: "Incorrect code." });
       }
 
