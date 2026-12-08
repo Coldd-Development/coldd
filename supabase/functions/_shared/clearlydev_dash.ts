@@ -128,11 +128,19 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     // sent TO the vendor and has no readAt.
     const convs = await get(CHAT);
     if (!Array.isArray(convs)) throw new CdError("Unexpected conversations answer", "other");
-    for (const c of convs as Obj[]) {
+    // Our chat id is the sign-in's identity id. A buyer can be a vendor too, so never pick
+    // "us" by participant type. Fallback: the one id that is in every conversation.
+    const inConvs = new Map<string, number>();
+    for (const c of convs as Obj[]) for (const id of new Set(((c.participants || []) as Obj[]).map((p) => String(p.id)))) inConvs.set(id, (inConvs.get(id) || 0) + 1);
+    let myId = String(who?.identity?.id || "");
+    if (!inConvs.has(myId)) {
+      const top = [...inConvs.entries()].sort((a, b) => b[1] - a[1]);
+      myId = convs.length > 1 && top.length && top[0][1] === convs.length && (top.length < 2 || top[1][1] < top[0][1]) ? top[0][0] : "";
+    }
+    for (const c of (myId ? convs : []) as Obj[]) {
       const lm = c.lastMessage;
-      const me = ((c.participants || []) as Obj[]).find((p) => p.type === "vendor");
-      if (!lm || !me || lm.readAt || lm.recipientId !== me.id) continue;
-      const them = ((c.participants || []) as Obj[]).find((p) => p.id !== me.id);
+      if (!lm || lm.readAt || String(lm.recipientId) !== myId) continue;
+      const them = ((c.participants || []) as Obj[]).find((p) => String(p.id) !== myId);
       const said = clip(lm.content, 90) || (lm.attachments?.length ? "Sent an attachment" : "");
       items.push({
         kind: "message", external_id: String(c._id), title: "Customer message",
@@ -140,7 +148,7 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
         url: `${DASH}/messages?id=${encodeURIComponent(String(c._id))}`, event_at: lm.createdAt ?? c.updatedAt ?? null,
       });
     }
-    done.add("message");
+    if (myId || !convs.length) done.add("message");
 
     // Disputes, newest first: one with no vendor response that ClearlyDev has not
     // decided yet needs a reply (shown on the order's page in the dashboard).
