@@ -188,6 +188,21 @@ Deno.serve(async (req) => {
     if (up.error) throw new Error(up.error.message);
   }
 
+  // A sale only counts from ClearlyDev itself or from a forward by one of our own
+  // addresses (coldd.dev, or SALES_MAIL_FORWARDERS). Anyone else could email this
+  // inbox a made-up order and it would land in Finances and the phone alerts.
+  // Both domains publish DMARC; a message the receiving server marked as failing
+  // it is refused even when it reached the inbox.
+  const forwarders = (Deno.env.get("SALES_MAIL_FORWARDERS") || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+  function senderTrusted(mail: Obj): { ok: boolean; why: string } {
+    const from = String(mail.from?.address || "").toLowerCase();
+    const dom = from.split("@")[1] || "";
+    const ar = String(((mail.headers || []) as Obj[]).find((x) => String(x.key).toLowerCase() === "authentication-results")?.value || "").toLowerCase();
+    if (/dmarc=(fail|quarantine|reject)/.test(ar)) return { ok: false, why: "Sender failed DMARC: " + from };
+    if (/(^|.)clearlydev.com$/.test(dom)) return { ok: true, why: "" };
+    if (dom === "coldd.dev" || forwarders.includes(from)) return { ok: true, why: "" };
+    return { ok: false, why: "Not from ClearlyDev or one of our forwarding addresses: " + from };
+  }
   const imap = new Imap();
   let loginOk = null as boolean | null, error = "";
   const summary = { read: 0, parsed: 0, ignored: 0, failed: 0, written: 0, retried: 0 };
@@ -217,7 +232,11 @@ Deno.serve(async (req) => {
         html_body: (mail.html || "").slice(0, 400000),
       };
       const parsed = parseClearlyDevOrder({ subject: mail.subject || "", html: mail.html || "", text: mail.text || "", from: mail.from?.address || "" });
-      if (parsed.ok) {
+      const trust = senderTrusted(mail);
+      if (parsed.ok && !trust.ok) {
+        summary.ignored++;
+        Object.assign(row, { platform: "clearlydev", external_id: parsed.orderId, status: "untrusted", error: trust.why.slice(0, 300) });
+      } else if (parsed.ok) {
         try {
           await writeSale(parsed, { messageId, sentAt: row.sent_at, subject: mail.subject || "", from: mail.from?.address || "", text: mail.text || "", html: mail.html || "" });
           summary.parsed++; summary.written++;
@@ -248,6 +267,7 @@ Deno.serve(async (req) => {
   const { data: retry } = await admin.from("inbound_emails").select("id, message_id, sent_at, mail_from, subject, text_body, html_body")
     .eq("status", "failed").eq("platform", "clearlydev").gte("received_at", new Date(Date.now() - 7 * 86400000).toISOString()).limit(20);
   for (const r of (retry || []) as Obj[]) {
+    if (!senderTrusted({ from: { address: r.mail_from || "" } }).ok) continue;
     const parsed = parseClearlyDevOrder({ subject: r.subject || "", html: r.html_body || "", text: r.text_body || "", from: r.mail_from || "" });
     if (!parsed.ok) continue;
     try {
