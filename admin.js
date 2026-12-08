@@ -5253,7 +5253,7 @@
   }
   wirePlatChart($('admCsChart'));
 
-  // External fees: what the platforms and payment processors keep from money sales, in AU$
+  // Platform fees: what the platforms and payment processors keep from money sales, in AU$
   // at the rate of the sale's day. Robux is not included. Exact where the platform reports
   // it: Creator Store and Payhip nets, BuiltByBit's platform fee and featured-ad fee
   // (AdFeePayment; ad credit BuiltByBit covered is not a cost), ClearlyDev's net from its transactions ledger.
@@ -5374,8 +5374,8 @@
     });
     if (!total.some(function (v) { return v > 0; })) { box.__chart = null; box.innerHTML = anEmpty('No fees in this range.'); }
     else {
-      box.__chart = { buckets: buckets, step: b.step, single: true, aria: 'External fees in AU$ over the selected range',
-        series: [{ key: 'fees', label: 'External fees', color: '#d95926', data: total, total: anSum(total) }],
+      box.__chart = { buckets: buckets, step: b.step, single: true, aria: 'Platform fees in AU$ over the selected range',
+        series: [{ key: 'fees', label: 'Platform fees', color: '#d95926', data: total, total: anSum(total) }],
         tip: function (i) {
           return XF_CATS.filter(function (c) { return byCat[c.key][i] > 0; }).map(function (c) {
             return '<div style="--pf:' + c.color + '"><i></i>' + esc(c.label) + '<b>' + fmtA(byCat[c.key][i]) + '</b></div>';
@@ -5396,11 +5396,11 @@
     var gross = sumSales(sales, w.start, w.end).aud;
     // Net revenue = gross sales less what the platforms and processors kept.
     var netRev = gross - spent;
-    if (ofNet && netRev > 0) { ofNet.innerHTML = '<b>' + sharePct(spent / netRev * 100) + '</b><span>of net revenue</span>'; ofNet.title = fmtA(spent) + ' in external fees against ' + fmtA(netRev) + ' net revenue (gross sales ' + fmtA(gross) + ' less platform and processor fees)'; }
+    if (ofNet && netRev > 0) { ofNet.innerHTML = '<b>' + sharePct(spent / netRev * 100) + '</b><span>of net revenue</span>'; ofNet.title = fmtA(spent) + ' in platform fees against ' + fmtA(netRev) + ' net revenue (gross sales ' + fmtA(gross) + ' less platform and processor fees)'; }
     var slices = cats.map(function (c) { return { v: by[c.key].v, color: c.color, label: c.label, tip: sharePct(by[c.key].v / spent * 100) + ', ' + fmtA(by[c.key].v) }; });
     mixBox.innerHTML = '<div class="adm-fin-mix">' +
-      '<figure class="adm-pie">' + donutSvg(slices, { aria: 'External fees by category', center: fmtA(spent, spent >= 1000), sub: gross > 0 ? sharePct(spent / gross * 100) + ' of sales' : 'in fees' }) + '</figure>' +
-      '<div class="adm-mix-table" role="table" aria-label="External fees by category">' +
+      '<figure class="adm-pie">' + donutSvg(slices, { aria: 'Platform fees by category', center: fmtA(spent, spent >= 1000), sub: gross > 0 ? sharePct(spent / gross * 100) + ' of sales' : 'in fees' }) + '</figure>' +
+      '<div class="adm-mix-table" role="table" aria-label="Platform fees by category">' +
         '<div class="adm-mix-row is-head adm-fin-catrow" role="row"><span role="columnheader">Category</span><span role="columnheader">Fees</span><span role="columnheader">Share</span><span role="columnheader" title="Fees as a share of the sales they were taken from">Rate</span></div>' +
         cats.map(function (c) {
           var r = by[c.key];
