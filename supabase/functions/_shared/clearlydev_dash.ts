@@ -19,6 +19,10 @@
 //                                                               -> /copyright-cases
 //     confirm    a product held for a copyright confirmation   -> /products/copyright/review
 //     rejected   a product rejected in the last 60 days         -> /products/<id>/edit
+// - Refunds (vendor/transactions + vendor/orders/<id>): a ClearlyDev sale the emails
+//   recorded in platform_sales is set to 'refunded' once ClearlyDev refunds the whole
+//   order; a partly refunded order keeps 'paid' with its amounts cut by the refunded
+//   items' share (the originals stay in raw.refund.original).
 //
 // Customer text (messages, reviews) is data only: it is stored and shown escaped, never
 // used to decide anything.
@@ -71,10 +75,12 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     .update({ last_run_at: started.toISOString(), updated_at: started.toISOString() })
     .eq("platform", "clearlydev-dash")
     .or(`last_run_at.is.null,last_run_at.lt."${cutoff}"`)
-    .select("cookie_ok");
+    .select("cookie_ok, refunds_checked_at");
   if (claim.error) throw new Error("claim clearlydev-dash: " + claim.error.message);
   if (!claim.data?.length) return { skipped: true };
   const prevOk = claim.data[0].cookie_ok as boolean | null;
+  const prevRefundsAt = claim.data[0].refunds_checked_at as string | null;
+  let refundsCheckedAt: string | null = null;
 
   async function saveState(patch: Obj) {
     const { error } = await admin.from("platform_sync_state").update({ updated_at: new Date().toISOString(), ...patch }).eq("platform", "clearlydev-dash");
@@ -112,7 +118,7 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     try { return JSON.parse(text); } catch (_) { throw new CdError(`${host} did not answer JSON (likely a bot check): ${clip(text, 80)}`, "other"); }
   }
 
-  const summary: Obj = { reviews: null, open: {} as Record<string, number>, closed: 0, opened: 0 };
+  const summary: Obj = { reviews: null, refunds: null, open: {} as Record<string, number>, closed: 0, opened: 0 };
   const items: Obj[] = [];
   const done = new Set<string>();
   // Unknown until whoami answers: a run cut short by a rate limit keeps the last verdict.
@@ -198,6 +204,79 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     }
     done.add("rejected");
 
+    // Refunds. ClearlyDev drops a refunded item's sale entry and adds a "refund" entry
+    // (negative amount, the order id) dated when it was refunded, newest first. Read back
+    // to the last check (all of it the first time); the order's own page then says which
+    // items were refunded. Sales come from the emails: this only marks them.
+    const sinceMs = prevRefundsAt ? Date.parse(prevRefundsAt) - 2 * 86400000 : 0;
+    const refundTx = new Map<string, Set<string>>();
+    for (let page = 1; page <= 40; page++) {
+      const tx = await get(API + `transactions?page=${page}&limit=100`);
+      const rows = (tx?.transactions || []) as Obj[];
+      for (const t of rows) {
+        if (String(t.type).toLowerCase() !== "refund" || !t.order_id) continue;
+        const k = String(t.order_id);
+        if (!refundTx.has(k)) refundTx.set(k, new Set());
+        refundTx.get(k)!.add(String(t.id));
+      }
+      const oldest = rows.length ? Date.parse(rows[rows.length - 1].date) : 0;
+      if (!tx?.meta?.hasNextPage || !rows.length || (sinceMs && oldest < sinceMs)) break;
+    }
+    const rf = { orders: refundTx.size, refunded: 0, partial: 0, notInSales: 0 };
+    let rfDone = true;
+    if (refundTx.size) {
+      const { data: sales, error: sErr } = await admin.from("platform_sales")
+        .select("id, external_id, status, amount, amount_usd, net_amount, net_usd, raw")
+        .eq("platform", "clearlydev").in("external_id", [...refundTx.keys()]);
+      if (sErr) throw new Error("read clearlydev sales: " + sErr.message);
+      const byOrder = new Map(((sales || []) as Obj[]).map((r) => [String(r.external_id), r]));
+      rf.notInSales = [...refundTx.keys()].filter((k) => !byOrder.has(k)).length;
+      let looked = 0;
+      for (const [order, txIds] of refundTx) {
+        const sale = byOrder.get(order);
+        if (!sale || sale.status === "refunded") continue;
+        const prior = (sale.raw?.refund || null) as Obj | null;
+        const seen = new Set<string>((prior?.tx || []) as string[]);
+        if ([...txIds].every((id) => seen.has(id))) continue;
+        if (looked >= 10) { rfDone = false; break; }
+        looked++;
+        const od = (await get(API + "orders/" + encodeURIComponent(order)))?.data;
+        const all = (od?.items || []) as Obj[];
+        const back = all.filter((i) => i.refunded);
+        const full = String(od?.order?.status || "").toLowerCase() === "refunded" || (all.length > 0 && back.length === all.length);
+        if (!full && !back.length) continue;
+        const price = (i: Obj) => Number(i.price_at_purchase) || 0;
+        // Item prices are dollars; order.total_amount is in cents, so the share comes from the items.
+        const total = all.reduce((n, i) => n + price(i), 0);
+        const backValue = back.reduce((n, i) => n + price(i), 0);
+        const original = (prior?.original || { amount: sale.amount, amount_usd: sale.amount_usd, net_amount: sale.net_amount, net_usd: sale.net_usd }) as Obj;
+        const refund = {
+          at: back.map((i) => i.refund_timestamp).filter(Boolean).sort().pop() || new Date().toISOString(),
+          amount: Math.round(backValue * 100) / 100, items: back.map((i) => clip(i.product_name || i.item_slug, 120)).filter(Boolean),
+          dispute: back.some((i) => !!i.dispute), tx: [...new Set([...seen, ...txIds])], original,
+        };
+        const raw = { ...(sale.raw || {}), refund };
+        const nowIso = new Date().toISOString();
+        if (full) {
+          const { error: uErr } = await admin.from("platform_sales").update({ status: "refunded", raw, updated_at: nowIso })
+            .eq("id", sale.id).neq("status", "refunded");
+          if (uErr) throw new Error("mark refunded: " + uErr.message);
+          rf.refunded++;
+        } else {
+          const keep = total > 0 ? Math.max(0, (total - backValue) / total) : 1;
+          const cut = (v: unknown) => v == null ? null : Math.round(Number(v) * keep * 10000) / 10000;
+          const { error: uErr } = await admin.from("platform_sales").update({
+            amount: cut(original.amount), amount_usd: cut(original.amount_usd),
+            net_amount: cut(original.net_amount), net_usd: cut(original.net_usd), raw, updated_at: nowIso,
+          }).eq("id", sale.id).eq("status", sale.status);
+          if (uErr) throw new Error("mark part refund: " + uErr.message);
+          rf.partial++;
+        }
+      }
+    }
+    summary.refunds = rf;
+    if (rfDone) refundsCheckedAt = started.toISOString();
+
     // Reviews: product and store reviews, all pages.
     const list: PlatformReview[] = [];
     for (let page = 1, pages = 1; page <= pages && page <= 10; page++) {
@@ -268,6 +347,7 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
   await saveState({
     cookie_ok: cookieOk, last_error: error || null, last_written: items.length,
     ...(expires ? { cookie_expires_at: expires } : {}),
+    ...(refundsCheckedAt ? { refunds_checked_at: refundsCheckedAt } : {}),
     ...(error ? {} : { last_ok_at: new Date().toISOString() }),
   });
   return { ...summary, items: items.length, expires_at: expires, error: error || undefined };
