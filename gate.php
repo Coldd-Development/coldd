@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 header('X-Frame-Options: SAMEORIGIN');
-header("Content-Security-Policy: frame-ancestors 'self'");
+header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+header("Content-Security-Policy-Report-Only: script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/ https://static.cloudflareinsights.com");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), payment=(self)');
+header('Strict-Transport-Security: max-age=31536000');
 
 const GATE_SB_URL = 'https://ekinmytmudjwfaqaqswp.supabase.co';
 const GATE_SB_KEY = 'sb_publishable_q5JwjFnMT_0Uhu5rAlAkQA_DEGnhwV7';
