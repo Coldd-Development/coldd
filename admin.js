@@ -4955,14 +4955,19 @@
     items.forEach(function (x) {
       if (!x.buyer || !isFinite(x.t)) return;
       var o = ord[x.order];
-      if (!o) { o = ord[x.order] = { pf: x.pf, t: x.t, v: 0 }; (by[x.buyer] = by[x.buyer] || []).push(o); }
-      o.v += anVal(x.aud, x.robux);
+      if (!o) { o = ord[x.order] = { id: x.order, pf: x.pf, t: x.t, v: 0, aud: 0, rbx: 0, items: [], name: '' }; (by[x.buyer] = by[x.buyer] || []).push(o); }
+      o.v += anVal(x.aud, x.robux); o.aud += x.aud; o.rbx += x.robux; o.items.push(x);
+      if (!o.name && x.buyerName) o.name = x.buyerName;
     });
+    // A visit also keeps its orders, items and buyer name, its number for that buyer (n) and
+    // when the buyer's order before it was (prev), for the Returning orders list.
     Object.keys(by).forEach(function (b) {
       var last = -Infinity, k = 0, cur = null;
       by[b].sort(function (p, q) { return p.t - q.t; }).forEach(function (o) {
-        if (o.t - last >= RET_GAP_MS) { cur = { buyer: b, pf: o.pf, t: o.t, v: o.v, back: k > 0 }; out.push(cur); k++; }
-        else if (cur) cur.v += o.v;
+        if (o.t - last >= RET_GAP_MS) {
+          cur = { buyer: b, pf: o.pf, t: o.t, v: o.v, aud: o.aud, rbx: o.rbx, items: o.items.slice(), orders: [o.id], name: o.name, back: k > 0, n: k + 1, prev: k > 0 ? last : null };
+          out.push(cur); k++;
+        } else if (cur) { cur.v += o.v; cur.aud += o.aud; cur.rbx += o.rbx; cur.items = cur.items.concat(o.items); cur.orders.push(o.id); if (!cur.name) cur.name = o.name; }
         last = o.t;
       });
     });
@@ -5002,6 +5007,86 @@
     try { localStorage.setItem('coldd_admin_ret_grain_v1', RET_GRAIN); } catch (_) {}
     renderAnalytics();
   });
+  // Returning orders: the "Returning buyers" figure opens a list of every comeback visit in the
+  // range, newest first. A row opens the order (website orders their page, the rest the info popup).
+  var RET_LIST = { open: false, n: 20, key: '', rows: [] };
+  try { RET_LIST.open = localStorage.getItem('coldd_admin_ret_orders_v1') === '1'; } catch (_) {}
+  var RET_CHEV = '<svg class="adm-rto-chev" viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z"/></svg>';
+  function retToggle(list) {
+    var n = list.filter(function (v) { return v.back; }).length;
+    if (!n) return '';
+    return '<button type="button" class="adm-rto-toggle" data-ret-toggle aria-controls="admRetOrders" aria-expanded="' + RET_LIST.open + '">' + plural(n, 'returning order') + RET_CHEV + '</button>';
+  }
+  function retNth(n) { var v = n % 100, s = ['th', 'st', 'nd', 'rd']; return num(n) + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function retGapText(ms) {
+    var m = ms / 60000, h = m / 60, d = h / 24;
+    if (h < 1) return plural(Math.max(1, Math.round(m)), 'minute');
+    if (d < 1) return plural(Math.round(h), 'hour');
+    if (d < 60) return plural(Math.round(d), 'day');
+    if (d < 730) return plural(Math.round(d / 30.44), 'month');
+    return plural(Math.round(d / 365.25), 'year');
+  }
+  function retOrderRow(v) {
+    var seen = {}, titles = [], img = '';
+    v.items.forEach(function (x) { if (seen[x.key]) return; seen[x.key] = 1; titles.push(x.title); if (!img && x.image) img = x.image; });
+    var title = (titles[0] || 'Unknown product') + (titles.length > 1 ? ' + ' + num(titles.length - 1) + ' more' : '');
+    var d = new Date(v.t), yr = d.getFullYear() !== new Date().getFullYear();
+    var day = d.toLocaleDateString('en-AU', yr ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+    var time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+    var pf = HOME_PLATFORMS.filter(function (p) { return p.key === v.pf; })[0];
+    var who = v.name || 'Unnamed buyer';
+    var sub = retNth(v.n) + ' order' + (v.prev != null ? ', ' + retGapText(v.t - v.prev) + ' after the last' : '');
+    return '<button type="button" class="adm-ro-row adm-rto-row" data-ret-order="' + esc(v.orders[0]) + '" title="' + esc(titles.join(', ')) + '">' +
+      '<span class="adm-ro-prod"><span class="adm-ro-thumb"' + (img ? ' style="background-image:url(\'' + esc(img) + '\')"' : '') + '></span>' +
+        '<span class="adm-ro-name"><span class="adm-ro-title">' + esc(title) + '</span><span class="adm-rto-sub">' + esc(sub) + '</span>' +
+        '<span class="adm-ro-meta">' + esc(who + ' · ' + day) + '</span></span></span>' +
+      '<span class="adm-rto-buyer">' + pfMark(v.pf) + '<span><b>' + esc(who) + '</b><small>' + esc(pf ? pf.label : v.pf) + '</small></span></span>' +
+      '<span class="adm-ro-amt">' + moneyBoth(v.aud, v.rbx) + '</span>' +
+      '<span class="adm-rto-when">' + esc(day) + '<small>' + esc(time) + '</small></span>' +
+    '</button>';
+  }
+  function retOrdersBox() {
+    var box = $('admRetOrders'), chart = $('admRetChart');
+    if (!box && chart) { box = document.createElement('div'); box.id = 'admRetOrders'; box.className = 'adm-rto'; box.hidden = true; chart.parentNode.insertBefore(box, chart); }
+    return box;
+  }
+  function renderRetOrders(list, w) {
+    var key = (w.start ? Math.floor(w.start.getTime() / DAY_MS) : '') + '-' + Math.floor(w.end.getTime() / DAY_MS);
+    if (key !== RET_LIST.key) { RET_LIST.key = key; RET_LIST.n = 20; }
+    RET_LIST.rows = list.filter(function (v) { return v.back; }).sort(function (a, b) { return b.t - a.t; });
+    drawRetOrders();
+  }
+  function drawRetOrders() {
+    var box = retOrdersBox(); if (!box) return;
+    var rows = RET_LIST.rows, show = !!(RET_LIST.open && rows.length);
+    document.querySelectorAll('[data-ret-toggle]').forEach(function (b) { b.setAttribute('aria-expanded', String(show)); });
+    box.hidden = !show;
+    if (!show) { box.innerHTML = ''; return; }
+    var left = rows.length - RET_LIST.n;
+    box.innerHTML = '<div class="adm-ro-list">' + rows.slice(0, RET_LIST.n).map(retOrderRow).join('') + '</div>' +
+      (left > 0 ? '<button type="button" class="btn btn-ghost adm-btn-sm adm-more-btn" data-ret-more>Show ' + num(Math.min(left, 20)) + ' more (' + num(left) + ' left)</button>' : '');
+  }
+  function retOpenOrder(id) {
+    if (!id) return;
+    if (id.indexOf('site:') === 0) { viewOrderId = id.slice(5); showPanel('order-detail', { extra: viewOrderId }); return; }
+    var i = id.indexOf(':'), raw = id.slice(i + 1), key = id.slice(0, i) === 'bbb' ? 'bbb:' + raw : 'ps:' + raw + ':0';
+    var r = allOrderRows().filter(function (x) { return x.key === key; })[0];
+    if (r) openOrderInfo(r);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-ret-toggle], [data-ret-more], [data-ret-order]');
+    if (!t) return;
+    if (t.hasAttribute('data-ret-toggle')) {
+      RET_LIST.open = !RET_LIST.open;
+      try { localStorage.setItem('coldd_admin_ret_orders_v1', RET_LIST.open ? '1' : '0'); } catch (_) {}
+      drawRetOrders();
+      var box = $('admRetOrders');
+      if (box && RET_LIST.open) { box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in'); }
+      return;
+    }
+    if (t.hasAttribute('data-ret-more')) { RET_LIST.n += 20; drawRetOrders(); return; }
+    retOpenOrder(t.getAttribute('data-ret-order'));
+  });
   function renderAnReturn(w) {
     var box = $('admRetChart'); if (!box) return;
     var visits = retVisits();
@@ -5013,7 +5098,7 @@
       btn.disabled = tooMany; btn.title = tooMany ? 'Too many points for this range; pick a shorter range' : '';
     });
     var stats = $('admRetStats'), leg = $('admRetLegend');
-    if (!visits.length) { box.__chart = null; box.innerHTML = anEmpty('No sales name a buyer yet.'); if (stats) stats.innerHTML = ''; if (leg) leg.innerHTML = ''; return; }
+    if (!visits.length) { box.__chart = null; box.innerHTML = anEmpty('No sales name a buyer yet.'); if (stats) stats.innerHTML = ''; if (leg) leg.innerHTML = ''; renderRetOrders([], w); return; }
     var b = volBuckets(visits, grain), buckets = b.buckets, n = buckets.length;
     var ends = buckets.map(function (x) { return x.end.getTime(); }), first = buckets[0].start.getTime(), last = ends[n - 1];
     var inB = buckets.map(function () { return []; });
@@ -5044,12 +5129,13 @@
     function backRev(list) { return list.reduce(function (s, v) { return v.back ? s + v.v : s; }, 0); }
     var revBack = backRev(curV), revAll = curV.reduce(function (s, v) { return s + v.v; }, 0), revBackP = prevV ? backRev(prevV) : null;
     if (stats) stats.innerHTML = anFig('Return rate', pct(cur.rate), '', anDelta(cur.rate, prev && prev.rate, w), 'Buyers who had bought before') +
-      anFig('Returning buyers', num(cur.back), '', anDelta(cur.back, prev && prev.back, w), '') +
+      anFig('Returning buyers', num(cur.back), '', anDelta(cur.back, prev && prev.back, w), retToggle(curV)) +
       anFig('Returning revenue', fmtA(revBack, revBack >= 1000), '', anDelta(revBack, revBackP, w), revAll ? sharePct(revBack / revAll * 100) + ' of revenue from named buyers' : 'No named buyers in this range');
     if (leg) leg.innerHTML = pfs.map(function (p) {
       var t = retTally(inWin(w.start, w.end).filter(function (v) { return v.pf === p.key; }));
       return t.buyers ? '<span style="--pf:' + pfVar(p.key) + '"><i></i>' + esc(p.label) + '<b>' + pct(t.rate) + '</b></span>' : '';
     }).join('');
+    renderRetOrders(curV, w);
     // How long buyers took to order again, for repeat orders placed in the range.
     var bandsBox = $('admRetBands');
     if (bandsBox) {

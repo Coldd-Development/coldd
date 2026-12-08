@@ -6857,3 +6857,27 @@ html[data-theme="light"] .adm-mp-stat-bar { background: rgba(0,0,0,0.07); }
 .pc-ref-label { fill: var(--warn); font-weight: 700; }
 .adm-fin-gst .adm-an-facts { margin-top: 4px; }
 .adm-fin-gst .adm-hint { margin: 10px 0 0; }
+
+/* Returning orders: the dropdown under the Return rate figures (Analytics) */
+.adm-rto-toggle { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 0 -8px; padding: 3px 6px 3px 8px; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--info); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .18s, color .18s; }
+.adm-rto-chev { transition: transform .2s; }
+.adm-rto-toggle[aria-expanded="true"] .adm-rto-chev { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) { .adm-rto-toggle:hover { background: rgba(255,255,255,0.06); color: var(--fg); } html[data-theme="light"] .adm-rto-toggle:hover { background: rgba(0,0,0,0.05); } }
+.adm-rto-toggle:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+.adm-rto { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
+.adm-rto[hidden] { display: none; }
+.adm-rto.is-in { animation: admRtoIn .22s cubic-bezier(.2, .7, .2, 1) backwards; }
+@keyframes admRtoIn { from { opacity: 0; transform: translateY(-4px); } }
+.adm-ro-row.adm-rto-row { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) 150px 84px; }
+.adm-rto-sub { font-size: 12px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-rto-buyer { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.adm-rto-buyer > span { display: flex; flex-direction: column; min-width: 0; }
+.adm-rto-buyer b { font-size: 13px; font-weight: 600; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-rto-buyer small, .adm-rto-when small { font-size: 12px; color: var(--fg-3); white-space: nowrap; }
+.adm-rto-when { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; color: var(--fg-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .adm-rto.is-in { animation: none; } .adm-rto-chev { transition: none; } }
+@media (max-width: 760px) {
+  .adm-ro-row.adm-rto-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .adm-rto-buyer, .adm-rto-when { display: none; }
+}
