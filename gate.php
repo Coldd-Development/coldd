@@ -128,7 +128,7 @@ function gate_json(int $code, array $body): void {
 
 const GATE_ADMIN_ASSETS = ['admin.js', 'admin-agency.js', 'admin-finances.js', 'admin-crypto-payouts.js', 'admin-agency.css', 'admin-finances.css', 'cloudflare-worker-og.js'];
 
-const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{REQUEST_URI} !^/(signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
+const GATE_HTACCESS = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
 
 // Page files are owner-only while closed, so the web server cannot hand them out by
 // their .html name; gate.php runs as the owner and still reads them.
