@@ -208,13 +208,15 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
         const store = r.review_type === "vendor" || !r.product_id;
         const reply = cdReply(r.store_response);
         const avatar = String(r.reviewer_avatar || "");
+        // No name on ClearlyDev ("undefined undefined"): show it as a ClearlyDev customer.
+        const name = cdName(r.reviewer_name);
         list.push({
           external_id: "cd:" + r.review_id, source: "ClearlyDev", store,
-          byline: store ? "ClearlyDev Customer" : null,
+          byline: store && name ? "ClearlyDev Customer" : null,
           listing_name: store ? "" : String(r.product_name || ""), listing_ref: store ? "store" : String(r.product_id),
           stars: Number(r.rating) >= 1 && Number(r.rating) <= 5 ? Math.round(Number(r.rating)) : null, recommended: null,
           text: [r.title, r.comment].map((x) => String(x ?? "").trim()).filter(Boolean).join("\n\n"),
-          user_name: cdName(r.reviewer_name),
+          user_name: name || "ClearlyDev Customer",
           avatar_url: /^https:\/\//.test(avatar) && !/placeholder/i.test(avatar) ? avatar : null,
           external_author: r.reviewer_id ? "cd:" + r.reviewer_id : null,
           reply: reply?.text ?? null, reply_at: reply?.at ?? null,
