@@ -202,6 +202,12 @@ export async function leasePassForOrder(
     const universeId = String(row.universe_id);
     const gamepassId = String(row.gamepass_id);
 
+    // A pass left on sale by an abandoned lease could have been bought at that
+    // lease's price moments ago. Owning it then proves nothing about this
+    // order, so only a pass that was off sale gets the ownership baseline.
+    const before = await getGamepass(universeId, gamepassId);
+    const wasOffSale = !!before && before.isForSale === false;
+
     try {
       await updateGamepass(universeId, gamepassId, { price, isForSale: true });
     } catch (e) {
@@ -244,7 +250,7 @@ export async function leasePassForOrder(
     // The buyer did not own this pass as the lease began (or null when that could
     // not be checked). Not owned then + owned later = bought during this lease, the
     // only time it is on sale at this price: verify-robux-order's no-cookie proof.
-    await admin.from("orders").update({ roblox_unowned_pass_id: confirmedUnowned ? gamepassId : null }).eq("id", orderId);
+    await admin.from("orders").update({ roblox_unowned_pass_id: confirmedUnowned && wasOffSale ? gamepassId : null }).eq("id", orderId);
 
     return { ok: true, pass: { gamepassId, universeId, priceRobux: price } };
   }

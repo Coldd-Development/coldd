@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
       //    Owner/admin accounts, which Roblox reports as owning every pass, never
       //    get a baseline (the lease swaps away from "owned" passes), so they
       //    never pass this check.
-      if (other === "unavailable" && order.roblox_unowned_pass_id === gamepassId && tokenSet && String(tokenSet.robloxId) === String(buyerId)) {
+      if (other === "unavailable" && !sale.nearMiss && order.roblox_unowned_pass_id === gamepassId && tokenSet && String(tokenSet.robloxId) === String(buyerId)) {
         try {
           const owned = await findOwnedGamePasses(tokenSet.accessToken, String(buyerId), [gamepassId]);
           other = owned.has(gamepassId) ? "pool_ownership" : "not_yet";

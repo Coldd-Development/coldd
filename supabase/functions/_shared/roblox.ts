@@ -562,7 +562,7 @@ export async function findPoolSale(
   buyerRobloxId: string,
   expectedRobux: number,
   leasedAtIso: string,
-): Promise<{ found: boolean; reason?: string }> {
+): Promise<{ found: boolean; reason?: string; nearMiss?: boolean }> {
   const groupId = Deno.env.get("ROBLOX_GROUP_ID");
   if (!robloxFallbackConfigured() || !groupId) return { found: false, reason: "NOT_CONFIGURED" };
 
@@ -610,6 +610,7 @@ export async function findPoolSale(
       return created >= leasedAt - 120_000;
     });
 
+    let nearMissFound = false;
     if (!match) {
       // No log access via CLI in this environment - this is the only trail
       // for diagnosing a "not found" that should have matched. Look for a
@@ -622,6 +623,7 @@ export async function findPoolSale(
         return String(details.id) === String(gamePassId) && String(agent.id) === String(buyerRobloxId);
       });
       if (nearMiss) {
+        nearMissFound = true;
         console.error(
           "[roblox] findPoolSale: same pass+buyer row exists but was rejected -",
           "amount:", nearMiss.currency?.amount, "expected:", expectedRobux, "* 0.65 =", expectedRobux * 0.65,
@@ -632,7 +634,7 @@ export async function findPoolSale(
       }
     }
 
-    return { found: !!match };
+    return { found: !!match, nearMiss: nearMissFound };
   } catch (err) {
     console.error("[roblox] pool sale lookup error:", err);
     return { found: false, reason: "LOOKUP_FAILED" };

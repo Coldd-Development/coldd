@@ -192,6 +192,16 @@ Deno.serve(async (req: Request) => {
       giftRecipientId = recipientId;
     }
 
+    // Every pending Robux order holds a pool pass for 15 minutes (and can make
+    // a new gamepass when the pool is empty), so one account may only hold a few.
+    const since = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+    const { count: openRobux } = await admin.from("orders").select("id", { count: "exact", head: true })
+      .eq("currency", "robux").eq("status", "pending").gte("created_at", since)
+      .or(`user_id.eq.${userData.user.id},purchased_by_user_id.eq.${userData.user.id}`);
+    if ((openRobux ?? 0) >= 3) {
+      return json({ ok: false, code: "TOO_MANY_OPEN", error: "You already have Robux checkouts waiting. Finish one or wait 15 minutes, then try again." }, 429);
+    }
+
     const { data: order, error: orderErr } = await admin
       .from("orders")
       .insert({
