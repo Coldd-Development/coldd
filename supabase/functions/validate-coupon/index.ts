@@ -50,10 +50,10 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // Supabase's edge gateway sets x-forwarded-for; take the first (client)
-    // hop. No IP at all (shouldn't happen in practice) shares one bucket
-    // rather than skipping the check.
-    const ip = (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+    // Cloudflare's cf-connecting-ip is the real client; the first
+    // x-forwarded-for hop is whatever the client sent. No IP at all shares one
+    // bucket rather than skipping the check.
+    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
     const { data: allowed, error: rlErr } = await admin.rpc("check_rate_limit", {
       p_key: `coupon:${ip}`,
       p_max: RATE_LIMIT_MAX,

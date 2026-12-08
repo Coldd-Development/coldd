@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey);
 
-    const ip = (req.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
+    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
     // Two calls per claim now (send the code, then check it), plus a resend or two.
     const { data: allowed, error: rateError } = await admin.rpc('check_rate_limit', { p_key: 'marketing-signup:'+ip, p_max: 12, p_window_seconds: 3600 });
     if (rateError || allowed === false) return json({ ok: false, error: 'Please wait before requesting another code.' }, 429);

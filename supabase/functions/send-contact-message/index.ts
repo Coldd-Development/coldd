@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
     // Same reasoning as validate-coupon: the one guest-callable function
     // that sends mail on a visitor's say-so needs a limit, or it's a free
     // relay for spamming three inboxes.
-    const ip = (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
     const { data: allowed, error: rlErr } = await admin.rpc("check_rate_limit", {
       p_key: `contact:${ip}`,
       p_max: RATE_LIMIT_MAX,
