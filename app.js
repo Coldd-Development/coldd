@@ -2580,7 +2580,8 @@
           if (freeBox) freeBox.checked = onFree;
           onResell = initial === 'resell' || new URLSearchParams(location.search).get('resell') === '1';
           if (resellBox) resellBox.checked = onResell;
-          const hasInit = initial && ((chips && chips.querySelector('.chip[data-cat="' + initial + '"]')) || (sideCats && sideCats.querySelector('.fc-cat[data-cat="' + initial + '"]')));
+          const initSel = initial && window.CSS && CSS.escape ? CSS.escape(initial) : '';
+          const hasInit = initSel && ((chips && chips.querySelector('.chip[data-cat="' + initSel + '"]')) || (sideCats && sideCats.querySelector('.fc-cat[data-cat="' + initSel + '"]')));
           setCat(hasInit ? initial : 'all');
 
           const requestedSort = new URLSearchParams(location.search).get('sort');
@@ -3732,7 +3733,7 @@
             if (fromHere && history.length > 1) history.back(); else location.href = backHref;
           });
 
-          if (pdTitle) pdTitle.innerHTML = esc(p.title) + ' <span class="pd-ver">' + version + '</span>';
+          if (pdTitle) pdTitle.innerHTML = esc(p.title) + ' <span class="pd-ver">' + esc(version) + '</span>';
           if (pdSub) pdSub.textContent = p.desc || '';
 
           var g = gallery(p);
@@ -3748,8 +3749,9 @@
             });
           }
           setMain(g[0] || '');
-          if (pdVideo) pdVideo.hidden = !p.video;
-          if (pdVideoFrame) pdVideoFrame.src = p.video || '';
+          var pdVideoUrl = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com|player\.vimeo\.com)\//.test(p.video || '') ? p.video : '';
+          if (pdVideo) pdVideo.hidden = !pdVideoUrl;
+          if (pdVideoFrame) pdVideoFrame.src = pdVideoUrl;
 
           if (pdLicResell) pdLicResell.hidden = !p.resell;
           if (pdLicLabel) pdLicLabel.style.display = '';
@@ -3967,7 +3969,8 @@
           pv.hidden = false;
           var q = (location.pathname.match(/^\/product\/([^\/?#]+)/) || [])[1]
                 || (location.search.match(/[?&]id=([^&]+)/) || [])[1];
-          render(q ? decodeURIComponent(q) : '');
+          if (q) { try { q = decodeURIComponent(q); } catch (e) { q = ''; } }
+          render(q || '');
           if (/[?&]tab=reviews\b/.test(location.search)) goToReviews(true);
         }
       })();
@@ -4269,7 +4272,7 @@
       });
 
       var initialPanel = new URLSearchParams(location.search).get('panel');
-      if (initialPanel && dash.querySelector('#panel-' + initialPanel)) showPanel(initialPanel);
+      if (initialPanel && /^[a-z][a-z0-9_-]*$/i.test(initialPanel) && dash.querySelector('#panel-' + initialPanel)) showPanel(initialPanel);
 
       var WISH_KEY = 'coldd_wish_v1';
       function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -7241,8 +7244,14 @@
         : null;
       if (!robuxOrderIdParam) robuxOrderIdParam = paypalOrderIdParam || cryptoOrderIdParam;
 
-      try { localStorage.setItem('coldd_cart_v1', '[]'); } catch (e) {}
-      try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'success' } })); } catch (e) {}
+      var cartClearedForOrder = false;
+      function clearCartAfterPaid() {
+        if (cartClearedForOrder) return;
+        cartClearedForOrder = true;
+        try { localStorage.setItem('coldd_cart_v1', '[]'); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'success' } })); } catch (e) {}
+        window.dispatchEvent(new Event('currencychange'));
+      }
       window.dispatchEvent(new Event('currencychange'));
 
       function renderItems(items) {
@@ -7439,6 +7448,7 @@
               return;
             }
             if (data.status === 'paid') {
+              clearCartAfterPaid();
               mark('ok');
               if (tyRetryBtn) tyRetryBtn.hidden = true;
               if (titleEl) titleEl.textContent = 'Thank you for your order!';
