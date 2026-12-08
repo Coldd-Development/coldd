@@ -3211,8 +3211,19 @@
           try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
           catch (e) { return iso; }
         }
+        function revRank(r) {
+          if (r.stars > 0) return r.stars;
+          if (r.recommended === true) return 5;
+          if (r.recommended === false) return 1;
+          return 0;
+        }
+        function sortReviews(list) {
+          return list.slice().sort(function (a, b) {
+            return (revRank(b) - revRank(a)) || ((new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0));
+          });
+        }
         function reviewsFor(p) {
-          return window.__reviews ? window.__reviews.productReviews(p.id) : [];
+          return sortReviews(window.__reviews ? window.__reviews.productReviews(p.id) : []);
         }
         function renderReviewListHtml(list) {
           return list.length ? list.map(function (r) {
@@ -3266,11 +3277,11 @@
             .order('created_at', { ascending: false }).limit(500)
             .then(function (res) {
               var rows = res && res.data || [];
-              var list = rows.map(function (row) {
+              var list = sortReviews(rows.map(function (row) {
                 return { user: row.user_name || 'user', stars: row.stars, text: row.text, date: row.created_at,
                   source: row.source || 'Website', recommended: row.recommended == null ? null : !!row.recommended,
                   reply: row.reply ? { text: row.reply, date: row.reply_at } : null };
-              });
+              }));
               if (pdRevCount) pdRevCount.textContent = '(' + list.length + ')';
               var listWrap = pdPaneReviews.querySelector('#pdRevForm');
               var html = renderReviewListHtml(list);
