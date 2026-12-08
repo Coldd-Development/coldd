@@ -4946,7 +4946,7 @@
   var RET_GAP_MS = 5 * 60 * 1000;
   var RET_GRAIN = '';
   try { RET_GRAIN = localStorage.getItem('coldd_admin_ret_grain_v1') || ''; } catch (_) {}
-  var RET_CACHE = { src: null, list: [] };
+  var RET_CACHE = { src: null, list: [], by: {} };
   function retVisits() {
     var items = anAllItems();
     if (RET_CACHE.src === items) return RET_CACHE.list;
@@ -4971,7 +4971,9 @@
         last = o.t;
       });
     });
-    RET_CACHE = { src: items, list: out };
+    var byV = {};
+    out.forEach(function (v) { (byV[v.buyer] = byV[v.buyer] || []).push(v); });
+    RET_CACHE = { src: items, list: out, by: byV };
     return out;
   }
   // Time between a buyer's orders (every order, before the 5-minute merge), for the bands.
@@ -5008,8 +5010,9 @@
     renderAnalytics();
   });
   // Returning orders: the "Returning buyers" figure opens a list of every comeback visit in the
-  // range, newest first. A row opens the order (website orders their page, the rest the info popup).
-  var RET_LIST = { open: false, n: 20, key: '', rows: [] };
+  // range, newest first. A row expands into that buyer's order history, where each order opens
+  // (website orders their page, the rest the info popup).
+  var RET_LIST = { open: false, n: 20, key: '', rows: [], exp: {} };
   try { RET_LIST.open = localStorage.getItem('coldd_admin_ret_orders_v1') === '1'; } catch (_) {}
   var RET_CHEV = '<svg class="adm-rto-chev" viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z"/></svg>';
   function retToggle(list) {
@@ -5026,24 +5029,59 @@
     if (d < 730) return plural(Math.round(d / 30.44), 'month');
     return plural(Math.round(d / 365.25), 'year');
   }
-  function retOrderRow(v) {
-    var seen = {}, titles = [], img = '';
-    v.items.forEach(function (x) { if (seen[x.key]) return; seen[x.key] = 1; titles.push(x.title); if (!img && x.image) img = x.image; });
-    var title = (titles[0] || 'Unknown product') + (titles.length > 1 ? ' + ' + num(titles.length - 1) + ' more' : '');
-    var d = new Date(v.t), yr = d.getFullYear() !== new Date().getFullYear();
-    var day = d.toLocaleDateString('en-AU', yr ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
-    var time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+  // A visit's products, each once, in the order they were bought.
+  function retProducts(items) {
+    var seen = {}, out = [];
+    items.forEach(function (x) { if (!seen[x.key]) { seen[x.key] = 1; out.push(x); } });
+    return out;
+  }
+  function retNames(prods) { return prods.map(function (x) { return x.title; }).join(', ') || 'Unknown product'; }
+  function retTitle(prods) { return (prods[0] ? prods[0].title : 'Unknown product') + (prods.length > 1 ? ' + ' + num(prods.length - 1) + ' more' : ''); }
+  function retThumb(x, cls) { return '<span class="' + cls + '"' + (x && x.image ? ' style="background-image:url(\'' + esc(x.image) + '\')"' : '') + '></span>'; }
+  function retWhen(t) {
+    var d = new Date(t), yr = d.getFullYear() !== new Date().getFullYear();
+    return { day: d.toLocaleDateString('en-AU', yr ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }),
+      time: d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) };
+  }
+  // How long the buyer took to order again (a first order has nothing before it).
+  function retGapCell(v) {
+    return '<span class="adm-rto-gap">' + (v.prev != null ? esc(retGapText(v.t - v.prev)) + '<small>to repurchase</small>' : '–<small>first order</small>') + '</span>';
+  }
+  function retKey(v) { return v.buyer + '|' + v.t; }
+  function retOrderRow(v, i) {
+    var prods = retProducts(v.items), w = retWhen(v.t), key = retKey(v), open = !!RET_LIST.exp[key], hid = 'admRtoH' + i;
     var pf = HOME_PLATFORMS.filter(function (p) { return p.key === v.pf; })[0];
-    var who = v.name || 'Unnamed buyer';
-    var sub = retNth(v.n) + ' order' + (v.prev != null ? ', ' + retGapText(v.t - v.prev) + ' after the last' : '');
-    return '<button type="button" class="adm-ro-row adm-rto-row" data-ret-order="' + esc(v.orders[0]) + '" title="' + esc(titles.join(', ')) + '">' +
-      '<span class="adm-ro-prod"><span class="adm-ro-thumb"' + (img ? ' style="background-image:url(\'' + esc(img) + '\')"' : '') + '></span>' +
-        '<span class="adm-ro-name"><span class="adm-ro-title">' + esc(title) + '</span><span class="adm-rto-sub">' + esc(sub) + '</span>' +
-        '<span class="adm-ro-meta">' + esc(who + ' · ' + day) + '</span></span></span>' +
-      '<span class="adm-rto-buyer">' + pfMark(v.pf) + '<span><b>' + esc(who) + '</b><small>' + esc(pf ? pf.label : v.pf) + '</small></span></span>' +
-      '<span class="adm-ro-amt">' + moneyBoth(v.aud, v.rbx) + '</span>' +
-      '<span class="adm-rto-when">' + esc(day) + '<small>' + esc(time) + '</small></span>' +
-    '</button>';
+    var who = v.name || 'Unnamed buyer', gap = v.prev != null ? retGapText(v.t - v.prev) : '';
+    return '<div class="adm-rto-item' + (open ? ' is-open' : '') + '">' +
+      '<button type="button" class="adm-ro-row adm-rto-row" data-ret-exp="' + esc(key) + '" aria-expanded="' + open + '" aria-controls="' + hid + '" title="' + esc(retNames(prods)) + '">' +
+        '<span class="adm-ro-prod">' + retThumb(prods[0], 'adm-ro-thumb') +
+          '<span class="adm-ro-name"><span class="adm-ro-title">' + esc(retTitle(prods)) + '</span><span class="adm-rto-sub">' + esc(retNth(v.n) + ' order') + '</span>' +
+          '<span class="adm-ro-meta">' + esc(who + ' · ' + w.day + (gap ? ' · ' + gap + ' to repurchase' : '')) + '</span></span></span>' +
+        '<span class="adm-rto-buyer">' + pfMark(v.pf) + '<span><b>' + esc(who) + '</b><small>' + esc(pf ? pf.label : v.pf) + '</small></span></span>' +
+        '<span class="adm-ro-amt">' + moneyBoth(v.aud, v.rbx) + '</span>' +
+        '<span class="adm-rto-when">' + esc(w.day) + '<small>' + esc(w.time) + '</small></span>' +
+        retGapCell(v) + '<span class="adm-rto-end">' + RET_CHEV + '</span>' +
+      '</button>' + (open ? retHistory(v, hid) : '') +
+    '</div>';
+  }
+  // Every visit by the row's buyer, newest first; each one opens its order.
+  function retHistory(v, hid) {
+    var list = ((RET_CACHE.by || {})[v.buyer] || [v]).slice().sort(function (a, b) { return b.t - a.t; });
+    var aud = 0, rbx = 0;
+    list.forEach(function (h) { aud += h.aud; rbx += h.rbx; });
+    return '<div class="adm-rto-hist" id="' + hid + '">' +
+      '<div class="adm-rto-hist-head"><b>Order history</b><span>' + esc(v.name || 'Unnamed buyer') + ' · ' + plural(list.length, 'order') + ' · ' + moneyBoth(aud, rbx) + ' in total · since ' + esc(retWhen(list[list.length - 1].t).day) + '</span></div>' +
+      '<div class="adm-rto-hist-list">' + list.map(function (h) {
+        var prods = retProducts(h.items), w = retWhen(h.t), pics = prods.length > 3 ? prods.slice(0, 2) : prods, more = prods.length - pics.length;
+        return '<button type="button" class="adm-rto-h' + (h === v ? ' is-cur' : '') + '" data-ret-order="' + esc(h.orders[0]) + '"' + (h === v ? ' aria-current="true"' : '') + ' title="' + esc(retNames(prods)) + '">' +
+          '<span class="adm-rto-thumbs">' + pics.map(function (x) { return retThumb(x, 'adm-rto-th'); }).join('') + (more > 0 ? '<span class="adm-rto-th adm-rto-th-more">+' + num(more) + '</span>' : '') + '</span>' +
+          '<span class="adm-ro-name"><span class="adm-ro-title">' + esc(retNames(prods)) + '</span><span class="adm-rto-sub">' + esc(retNth(h.n) + ' order') + '</span>' +
+            '<span class="adm-ro-meta">' + esc(w.day + (h.prev != null ? ' · ' + retGapText(h.t - h.prev) + ' to repurchase' : '')) + '</span></span>' +
+          '<span class="adm-ro-amt">' + moneyBoth(h.aud, h.rbx) + '</span>' +
+          '<span class="adm-rto-when">' + esc(w.day) + '<small>' + esc(w.time) + '</small></span>' +
+          retGapCell(h) + '<span class="adm-rto-end">' + homeIcon('chevron_right', 18) + '</span>' +
+        '</button>';
+      }).join('') + '</div></div>';
   }
   function retOrdersBox() {
     var box = $('admRetOrders'), chart = $('admRetChart');
@@ -5074,8 +5112,16 @@
     if (r) openOrderInfo(r);
   }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-ret-toggle], [data-ret-more], [data-ret-order]');
+    var t = e.target.closest && e.target.closest('[data-ret-toggle], [data-ret-more], [data-ret-order], [data-ret-exp]');
     if (!t) return;
+    if (t.hasAttribute('data-ret-exp')) {
+      var k = t.getAttribute('data-ret-exp');
+      if (RET_LIST.exp[k]) delete RET_LIST.exp[k]; else RET_LIST.exp[k] = 1;
+      drawRetOrders();
+      var row = document.querySelector('#admRetOrders [data-ret-exp="' + CSS.escape(k) + '"]');
+      if (row) { row.focus({ preventScroll: true }); if (RET_LIST.exp[k] && row.nextElementSibling) row.nextElementSibling.classList.add('is-in'); }
+      return;
+    }
     if (t.hasAttribute('data-ret-toggle')) {
       RET_LIST.open = !RET_LIST.open;
       try { localStorage.setItem('coldd_admin_ret_orders_v1', RET_LIST.open ? '1' : '0'); } catch (_) {}
@@ -5127,10 +5173,10 @@
     var cur = retTally(curV), prev = prevV ? retTally(prevV) : null;
     // Returning revenue: what buyers who had bought before spent in the range (Robux at its DevEx value).
     function backRev(list) { return list.reduce(function (s, v) { return v.back ? s + v.v : s; }, 0); }
-    var revBack = backRev(curV), revAll = curV.reduce(function (s, v) { return s + v.v; }, 0), revBackP = prevV ? backRev(prevV) : null;
-    if (stats) stats.innerHTML = anFig('Return rate', pct(cur.rate), '', anDelta(cur.rate, prev && prev.rate, w), 'Buyers who had bought before') +
+    var revBack = backRev(curV), revBackP = prevV ? backRev(prevV) : null;
+    if (stats) stats.innerHTML = anFig('Return rate', pct(cur.rate), '', anDelta(cur.rate, prev && prev.rate, w), '') +
       anFig('Returning buyers', num(cur.back), '', anDelta(cur.back, prev && prev.back, w), retToggle(curV)) +
-      anFig('Returning revenue', fmtA(revBack, revBack >= 1000), '', anDelta(revBack, revBackP, w), revAll ? sharePct(revBack / revAll * 100) + ' of revenue from named buyers' : 'No named buyers in this range');
+      anFig('Returning revenue', fmtA(revBack, revBack >= 1000), '', anDelta(revBack, revBackP, w), '');
     if (leg) leg.innerHTML = pfs.map(function (p) {
       var t = retTally(inWin(w.start, w.end).filter(function (v) { return v.pf === p.key; }));
       return t.buyers ? '<span style="--pf:' + pfVar(p.key) + '"><i></i>' + esc(p.label) + '<b>' + pct(t.rate) + '</b></span>' : '';
