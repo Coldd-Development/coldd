@@ -79,6 +79,11 @@ Deno.serve(async (req: Request) => {
       const displayName = String(body.displayName || "").trim();
       const sizeBytes = Number.isFinite(body.sizeBytes) ? body.sizeBytes : null;
       if (!storagePath || !displayName) return json({ ok: false, error: "Missing storagePath or displayName." }, 400);
+      // Only the staging folder: download and delete act on this path, so any
+      // other path (a live product file) must never get in.
+      if (!/^(cdn:)?unreleased\/[0-9a-f]{8}-[^\/\\]+$/.test(storagePath) || storagePath.includes("..")) {
+        return json({ ok: false, error: "Not an unreleased-files upload path." }, 400);
+      }
 
       const { data, error } = await admin
         .from("unreleased_files")

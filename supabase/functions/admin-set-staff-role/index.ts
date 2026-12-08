@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
     const { data: target, error: targetErr } = await admin
       .from("profiles")
       .select("id, username, email")
-      .ilike("email", email)
+      .ilike("email", email.replace(/[\\%_]/g, (c) => "\\" + c))
       .maybeSingle();
     if (targetErr) return json({ ok: false, error: "Lookup failed." }, 500);
     if (!target) return json({ ok: false, error: "No account with that email has signed in yet." }, 404);
