@@ -64,6 +64,9 @@ Deno.serve(async (req: Request) => {
     // Already settled - return success without touching PayPal again. This is
     // the idempotency guard for refreshes and repeat polls.
     if (order.status === "paid") return json({ ok: true, status: "paid", alreadyPaid: true });
+    // A cancelled or expired order must not take the money: capturing would
+    // charge the buyer for an order that can no longer become paid.
+    if (order.status !== "pending") return json({ ok: false, error: "This checkout has expired. Please start a new one - you have not been charged." }, 409);
     if (!order.paypal_order_id) return json({ ok: false, error: "Order has no PayPal reference." }, 400);
 
     const token = await paypalToken();
@@ -138,9 +141,17 @@ Deno.serve(async (req: Request) => {
         processor_fee_currency: capture?.seller_receivable_breakdown?.paypal_fee?.currency_code ?? null,
       })
       .eq("id", order.id)
-      .neq("status", "paid")
+      .eq("status", "pending")
       .select()
       .maybeSingle();
+
+    if (!updated) {
+      const { data: now } = await admin.from("orders").select("status").eq("id", order.id).maybeSingle();
+      if (now?.status !== "paid") {
+        console.error("[capture-paypal-order] captured a payment for an order that is not pending - refund needed", { orderId: order.id, status: now?.status, capture: capture?.id });
+        return json({ ok: false, error: "Your payment went through but the order had expired. Contact support and we will refund or complete it." }, 409);
+      }
+    }
 
     if (updated) {
       // GST, before the receipt: the PayPal payer's address country, and the AUD amount from

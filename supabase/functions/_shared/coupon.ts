@@ -85,10 +85,10 @@ export async function priceItems(
   if (opts?.bundleToken) {
     const { data: row } = await admin
       .from("bundle_deals")
-      .select("slugs, item_pct, bundle_pct, expires_at")
+      .select("slugs, item_pct, bundle_pct, expires_at, source, active")
       .eq("token", opts.bundleToken)
       .maybeSingle();
-    if (row && (!row.expires_at || new Date(row.expires_at) > new Date())) {
+    if (row && row.active !== false && row.source !== "curated" && (!row.expires_at || new Date(row.expires_at) > new Date())) {
       bundle = row;
     }
   }
