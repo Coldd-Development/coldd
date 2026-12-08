@@ -218,15 +218,21 @@
     var parts = name.trim().split(/\s+/);
     return (parts[0][0] || '').toUpperCase();
   }
+  function safeImgUrl(u) {
+    u = String(u || '');
+    return /^https:\/\/[^\s'"()<>\\]+$/.test(u) ? u : '';
+  }
   function avatarUrlFor(p) {
     if (!p) return '';
-    if (p.avatar) return p.avatar;
+    var own = safeImgUrl(p.avatar);
+    if (own) return own;
+    function enc(s) { return encodeURIComponent(String(s)).replace(/[!'()*]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); }); }
     if (p.robloxId) {
-      return 'https://www.roblox.com/headshot-thumbnail/image?userId=' + encodeURIComponent(p.robloxId) + '&width=150&height=150&format=png';
+      return 'https://www.roblox.com/headshot-thumbnail/image?userId=' + enc(p.robloxId) + '&width=150&height=150&format=png';
     }
     if (p.provider === 'discord') return '';
     var seed = p.id || p.email || p.name || 'coldd';
-    return 'https://api.dicebear.com/9.x/identicon/svg?seed=' + encodeURIComponent(seed) + '&backgroundType=solid&backgroundColor=1f2127';
+    return 'https://api.dicebear.com/9.x/identicon/svg?seed=' + enc(seed) + '&backgroundType=solid&backgroundColor=1f2127';
   }
   function capitalizeEmailPrefix(email) {
     if (!email) return '';
@@ -248,8 +254,9 @@
 
     function paintAvatar(url) {
       document.querySelectorAll('#dashAvatar, #coAvatar, #acAvatarPreview, .account-menu-av').forEach(function (el) {
+        url = safeImgUrl(url);
         if (url) {
-          el.style.backgroundImage = 'url(' + url + ')';
+          el.style.backgroundImage = 'url("' + url + '")';
           el.style.backgroundSize = 'cover';
           el.style.backgroundPosition = 'center';
           el.textContent = '​';
@@ -265,10 +272,10 @@
       client.from('profiles').select('avatar_url').eq('id', p.id).maybeSingle()
         .then(function (res) {
           var row = res && res.data;
-          if (row && row.avatar_url && row.avatar_url !== p.avatar) {
+          if (row && row.avatar_url && row.avatar_url !== p.avatar && safeImgUrl(row.avatar_url)) {
             p.avatar = row.avatar_url;
             saveProfile(p);
-            paintAvatar(row.avatar_url);
+            paintAvatar(avatarUrlFor(p));
           }
         })
         .catch(function () {});
