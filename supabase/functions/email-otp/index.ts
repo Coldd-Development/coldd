@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, error: "Incorrect code." });
       }
 
-      await admin.from("profiles").update({ email_verified: true }).eq("id", user.id);
+      await admin.from("profiles").update({ email, email_verified: true }).eq("id", user.id);
       await admin.from("email_otps").delete().eq("email", email);
       return json({ ok: true });
     }

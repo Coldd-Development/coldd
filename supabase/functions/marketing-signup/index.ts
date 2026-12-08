@@ -172,8 +172,8 @@ Deno.serve(async (req: Request) => {
     // Popup path. First: does this visitor own the email?
     let owned = false;
     if (userId && userEmail === email) {
-      const { data: prof } = await admin.from("profiles").select("email_verified").eq("id", userId).maybeSingle();
-      owned = !!prof?.email_verified;
+      const { data: proven } = await admin.rpc("email_proven", { p_user: userId, p_email: email });
+      owned = proven === true;
     }
     if (!owned) {
       const typed = String(body.verifyCode || "").replace(/\D/g, "");
