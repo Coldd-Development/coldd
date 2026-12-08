@@ -9,14 +9,14 @@
 ## Store
 
 - [Shop - all products](https://coldd.dev/shop): the full Roblox catalogue, filterable by category, price and newest.
-- [Finished Games & Templates](https://coldd.dev/shop?cat=game-templates): complete, launch-ready Roblox games and starter templates.
-- [Maps](https://coldd.dev/shop?cat=maps): standalone Roblox map builds.
-- [Scripts & UI](https://coldd.dev/shop?cat=scripts-ui): gameplay systems, HUDs, inventory and menu UI kits.
-- [Graphics](https://coldd.dev/shop?cat=graphics): thumbnails, logos and icon kits.
-- [Buildings](https://coldd.dev/shop?cat=buildings): individual structures and set pieces.
-- [Vehicles](https://coldd.dev/shop?cat=vehicles), [Boats](https://coldd.dev/shop?cat=boats), [Weapons](https://coldd.dev/shop?cat=weapons): prop and mechanic packs.
-- [Uniforms & Gear](https://coldd.dev/shop?cat=uniforms-gear): character clothing and equipment sets.
-- [Animations & VFX](https://coldd.dev/shop?cat=animations-vfx): emote sets and particle effects.
+- [Game Templates](https://coldd.dev/shop/game-templates/): complete, launch-ready Roblox games and starter templates.
+- [Maps](https://coldd.dev/shop/maps/): standalone Roblox map builds.
+- [Scripts & UI](https://coldd.dev/shop/scripts-ui/): gameplay systems, HUDs, inventory and menu UI kits.
+- [Graphics](https://coldd.dev/shop/graphics/): thumbnails, logos and icon kits.
+- [Buildings](https://coldd.dev/shop/buildings/): individual structures and set pieces.
+- [Vehicles](https://coldd.dev/shop/vehicles/), [Boats](https://coldd.dev/shop/boats/), [Weapons](https://coldd.dev/shop/weapons/): prop and mechanic packs.
+- [Uniforms & Gear](https://coldd.dev/shop/uniforms-gear/): character clothing and equipment sets.
+- [Animations & VFX](https://coldd.dev/shop/animations-vfx/): emote sets and particle effects.
 
 Individual products live at `https://coldd.dev/product/<slug>` and carry
 Product structured data (name, description, price in USD, availability,

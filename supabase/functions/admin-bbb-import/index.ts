@@ -59,7 +59,7 @@ const DEVEX_USD_PER_ROBUX = 0.0038; // same as admin.js
 const PLACEHOLDER = "_shared/placeholder.zip";
 // Same labels and pages as window.__CATEGORIES in catalog.js
 const CATEGORIES: Record<string, string> = {
-  "Finished Games & Templates": "/shop", "Maps": "/shop", "Scripts & UI": "/shop", "Graphics": "/shop",
+  "Game Templates": "/shop", "Maps": "/shop", "Scripts & UI": "/shop", "Graphics": "/shop",
   "Buildings": "/shop", "Assets": "/shop", "Uniforms & Gear": "/shop", "Boats": "/shop", "Weapons": "/shop",
   "Vehicles": "/shop", "Animations & VFX": "/shop",
 };

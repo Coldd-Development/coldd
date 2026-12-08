@@ -1763,7 +1763,7 @@
         const RESELL_MULT = 3;
 
         var CAT_SEO = {
-          'game-templates': ['Roblox Game Templates & Finished Games', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
+          'game-templates': ['Roblox Game Templates', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
           'maps': ['Roblox Maps', 'Standalone, optimised Roblox map builds for lobbies, PvP, survival and adventure games. Instant download, resell licences available.'],
           'scripts-ui': ['Roblox Scripts & UI Kits', 'Drop-in Roblox gameplay systems, HUDs, inventory and menu UI. Clean, commented code you can integrate the same day.'],
           'graphics': ['Roblox Graphics - Thumbnails, Logos & Icons', 'Thumbnail bundles, logo systems and icon kits for Roblox games and studios. Editable source files included.'],

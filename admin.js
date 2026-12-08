@@ -4522,7 +4522,7 @@
   // BuiltByBit's categories in our catalogue's words, for products we do not list.
   var AN_BBB_CAT = { 'Roblox models': 'Assets', 'Roblox maps': 'Maps', 'Roblox scripts': 'Scripts & UI', 'Roblox graphics & UI': 'Scripts & UI',
     'Roblox animations & VFX': 'Animations & VFX', 'Roblox clothing': 'Uniforms & Gear', 'Roblox vehicles': 'Vehicles',
-    'Roblox game setups': 'Finished Games & Templates', 'Roblox weapons': 'Weapons', 'Minecraft builds': 'Minecraft' };
+    'Roblox game setups': 'Game Templates', 'Roblox weapons': 'Weapons', 'Minecraft builds': 'Minecraft' };
   // BuiltByBit lumps some of our categories together: "Roblox models" holds our Buildings
   // and Assets, "Roblox vehicles" our Vehicles and Boats, "Roblox graphics & UI" our
   // Graphics and Scripts & UI. Only used for listings that aren't one of our products
@@ -5284,7 +5284,7 @@
   // the rank's move and the change against the previous period. Every category keeps
   // its own colour; Minecraft isn't counted. Uncategorised sits last and opens to list
   // its products with a way to fix them.
-  var AN_CAT_COLOR = { 'Finished Games & Templates': 1, 'Maps': 2, 'Scripts & UI': 3, 'Graphics': 4, 'Buildings': 5, 'Assets': 6,
+  var AN_CAT_COLOR = { 'Game Templates': 1, 'Maps': 2, 'Scripts & UI': 3, 'Graphics': 4, 'Buildings': 5, 'Assets': 6,
     'Uniforms & Gear': 7, 'Boats': 8, 'Weapons': 9, 'Vehicles': 10, 'Animations & VFX': 11 };
   var AN_CAT_OPEN = {};
   var AN_CAT_CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';

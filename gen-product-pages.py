@@ -49,7 +49,7 @@ SKIP_SLUGS = {'guess-the-number-test'}
 # Mirrors catSlugFor() in app.js - the shop category filter matches the
 # catalog's own slug, which is not always what you get by slugifying the label.
 CAT_SLUG = {
-    'Finished Games & Templates': 'game-templates',
+    'Game Templates': 'game-templates',
     'Maps': 'maps',
     'Scripts & UI': 'scripts-ui',
     'Graphics': 'graphics',

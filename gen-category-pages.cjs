@@ -14,7 +14,7 @@ const ROOT = __dirname;
 const ORIGIN = 'https://coldd.dev';
 
 const CATS = [
-  ['game-templates', 'Finished Games & Templates', 'Roblox Game Templates & Finished Games', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
+  ['game-templates', 'Game Templates', 'Roblox Game Templates', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
   ['maps', 'Maps', 'Roblox Maps', 'Standalone, optimised Roblox map builds for lobbies, PvP, survival and adventure games. Instant download, resell licences available.'],
   ['scripts-ui', 'Scripts & UI', 'Roblox Scripts & UI Kits', 'Drop-in Roblox gameplay systems, HUDs, inventory and menu UI. Clean, commented code you can integrate the same day.'],
   ['graphics', 'Graphics', 'Roblox Graphics - Thumbnails, Logos & Icons', 'Thumbnail bundles, logo systems and icon kits for Roblox games and studios. Editable source files included.'],
