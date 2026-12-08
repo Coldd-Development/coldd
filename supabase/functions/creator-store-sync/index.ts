@@ -134,8 +134,11 @@ const sydneyDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: 
 // Each paid payout becomes a Finances payout row (fin_payouts, owner only), added once and never
 // overwritten, so the owner's edits stay. Roblox pays in A$, so what landed is the amount itself.
 // Sale days covered: a sale clears its 30-day escrow and is paid on the 1st of the next month
-// (the admin forecast's rule), so the payout in month M covers sales up to (1st of M) - 31 days,
-// from the day after the previous payout's last day (the first one from the first sale).
+// (the admin forecast's rule). Roblox's day ends at midnight US Pacific, which is the evening of
+// the same date in Sydney, so in Sydney days the payout in month M covers sales up to
+// (1st of M) - 30 days, from the day after the previous payout's last day (the first one from the
+// first sale). Checked 2026-12-08: the 1 Dec payout was within 1.2% of those days' sales; one day
+// earlier (Pacific dates read as Sydney dates) it was 5% off.
 // The balance and totals go to platform_sync_state 'creatorstore-payouts'.info for the admin.
 async function syncPayouts(admin: Obj, sess: Parameters<typeof robloxFetch>[0], deadline: number): Promise<Obj> {
   const started = new Date().toISOString();
@@ -147,7 +150,7 @@ async function syncPayouts(admin: Obj, sess: Parameters<typeof robloxFetch>[0], 
     const { data: first } = await admin.from("platform_sales").select("sold_at").eq("platform", "creatorstore").order("sold_at").limit(1).maybeSingle();
     let from: string | null = first?.sold_at ? sydneyDay(first.sold_at) : null;
     const rows = paid.map((p) => {
-      const day = String(p.at).slice(0, 10), to = addDays(day.slice(0, 8) + "01", -31);
+      const day = String(p.at).slice(0, 10), to = addDays(day.slice(0, 8) + "01", -30);
       const row = {
         source: "creatorstore", external_id: "roblox:" + p.at, origin: "roblox", paid_on: day, sent_on: day,
         sent_amount: p.amount, sent_currency: p.currency, landed_aud: p.currency === "AUD" ? p.amount : null, extra_fee: 0,
