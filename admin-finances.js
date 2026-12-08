@@ -429,14 +429,14 @@
   /* ---- Periods: last week, this month, this financial year, a picked month ---- */
   function period() {
     var t = today();
-    if (F.range === 'week') { var we = lastSunday(t); return { from: add(we, -6), to: we, chartFrom: add(we, -7 * 11) }; }
-    if (F.range === 'year') return { from: fyOf(t) + '-07-01', to: t, chartFrom: fyOf(t) + '-07-01' };
+    if (F.range === 'week') { var we = lastSunday(t); return { from: add(we, -6), to: we }; }
+    if (F.range === 'year') return { from: fyOf(t) + '-07-01', to: t };
     if (/^m:\d{4}-\d{2}$/.test(F.range)) {
       var mm = F.range.slice(2), end = mm + '-' + String(new Date(+mm.slice(0, 4), +mm.slice(5, 7), 0).getDate()).padStart(2, '0');
-      return { from: mm + '-01', to: end < t ? end : t, chartFrom: add(mm + '-01', -7 * 8) };
+      return { from: mm + '-01', to: end < t ? end : t };
     }
     var mo = t.slice(0, 7);
-    return { from: mo + '-01', to: t, chartFrom: add(mo + '-01', -7 * 8) };
+    return { from: mo + '-01', to: t };
   }
   function monthOptions() {
     var now = today().slice(0, 7), first = SALES_FROM.slice(0, 7), out = [], y = +now.slice(0, 4), mo = +now.slice(5, 7);
@@ -483,12 +483,12 @@
     renderMix(R);
   }
   function axis(t) { return '$' + (U().axisNum ? U().axisNum(t) : t); }
-  function weekBuckets(weeks) {
-    return weeks.map(function (we) { return { start: new Date(add(we, -6) + 'T00:00:00+10:00'), end: new Date(add(we, 1) + 'T00:00:00+10:00'), short: short(we), long: weekLabel(we) }; });
+  function dayBuckets(days) {
+    return days.map(function (d) { return { start: new Date(d + 'T00:00:00+10:00'), end: new Date(add(d, 1) + 'T00:00:00+10:00'), short: short(d), long: dD(d).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) }; });
   }
-  function chartWeeks(per) {
-    var to = sunday(per.to), from = per.chartFrom < SALES_FROM ? SALES_FROM : per.chartFrom, out = [];
-    for (var we = sunday(from); we <= to; we = add(we, 7)) out.push(we);
+  function chartDays(per) {
+    var out = [];
+    for (var d = per.from; d <= per.to; d = add(d, 1)) out.push(d);
     return out;
   }
   function fyMonths() {
@@ -514,7 +514,7 @@
       '<div style="--pf:var(--fg-3)"><i></i>Expenses<b>' + m(o.exp) + '</b></div>' +
       '<div style="--pf:var(--price)"><i></i>Profit<b>' + m(o.profit) + '</b></div>' +
       (gstFrom() ? '<div style="--pf:var(--fg-3)"><i></i>GST<b>' + m(o.gst) + '</b></div>' : '') +
-      '<div class="adm-pc-tip-total">' + (o.many ? 'Tax transfers' : 'Tax transfer') + '<b>' + m(o.tax) + '</b></div>';
+      (o.tax == null ? '' : '<div class="adm-pc-tip-total">' + (o.many ? 'Tax transfers' : 'Tax transfer') + '<b>' + m(o.tax) + '</b></div>');
   }
   function renderIncChart(per) {
     var box = $('f2Chart'); if (!box) return;
@@ -528,9 +528,9 @@
       });
       buckets = monthBuckets(ms); step = 1; complete = false; upto = now >= 0 ? now : ms.length - 1; aria = 'Income and profit by month, this financial year';
     } else {
-      var weeks = chartWeeks(per);
-      rows = weeks.map(function (we) { var S = sum(add(we, -6), we); return { inc: S.inc, exp: S.exp, profit: S.profit, gst: S.net, tax: tr[we] || 0 }; });
-      buckets = weekBuckets(weeks); step = Math.max(1, Math.ceil(weeks.length / 8)); complete = weeks.length && weeks[weeks.length - 1] < today(); upto = null; aria = 'Income and profit by week';
+      var days = chartDays(per);
+      rows = days.map(function (d) { var S = sum(d, d); return { inc: S.inc, exp: S.exp, profit: S.profit, gst: S.net, tax: dD(d).getUTCDay() === 0 ? tr[d] || 0 : null }; });
+      buckets = dayBuckets(days); step = Math.max(1, Math.ceil(days.length / 8)); complete = days.length && days[days.length - 1] < today(); upto = null; aria = 'Income and profit by day';
     }
     if (!rows.length || !rows.some(function (r) { return r.inc || r.exp; })) { box.__chart = null; box.innerHTML = '<p class="adm-empty">No income in this period yet.</p>'; return; }
     var inc = rows.map(function (r) { return r.inc; }), prof = rows.map(function (r) { return Math.max(0, r.profit); });
@@ -581,9 +581,9 @@
       ranges = ms.map(function (x) { return [x + '-01', monthEnd(x)]; });
       buckets = monthBuckets(ms); step = 1; complete = false; upto = now >= 0 ? now : ms.length - 1; aria = 'Expenses by month, this financial year';
     } else {
-      var weeks = chartWeeks(per);
-      ranges = weeks.map(function (we) { return [add(we, -6), we]; });
-      buckets = weekBuckets(weeks); step = Math.max(1, Math.ceil(weeks.length / 8)); complete = weeks.length && weeks[weeks.length - 1] < today(); upto = null; aria = 'Expenses by week';
+      var days = chartDays(per);
+      ranges = days.map(function (d) { return [d, d]; });
+      buckets = dayBuckets(days); step = Math.max(1, Math.ceil(days.length / 8)); complete = days.length && days[days.length - 1] < today(); upto = null; aria = 'Expenses by day';
     }
     var total = [], cats = {};
     ranges.forEach(function (r, i) {
