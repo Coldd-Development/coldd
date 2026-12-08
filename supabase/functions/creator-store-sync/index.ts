@@ -182,6 +182,46 @@ async function syncPayouts(admin: Obj, sess: Parameters<typeof robloxFetch>[0], 
   }
 }
 
+// Read-only check of Roblox's sales ledger against platform_sales for one window
+// ({"action":"audit","from":ISO,"to":ISO}): counts and nets on both sides, payments that share a
+// row key, and sales only one side has. Nothing is written.
+async function auditSales(admin: Obj, sess: Parameters<typeof robloxFetch>[0], from: string, to: string) {
+  const a = new Date(from), b = new Date(to);
+  if (isNaN(a.getTime()) || isNaN(b.getTime()) || b <= a) throw new Error("Give from and to as ISO times.");
+  const ledger: Obj[] = [];
+  let cursor = "", sample: Obj | null = null;
+  for (let page = 0; page < 40; page++) {
+    const url = `${API}?pageInfo.cursor=${encodeURIComponent(cursor)}&pageInfo.pageSize=${PAGE_SIZE}&pageInfo.previous=false&purchasePriceFilter=PURCHASE_PRICE_FILTER_ALL&startDateTime=${encodeURIComponent(a.toISOString())}&endDateTime=${encodeURIComponent(b.toISOString())}`;
+    const res = await robloxFetch(sess, url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`Roblox returned ${res.status}`);
+    const d = await res.json();
+    for (const p of (Array.isArray(d.sellerPayments) ? d.sellerPayments : []) as Obj[]) {
+      if (!sample) sample = { top: Object.keys(p), base: Object.keys(p.basePayment || {}) };
+      const r = toRow(p);
+      if (r && r.sold_at >= a.toISOString() && r.sold_at < b.toISOString()) ledger.push(r);
+    }
+    if (!d.pageInfo?.hasMore || !d.pageInfo?.nextCursor) break;
+    cursor = String(d.pageInfo.nextCursor);
+    await sleep(250);
+  }
+  const { data: rows } = await admin.from("platform_sales").select("external_id, sold_at, product_name, buyer_name, net_usd, status")
+    .eq("platform", "creatorstore").gte("sold_at", a.toISOString()).lt("sold_at", b.toISOString()).limit(5000);
+  const db = (rows ?? []) as Obj[];
+  const byKey = new Map<string, Obj[]>();
+  for (const r of ledger) byKey.set(r.external_id, [...(byKey.get(r.external_id) ?? []), r]);
+  const have = new Set(db.map((r) => r.external_id));
+  const pick = (r: Obj) => ({ at: r.sold_at, product: r.product_name, buyer: r.buyer_name, net: r.net_amount ?? r.net_usd, asset: r.raw?.assetId });
+  const net = (list: Obj[], k: string) => Math.round(list.reduce((s, r) => s + (Number(r[k]) || 0), 0) * 100) / 100;
+  return {
+    sample,
+    ledger: { n: ledger.length, net: net(ledger, "net_amount"), keys: byKey.size },
+    stored: { n: db.length, net: net(db, "net_usd"), refunded: db.filter((r) => r.status === "refunded").length },
+    shared: [...byKey.values()].filter((g) => g.length > 1).map((g) => g.map(pick)),
+    onlyRoblox: ledger.filter((r) => !have.has(r.external_id)).map(pick),
+    onlyOurs: db.filter((r) => !byKey.has(r.external_id)).map((r) => ({ at: r.sold_at, product: r.product_name, buyer: r.buyer_name, net: r.net_usd, status: r.status })),
+  };
+}
+
 async function robloxJson(url: string): Promise<Obj | number | null> {
   const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
   if (res.status === 429) return 429;
@@ -257,7 +297,7 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || "sync");
-  if (action !== "sync" && action !== "payouts") return json({ ok: false, error: "Unknown action." }, 400);
+  if (action !== "sync" && action !== "payouts" && action !== "audit") return json({ ok: false, error: "Unknown action." }, 400);
 
   const cronSecret = Deno.env.get("CRON_SECRET") || "";
   if (!(cronSecret && req.headers.get("x-cron-secret") === cronSecret)) {
@@ -282,6 +322,10 @@ Deno.serve(async (req) => {
   if (action === "payouts") {
     const p = await syncPayouts(admin, sess, Date.now() + 60000);
     return json({ ok: !p.error, ...p }, p.error ? 502 : 200);
+  }
+  if (action === "audit") {
+    try { return json({ ok: true, ...(await auditSales(admin, sess, String(body.from || ""), String(body.to || ""))) }); }
+    catch (e) { return json({ ok: false, error: (e as Error).message }, 502); }
   }
 
   // Incremental: stop once a whole page is older than (newest stored sale - 3 days).
