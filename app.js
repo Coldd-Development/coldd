@@ -1664,7 +1664,7 @@
         (window.__CATALOG || []).forEach(function (p) { homeRevById[p.id] = p; });
         var allRev = (window.__REVIEWS || []).slice().sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
         var crit = function (r) { return !!(window.__reviewCritical && window.__reviewCritical(r)); };
-        var revPicks = allRev.filter(function (r) { var len = String(r.text || '').trim().length; return (r.stars === 5 || (!(r.stars > 0) && r.recommended === true)) && len > 0 && len <= HOME_REVIEW_MAX_CHARS; })
+        var revPicks = allRev.filter(function (r) { var len = String(r.text || '').trim().length; return !(r.source === 'ClearlyDev' && !r.productId && !r.listingName) &&(r.stars === 5 || (!(r.stars > 0) && r.recommended === true)) && len > 0 && len <= HOME_REVIEW_MAX_CHARS; })
           .sort(function (a, b) { return ((a.homePin > 0 ? a.homePin : 1e6) - (b.homePin > 0 ? b.homePin : 1e6)) || (crit(a) - crit(b)) || (new Date(b.date) - new Date(a.date)); });
         homeRevGrid.innerHTML = revPicks.map(function (r) { return window.__reviewCardHtml(r, homeRevById[r.productId]).replace('glass review reveal', 'glass review'); }).join('');
         if (homeRevSection) homeRevSection.hidden = !revPicks.length;

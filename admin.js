@@ -1803,6 +1803,7 @@
     close: 'm256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z',
     add: 'M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z',
     chevron_right: 'M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z',
+    open_in_new: 'M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h560v-280h80v280q0 33-23.5 56.5T760-120H200Zm188-212-56-56 372-372H560v-80h280v280h-80v-144L388-332Z',
     arrow_upward: 'M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z',
     arrow_downward: 'M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z'
   };
@@ -2372,9 +2373,14 @@
      visible, struck through, for the rest of the day. */
   var TODOS = [], TODOS_LOADED = false;
   var MAILBOX_STATE = [];
+  // Things waiting on the owner in the ClearlyDev dashboard (clearlydev_items, kept open by
+  // the dashboard step of sales-mail-poll): each one is a task that opens its dashboard page.
+  var CD_ITEMS = [];
   function refreshTodos() {
     if (!window.coldSupabase) return Promise.resolve();
     window.coldSupabase.from('mailbox_poll_state').select('account, login_ok').then(function (r) { if (!r.error) { MAILBOX_STATE = r.data || []; renderWork(); } });
+    window.coldSupabase.from('clearlydev_items').select('kind, external_id, title, detail, url, event_at, opened_at').eq('open', true)
+      .order('event_at', { ascending: false, nullsFirst: false }).limit(200).then(function (r) { if (!r.error) { CD_ITEMS = r.data || []; renderWork(); } });
     var dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
     return window.coldSupabase.from('admin_todos').select('*')
       .or('done.eq.false,done_at.gte."' + dayStart.toISOString() + '"')
@@ -2399,6 +2405,20 @@
       var st = PSYNC[sy.key];
       if (st && st.cookie_ok === false) items.push({ tone: 'err', icon: 'error', text: sy.dead, sub: sy.fix });
       else if (st && /not set/.test(st.last_error || '')) items.push({ icon: 'error', text: sy.label + ' sync is off', sub: 'Add ' + sy.secret + ' in Supabase secrets to turn it on' });
+    });
+    // ClearlyDev dashboard sync: its saved sign-in lasts 14 days.
+    var cdFix = 'Sign in to dashboard.clearlydev.com, copy the cookie, then run node scripts/set-clearlydev-cookie.cjs';
+    var cds = PSYNC['clearlydev-dash'];
+    if (cds && cds.cookie_ok === false) items.push({ tone: 'err', mk: 'clearlydev', text: 'ClearlyDev sign-in expired', sub: cdFix });
+    else if (cds && /not set/.test(cds.last_error || '')) items.push({ mk: 'clearlydev', text: 'ClearlyDev dashboard sync is off', sub: 'Reviews, messages and disputes need it. ' + cdFix });
+    else if (cds && cds.cookie_expires_at && new Date(cds.cookie_expires_at).getTime() - Date.now() < 3 * DAY_MS) {
+      items.push({ tone: 'err', mk: 'clearlydev', text: 'ClearlyDev sign-in runs out ' + new Date(cds.cookie_expires_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), sub: cdFix });
+    } else if (cds && cds.last_error && (!cds.last_ok_at || Date.now() - new Date(cds.last_ok_at).getTime() > 30 * 60000)) {
+      items.push({ tone: 'err', mk: 'clearlydev', text: 'ClearlyDev dashboard sync is failing', sub: cds.last_error });
+    }
+    CD_ITEMS.forEach(function (c) {
+      if (!/^https:\/\/dashboard\.clearlydev\.com\//.test(c.url || '')) return;
+      items.push({ mk: 'clearlydev', text: c.title, sub: c.detail || 'ClearlyDev', at: c.event_at || c.opened_at, href: c.url });
     });
     MAILBOX_STATE.filter(function (m) { return m.login_ok === false; }).forEach(function (m) {
       items.push({ tone: 'err', icon: 'error', text: "Can't log in to " + m.account + '@coldd.dev', sub: 'Copy the new password message and run node scripts/set-mailbox-secrets.cjs' });
@@ -2429,7 +2449,11 @@
     if (navCount) { navCount.hidden = !openN; navCount.textContent = openN ? String(openN) : ''; }
     var html = auto.map(function (it) {
       var ico = it.mk ? (it.mk === 'site' ? mpLogo('site') : '<img src="/mp-logos/' + esc(it.mk) + '.png" alt="" width="18" height="18" loading="lazy" />') : homeIcon(it.icon, 17);
-      if (!it.panel) return '<div class="adm-work-item is-auto' + (it.tone ? ' tone-' + it.tone : '') + '"><span class="adm-work-ico">' + ico + '</span><span class="adm-work-text">' + esc(it.text) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span></div>';
+      var sub = it.sub ? esc(it.sub) + (it.at ? ' · ' + esc(relTime(it.at)) : '') : '';
+      if (it.href) return '<a class="adm-work-item is-auto' + (it.tone ? ' tone-' + it.tone : '') + '" href="' + esc(it.href) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="adm-work-ico">' + ico + '</span><span class="adm-work-text">' + esc(it.text) + (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
+        '<span class="adm-work-go">' + homeIcon('open_in_new', 16) + '</span></a>';
+      if (!it.panel) return '<div class="adm-work-item is-auto' + (it.tone ? ' tone-' + it.tone : '') + '"><span class="adm-work-ico">' + ico + '</span><span class="adm-work-text">' + esc(it.text) + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>';
       return '<a class="adm-work-item is-auto' + (it.tone ? ' tone-' + it.tone : '') + '" href="' + esc(urlForPanel(it.panel)) + '" data-panel="' + it.panel + '"' + (it.mk ? ' data-mp-filter="' + esc(it.mk) + '"' : '') + '>' +
         '<span class="adm-work-ico">' + ico + '</span>' +
         '<span class="adm-work-text">' + esc(it.text) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span>' +
@@ -10511,7 +10535,7 @@
     renderRevOverview();
     var seen = {};
     REVIEWS.forEach(function (r) { seen[revPlatform(r.source)] = true; });
-    var order = ['coldd.dev', 'BuiltByBit', 'Creator Store', 'Parcel'];
+    var order = ['coldd.dev', 'BuiltByBit', 'Creator Store', 'ClearlyDev', 'Parcel'];
     var plats = order.concat(Object.keys(seen).filter(function (p) { return order.indexOf(p) < 0; }).sort());
     if (plats.join('|') !== REV_PLATFORM_SIG) {
       REV_PLATFORM_SIG = plats.join('|');
