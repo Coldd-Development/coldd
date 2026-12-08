@@ -73,7 +73,7 @@
           returnTo = sessionStorage.getItem('coldd_roblox_return');
           sessionStorage.removeItem('coldd_roblox_return');
         } catch (e) {}
-        if (!returnTo || returnTo.charAt(0) !== '/' || returnTo.charAt(1) === '/') returnTo = null;
+        if (!returnTo || !/^\/(?![\/\\])/.test(returnTo)) returnTo = null;
 
         // If we're already signed into coldd, this is linking an existing
         // account (started from the dashboard). Otherwise it's a primary

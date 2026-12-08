@@ -351,10 +351,17 @@
     signInRoblox: function (returnTo) {
       if (!ROBLOX_OAUTH_CLIENT_ID) { console.error('[coldd] Roblox OAuth client ID not configured yet.'); return; }
       var redirectUri = location.origin + '/roblox-callback.html';
-      var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      var state = '';
+      try {
+        var stateBytes = new Uint8Array(24);
+        crypto.getRandomValues(stateBytes);
+        for (var sb = 0; sb < stateBytes.length; sb++) state += ('0' + stateBytes[sb].toString(16)).slice(-2);
+      } catch (e) {
+        state = Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2);
+      }
       try { sessionStorage.setItem('coldd_roblox_oauth_state', state); } catch (e) {}
       try {
-        if (returnTo && returnTo.charAt(0) === '/' && returnTo.charAt(1) !== '/') {
+        if (returnTo && /^\/(?![\/\\])/.test(returnTo)) {
           sessionStorage.setItem('coldd_roblox_return', returnTo);
         } else {
           sessionStorage.removeItem('coldd_roblox_return');
