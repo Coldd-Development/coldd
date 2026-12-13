@@ -78,6 +78,33 @@ export async function cdnViewUrl(storagePath: string, type: string, ttlSeconds =
   return `${Deno.env.get("CDN_PUBLIC_URL")!.replace(/\/+$/, "")}/view.php?${new URLSearchParams({ path, type, exp: String(exp), sig })}`;
 }
 
+/** Uploads bytes to a NEW private path (no "cdn:" prefix) in 4 MB pieces, each retried, the same
+ *  way the admin pages do. Throws with upload.php's message when it fails. */
+export async function cdnPutPrivate(path: string, bytes: Uint8Array): Promise<void> {
+  if (!bytes.byteLength) throw new Error("empty file");
+  const url = await cdnSignedUrl("upload", path, { maxBytes: 2 * 1024 * 1024 * 1024, priv: true });
+  const CHUNK = 4 * 1024 * 1024;
+  for (let off = 0; off < bytes.byteLength;) {
+    const end = Math.min(off + CHUNK, bytes.byteLength), last = end >= bytes.byteLength ? 1 : 0;
+    let next = -1, err = "";
+    for (let tries = 0; tries < 3 && next < 0; tries++) {
+      const fd = new FormData();
+      fd.append("file", new Blob([bytes.slice(off, end)]), "chunk");
+      try {
+        const res = await fetch(`${url}&offset=${off}&last=${last}`, { method: "POST", body: fd });
+        const j = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; have?: number };
+        if (res.ok && j.ok) next = end;
+        else if (res.status === 409 && typeof j.have === "number" && j.have > off && j.have < bytes.byteLength) next = j.have;
+        else { err = j.error || `upload failed (${res.status})`; if (res.status >= 400 && res.status < 500) break; }
+      } catch (e) {
+        err = (e as Error).message;
+      }
+    }
+    if (next < 0) throw new Error(err || "upload failed");
+    off = next;
+  }
+}
+
 /** Deletes a private file on the CDN host. Best effort: returns false instead of throwing. */
 export async function cdnDeletePrivate(storagePath: string): Promise<boolean> {
   try {

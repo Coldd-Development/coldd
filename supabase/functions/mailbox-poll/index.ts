@@ -2,8 +2,8 @@
 //
 // Reads the coldd.dev mailboxes (Migadu, IMAP) every 10 minutes:
 //   * Receipts: a vendor's receipt or invoice email in billing@, frchrono@, management@, noreply@
-//     or sales@ (never the customer-facing mailboxes) is stored in the private
-//     finance-receipts bucket (its PDF attachments, or the email itself when it has none) and
+//     or sales@ (never the customer-facing mailboxes) is stored privately on the Storage Box
+//     under finance/receipts/ (its PDF attachments, or the email itself when it has none) and
 //     attached to the matching bank expense in finance_expenses (same vendor, bank date a few
 //     days after the email, amount when it shows one). With no expense yet (the bank statement
 //     is imported later) it waits in finance_receipt_inbox and is matched on later runs.
@@ -30,6 +30,7 @@ import { Imap, imapQuote, searchUids } from "../_shared/imap.ts";
 import { htmlToText } from "../_shared/clearlydev_email.ts";
 import { runCryptoPayout } from "../_shared/crypto_payout.ts";
 import { runFinanceSync } from "../_shared/finance_sync.ts";
+import { cdnEnabled, cdnPutPrivate, withCdnPrefix } from "../_shared/cdn.ts";
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -41,7 +42,9 @@ const RECEIPT_ACCOUNTS = new Set(["billing", "frchrono", "management", "noreply"
 const RECEIPTS_SINCE = "1-Jul-2026";
 const MAX_PER_ACCOUNT = 40;
 const RUN_BUDGET_MS = 110000;
-const BUCKET = "finance-receipts";
+const BUCKET = "finance-receipts"; // older receipts, and the fallback when the Storage Box is not set up
+// Receipt file types the Finances pages can show (admin-get-upload-url's receiptView list).
+const CDN_RCPT_EXT = new Set(["pdf", "png", "jpg", "webp", "gif", "heic", "heif", "txt"]);
 const TZ = "Australia/Hobart";
 
 // Senders worth opening for receipts (IMAP FROM is a substring match).
@@ -221,6 +224,17 @@ Deno.serve(async (req) => {
               (mail.html || "<pre style=\"white-space:pre-wrap;font:13px/1.5 monospace;padding:16px\">" + esc(text) + "</pre>")) }];
       for (const d of docs) {
         const ext = d.type === "application/pdf" ? "pdf" : d.type === "text/html" ? "html" : (d.type.split("/")[1] || "bin").replace("jpeg", "jpg");
+        // Since 2026-12-13 receipts live on the Storage Box (stored as "cdn:finance/receipts/...").
+        // A saved email is kept as .txt, so view.php serves it as plain text; the page still shows
+        // it as an email (type text/html) inside a sandboxed frame.
+        if (cdnEnabled()) {
+          const cext = ext === "html" ? "txt" : ext;
+          if (!CDN_RCPT_EXT.has(cext)) throw new Error("upload: file type " + d.type + " is not kept as a receipt");
+          const path = "finance/receipts/" + day.slice(0, 7) + "/" + crypto.randomUUID() + "." + cext;
+          await cdnPutPrivate(path, d.bytes).catch((e) => { throw new Error("upload: " + (e as Error).message); });
+          files.push({ path: withCdnPrefix(path), name: d.name, type: d.type, size: d.bytes.byteLength, src });
+          continue;
+        }
         const path = day.slice(0, 7) + "/" + crypto.randomUUID() + "." + ext;
         const up = await admin.storage.from(BUCKET).upload(path, d.bytes, { contentType: d.type === "text/html" ? "text/plain" : d.type, upsert: false });
         if (up.error) throw new Error("upload: " + up.error.message);
