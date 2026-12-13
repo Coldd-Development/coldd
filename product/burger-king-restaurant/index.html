@@ -149,7 +149,7 @@
     html[data-theme="light"] .pd2 .pd-star:not(.on) { color: rgba(0, 0, 0, 0.16); }
 
     .pd2 .pd-faq { margin: 52px 0 0; max-width: none; content-visibility: visible; contain-intrinsic-size: none; }
-    .pd2 .pd-faq-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 20px; align-items: start; }
+    .pd2 .pd-faq-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 20px; }
     .pd2 .pd-faq-item { margin: 0; }
     .pd2 .pd-faq-item[hidden] { display: none; }
     .pd2 .pd-faq-contact { margin-top: 16px; }
@@ -252,7 +252,6 @@
       .pd2 .pd-thumb-more { display: none; }
       .pd2 .pd-pitch { padding: 20px; }
       .pd2 .pd-cta .btn { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
-      .pd2 .pd-faq-list { grid-template-columns: 1fr; }
       .pd2 .pd-feat-list { columns: 1; }
       .pd2 .pd-revs { grid-template-columns: 1fr; gap: 24px; }
       .pd2 .pd-rev-body, .pd2 .pd-rev .rv-reply { margin-left: 0; }
@@ -632,7 +631,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261213cmp"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261213pdm" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261213pdn" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
