@@ -16,7 +16,7 @@
 //     purchase-flow setup - reused here for admin-uploaded product files.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { cdnEnabled, cdnPublicUrl, cdnSignedUrl, withCdnPrefix } from "../_shared/cdn.ts";
+import { cdnDeletePrivate, cdnEnabled, cdnPublicUrl, cdnSignedUrl, cdnViewUrl, withCdnPrefix } from "../_shared/cdn.ts";
 import { recordUpload } from "../_shared/files.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -67,6 +67,64 @@ Deno.serve(async (req: Request) => {
     if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
 
     const body = await req.json().catch(() => ({}));
+
+    // Finance receipts (2026-12-13): photos, PDFs, screen recordings and saved emails for the
+    // owner's Finances pages live on the Storage Box under finance/receipts/, like every other
+    // file (stored as "cdn:finance/receipts/..."). Only the owner may touch them: the same
+    // finance_allowed() lock as the finance tables, checked with the caller's own session.
+    //   { kind: "receipt", filename }       -> chunked private upload link
+    //   { kind: "receiptView", paths: [] }  -> view.php links (inline, Range, CORS), 1 hour
+    //   { kind: "receiptDelete", paths: [] } -> deletes files no expense or emailed receipt uses
+    if (body.kind === "receipt" || body.kind === "receiptView" || body.kind === "receiptDelete") {
+      if (!cdnEnabled()) return json({ ok: false, error: "File storage is not set up." }, 503);
+      const { data: owner } = await userClient.rpc("finance_allowed");
+      if (owner !== true) return json({ ok: false, error: "Owner access required." }, 403);
+      const RCPT_TYPES: Record<string, string> = {
+        jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", heic: "image/heic", heif: "image/heif",
+        pdf: "application/pdf", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", txt: "text/plain",
+      };
+      const rcptType = (p: unknown): string | null => {
+        const s = String(p || "");
+        const m = /^cdn:(finance\/receipts\/(?:[a-z0-9][a-z0-9_-]*\/){0,3}[a-z0-9][a-z0-9._-]{0,120}\.([a-z0-9]{2,5}))$/.exec(s);
+        return m && !s.includes("..") ? RCPT_TYPES[m[2]] || null : null;
+      };
+
+      if (body.kind === "receipt") {
+        const ext = (String(body.filename || "").toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || "";
+        const e = ext === "jpeg" ? "jpg" : ext === "heif" ? "heic" : ext;
+        if (!RCPT_TYPES[e] || e === "txt") return json({ ok: false, error: "Receipts can be images, PDFs or videos (mp4, webm, mov)." }, 400);
+        const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date()).slice(0, 7);
+        const path = `finance/receipts/${month}/${crypto.randomUUID()}.${e}`;
+        return json({
+          ok: true,
+          driver: "cdn",
+          chunked: true,
+          path: withCdnPrefix(path),
+          type: RCPT_TYPES[e],
+          uploadUrl: await cdnSignedUrl("upload", path, { maxBytes: 2 * 1024 * 1024 * 1024, priv: true }),
+        });
+      }
+
+      const paths = (Array.isArray(body.paths) ? body.paths : []).map(String).filter((p: string, i: number, a: string[]) => rcptType(p) && a.indexOf(p) === i);
+      if (body.kind === "receiptView") {
+        const urls: Record<string, string> = {};
+        for (const p of paths.slice(0, 400)) urls[p] = await cdnViewUrl(p, rcptType(p)!);
+        return json({ ok: true, urls });
+      }
+
+      // Delete: only files nothing points at any more (the page removes a receipt from its
+      // expense first, then asks for the file to go).
+      const deleted: string[] = [], kept: string[] = [];
+      for (const p of paths.slice(0, 50)) {
+        const [{ data: ex }, { data: ib }] = await Promise.all([
+          admin.from("finance_expenses").select("id").contains("receipts", [{ path: p }]).limit(1),
+          admin.from("finance_receipt_inbox").select("id").contains("files", [{ path: p }]).limit(1),
+        ]);
+        if ((ex && ex.length) || (ib && ib.length)) { kept.push(p); continue; }
+        if (await cdnDeletePrivate(p)) deleted.push(p); else kept.push(p);
+      }
+      return json({ ok: true, deleted, kept });
+    }
 
     // { kind: "gifCompanion", of: <GIF thumbnail URL>, variant: "jpg" | "sm" | "full" }
     // The admin panel turns every GIF thumbnail into a poster + two videos (made in the

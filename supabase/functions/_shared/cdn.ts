@@ -69,6 +69,15 @@ export async function cdnDownloadUrl(storagePath: string, filename: string, ttlS
   return `${base}?${new URLSearchParams({ path, name: filename, exp: String(exp), sig })}`;
 }
 
+/** Short-lived inline link (view.php, repo root) for a private finance/ file shown inside the admin
+ *  pages: real Content-Type, Range for video, CORS for coldd.dev. Caller must have verified access. */
+export async function cdnViewUrl(storagePath: string, type: string, ttlSeconds = 3600): Promise<string> {
+  const path = stripCdnPrefix(storagePath);
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = await hmacHex(["v2", "view", path, exp, type].join("|"));
+  return `${Deno.env.get("CDN_PUBLIC_URL")!.replace(/\/+$/, "")}/view.php?${new URLSearchParams({ path, type, exp: String(exp), sig })}`;
+}
+
 /** Deletes a private file on the CDN host. Best effort: returns false instead of throwing. */
 export async function cdnDeletePrivate(storagePath: string): Promise<boolean> {
   try {
