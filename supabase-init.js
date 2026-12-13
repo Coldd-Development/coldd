@@ -318,12 +318,17 @@
   function upsertBasicProfile(user) {
     var email = user.email || '';
     var derivedName = (user.user_metadata && (user.user_metadata.username || user.user_metadata.full_name || user.user_metadata.name)) || (email ? email.split('@')[0] : 'Member');
+    derivedName = String(derivedName).trim().slice(0, 32) || 'Member';
     return client.from('profiles').select('username, avatar_url, roblox_id, discord_id').eq('id', user.id).maybeSingle().then(function (existingRes) {
       var row = (existingRes && existingRes.data) || {};
       var existingName = row.username || null;
       var name = existingName || derivedName;
-      var payload = { id: user.id, email: email, updated_at: new Date().toISOString() };
-      if (!existingName) payload.username = derivedName;
+      var now = new Date().toISOString();
+      var write = null;
+      if (existingRes && !existingRes.error) {
+        if (!existingRes.data) write = client.from('profiles').insert({ id: user.id, email: email, username: derivedName, updated_at: now });
+        else if (!existingName) write = client.from('profiles').update({ username: derivedName, updated_at: now }).eq('id', user.id);
+      }
       var meta = user.user_metadata || {};
       var provider = row.roblox_id || meta.roblox_id ? 'roblox'
         : row.discord_id || meta.provider === 'discord' ? 'discord'
@@ -336,9 +341,10 @@
       };
       saveProfile(profile);
       try { localStorage.setItem(AUTH_KEY, 'in'); } catch (e) {}
-      return client.from('profiles').upsert(payload).then(function (res) {
-        if (res.error) console.warn('[coldd] profile upsert failed:', res.error.message);
-      });
+      if (!write) return;
+      return Promise.resolve(write).then(function (res) {
+        if (res && res.error && res.error.code !== '23505') console.warn('[coldd] profile save failed:', res.error.message);
+      }, function () {});
     });
   }
 

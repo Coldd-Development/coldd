@@ -50,6 +50,13 @@
         } catch (e) {}
         return '/dashboard';
       }
+      function saveProfileRow(existing, uid, email, username) {
+        if (!existing || existing.error) return null;
+        var now = new Date().toISOString();
+        if (!existing.data) return window.coldSupabase.from('profiles').insert({ id: uid, email: email, username: username, updated_at: now });
+        if (!existing.data.username) return window.coldSupabase.from('profiles').update({ username: username, updated_at: now }).eq('id', uid);
+        return null;
+      }
       function fail(text) {
         document.getElementById('cbCard').setAttribute('data-state', 'error');
         msg.textContent = text;
@@ -85,11 +92,10 @@
             // user who customized their display name via Account Settings
             // must not have it silently reverted on every future sign-in.
             var existingBasic = await window.coldSupabase.from('profiles').select('username').eq('id', user.id).maybeSingle();
-            var basicPayload = { id: user.id, email: email, updated_at: new Date().toISOString() };
+            basicName = String(basicName).trim().slice(0, 32) || 'Member';
             finalBasicName = (existingBasic.data && existingBasic.data.username) || basicName;
-            if (!existingBasic.data || !existingBasic.data.username) basicPayload.username = basicName;
-            var upsertBasic = await window.coldSupabase.from('profiles').upsert(basicPayload);
-            if (upsertBasic.error) console.warn('[coldd] profile upsert failed:', upsertBasic.error.message);
+            var saveBasic = await saveProfileRow(existingBasic, user.id, email, basicName);
+            if (saveBasic && saveBasic.error && saveBasic.error.code !== '23505') console.warn('[coldd] profile save failed:', saveBasic.error.message);
           } catch (e) { console.warn('[coldd] profile enrichment failed, continuing signed in:', e); }
 
           window.coldAuth.saveProfile({ id: user.id, provider: provider, name: finalBasicName, email: email, avatar: '' });
@@ -142,19 +148,10 @@
           // must not have it silently reverted to their Discord name on
           // every future sign-in.
           var existingDiscord = await window.coldSupabase.from('profiles').select('username').eq('id', user.id).maybeSingle();
-          finalName = (existingDiscord.data && existingDiscord.data.username) || name;
-          var discordPayload = {
-            id: user.id,
-            discord_id: discordId,
-            email: email,
-            avatar_url: avatar,
-            guilds: guilds,
-            member_info: memberInfo,
-            updated_at: new Date().toISOString()
-          };
-          if (!existingDiscord.data || !existingDiscord.data.username) discordPayload.username = name;
-          var upsertRes = await window.coldSupabase.from('profiles').upsert(discordPayload);
-          if (upsertRes.error) console.warn('[coldd] profile upsert failed:', upsertRes.error.message);
+          var discordName = String(name).trim().slice(0, 32) || 'Discord User';
+          finalName = (existingDiscord.data && existingDiscord.data.username) || discordName;
+          var saveDiscord = await saveProfileRow(existingDiscord, user.id, email, discordName);
+          if (saveDiscord && saveDiscord.error && saveDiscord.error.code !== '23505') console.warn('[coldd] profile save failed:', saveDiscord.error.message);
         } catch (e) { console.warn('[coldd] profile enrichment failed, continuing signed in:', e); }
 
         window.coldAuth.saveProfile({ id: user.id, provider: 'discord', discordId: discordId, name: finalName, email: email, avatar: avatar, guilds: guilds, memberInfo: memberInfo });
