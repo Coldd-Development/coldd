@@ -13577,53 +13577,24 @@
     document.querySelectorAll('.adm-fin-pick.open').forEach(function (p) { if (!p.contains(e.target) && p.__finPickClose) p.__finPickClose(); });
   });
 
-  /* Receipts: images or PDFs in the private finance-receipts bucket, shown through short-lived signed links. */
-  // Signed links are kept for the browser session, so a receipt opened before reuses its link and loads from the browser cache.
-  FIN.signed = (function () { try { var o = JSON.parse(sessionStorage.getItem('admFinSigned') || '{}'), now = Date.now(), out = {}; for (var k in o) if (o[k] && o[k].exp > now) out[k] = o[k]; return out; } catch (e) { return {}; } })();
-  function finSaveSigned() { try { sessionStorage.setItem('admFinSigned', JSON.stringify(FIN.signed)); } catch (e) {} }
+  /* Receipts: linked, uploaded and deleted by the shared helpers in admin-finances.js (window.ADM_RCPT):
+     new ones on the Storage Box, older ones in the finance-receipts bucket. */
   function finFormState(e) {
     var key = e ? e.id : 'new';
     if (!FIN.form || FIN.form.key !== key) FIN.form = { key: key, receipts: (e && Array.isArray(e.receipts) ? e.receipts : []).slice(), added: [], removed: [], uploading: 0 };
     return FIN.form;
   }
-  function finSignedUrl(path) {
-    var c = FIN.signed[path];
-    if (c && c.exp > Date.now()) return Promise.resolve(c.url);
-    return window.coldSupabase.storage.from(FIN_RCPT_BUCKET).createSignedUrl(path, 3600).then(function (r) {
-      var url = r && r.data && r.data.signedUrl;
-      if (url) { FIN.signed[path] = { url: url, exp: Date.now() + 50 * 60000 }; finSaveSigned(); }
-      return url || null;
-    });
-  }
+  function finSignedUrl(path) { return window.ADM_RCPT.sign(path); }
   // Signs every path not signed yet in ONE request (each request is a round trip to Frankfurt).
-  function finSignAll(paths) {
-    var now = Date.now(), need = paths.filter(function (p, i) { return p && paths.indexOf(p) === i && !(FIN.signed[p] && FIN.signed[p].exp > now); });
-    if (!need.length) return Promise.resolve();
-    return window.coldSupabase.storage.from(FIN_RCPT_BUCKET).createSignedUrls(need, 3600).then(function (r) {
-      (r && r.data || []).forEach(function (x) { if (x && x.path && x.signedUrl) FIN.signed[x.path] = { url: x.signedUrl, exp: Date.now() + 50 * 60000 }; });
-      finSaveSigned();
-    }).catch(function () {});
-  }
+  function finSignAll(paths) { return window.ADM_RCPT.signAll(paths); }
   // Starts downloading an expense's receipts before they are opened (hover, focus or touch on the row).
-  FIN.warm = {};
-  function finWarmReceipts(list) {
-    list = (Array.isArray(list) ? list : []).slice(0, 6);
-    if (!list.length) return;
-    finSignAll(list.map(function (r) { return r.path; })).then(function () {
-      list.forEach(function (r) {
-        var c = FIN.signed[r.path]; if (!c || FIN.warm[c.url]) return;
-        FIN.warm[c.url] = 1;
-        if ((r.type || '').indexOf('image/') === 0) { var im = new Image(); im.decoding = 'async'; im.src = c.url; }
-        else fetch(c.url).catch(function () {});
-      });
-    });
-  }
+  function finWarmReceipts(list) { window.ADM_RCPT.warm(list); }
   function finRenderReceipts() {
     var box = $('admFinRcpts'), st = FIN.form; if (!box || !st) return;
     box.innerHTML = st.receipts.map(function (r, i) {
       var img = /^image\//.test(r.type || '');
       return '<div class="adm-fin-rcpt"><button type="button" class="adm-fin-rcpt-open" data-fin-rcpt-view="' + i + '" title="' + esc(r.name || 'Receipt') + '">' +
-        (img ? '<img alt="' + esc(r.name || 'Receipt') + '" data-fin-rcpt-img="' + esc(r.path) + '" />' : '<span class="adm-fin-pdf">' + (r.type === 'text/html' ? 'EMAIL' : 'PDF') + '</span>') + '</button>' +
+        (img ? '<img alt="' + esc(r.name || 'Receipt') + '" data-fin-rcpt-img="' + esc(r.path) + '" />' : '<span class="adm-fin-pdf">' + window.ADM_RCPT.chip(r) + '</span>') + '</button>' +
         '<button type="button" class="adm-fin-rcpt-del" data-fin-rcpt-del="' + esc(r.path) + '" aria-label="Remove receipt">×</button></div>';
     }).join('') + (st.uploading ? '<div class="adm-fin-rcpt is-loading" aria-label="Uploading"><span class="adm-fin-spin"></span></div>' : '');
     box.querySelectorAll('[data-fin-rcpt-img]').forEach(function (im) {
@@ -13631,40 +13602,15 @@
     });
     var hint = $('admFinRcptHint'); if (hint) hint.hidden = st.receipts.length > 0 || st.uploading > 0;
   }
-  // Big photos are shrunk to 2400 px on the long side (still easy to read); PDFs and small images go as they are.
-  function finPrepFile(f) {
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 1.5 * 1024 * 1024) return Promise.resolve(f);
-    return new Promise(function (resolve) {
-      var url = URL.createObjectURL(f), img = new Image();
-      img.onload = function () {
-        var k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        c.toBlob(function (b) { resolve(b && b.size < f.size ? b : f); }, 'image/jpeg', 0.88);
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); resolve(f); };
-      img.src = url;
-    });
-  }
   function finUploadFiles(files) {
     var st = FIN.form, list = Array.prototype.slice.call(files || []).slice(0, 10);
     if (!st || !list.length) return;
     st.uploading += list.length; finRenderReceipts();
     var chain = Promise.resolve();
     list.forEach(function (f) {
-      chain = chain.then(function () { return finPrepFile(f); }).then(function (blob) {
-        if (blob.size > 10 * 1024 * 1024) throw new Error('it is over 10 MB');
-        var type = blob.type || f.type || '';
-        if (!/^image\/|^application\/pdf$/.test(type)) throw new Error('only images and PDFs');
-        var ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : type === 'image/gif' ? 'gif' : /hei[cf]/.test(type) ? 'heic' : 'jpg';
-        var id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2);
-        var path = finToday().slice(0, 7) + '/' + id + '.' + ext;
-        return window.coldSupabase.storage.from(FIN_RCPT_BUCKET).upload(path, blob, { contentType: type, upsert: false }).then(function (r) {
-          if (r.error) throw r.error;
-          if (FIN.form === st) { st.receipts.push({ path: path, name: String(f.name || 'receipt').slice(0, 120), type: type, size: blob.size }); st.added.push(path); }
-          else window.coldSupabase.storage.from(FIN_RCPT_BUCKET).remove([path]);
-        });
+      chain = chain.then(function () { return window.ADM_RCPT.upload(f); }).then(function (rec) {
+        if (FIN.form === st) { st.receipts.push(rec); st.added.push(rec.path); }
+        else window.ADM_RCPT.drop([rec.path]);
       }).catch(function (e) { admToast('Could not add ' + (f.name || 'the receipt') + ': ' + (e && e.message || 'upload failed'), false); })
         .then(function () { st.uploading = Math.max(0, st.uploading - 1); if (FIN.form === st) finRenderReceipts(); });
     });
@@ -13673,7 +13619,7 @@
     var st = FIN.form; if (!st) return;
     st.receipts = st.receipts.filter(function (r) { return r.path !== path; });
     // A receipt added in this edit is deleted now; one already saved goes when the change is saved.
-    if (st.added.indexOf(path) >= 0) { st.added = st.added.filter(function (p) { return p !== path; }); window.coldSupabase.storage.from(FIN_RCPT_BUCKET).remove([path]); }
+    if (st.added.indexOf(path) >= 0) { st.added = st.added.filter(function (p) { return p !== path; }); window.ADM_RCPT.drop([path]); }
     else st.removed.push(path);
     finRenderReceipts();
   }
@@ -13723,7 +13669,7 @@
           }).catch(function () { body.innerHTML = '<p class="adm-empty">Could not open this email.</p>'; });
           return;
         }
-        body.innerHTML = /^image\//.test(r.type || '') ? '<img alt="' + esc(r.name || 'Receipt') + '" src="' + esc(url) + '" />' : '<iframe title="' + esc(r.name || 'Receipt') + '" src="' + esc(url) + '"></iframe>';
+        body.innerHTML = window.ADM_RCPT.media(r, url);
       });
     };
     box.__list = list; box.hidden = false; document.body.classList.add('adm-fin-viewing');
@@ -13744,7 +13690,7 @@
           el.querySelector('iframe').srcdoc = html;
         });
       }
-      el.innerHTML = /^image\//.test(r.type || '') ? '<img alt="' + esc(r.name || 'Receipt') + '" src="' + esc(url) + '" />' : '<iframe title="' + esc(r.name || 'Receipt') + '" src="' + esc(url) + '"></iframe>';
+      el.innerHTML = window.ADM_RCPT.media(r, url);
     }).catch(function () { if (el.__tok === tok) el.innerHTML = '<p class="adm-empty">Could not open this receipt.</p>'; });
   }
   function finOpenExpense(id) {
@@ -13780,7 +13726,7 @@
     thumbs.hidden = list.length < 2;
     thumbs.innerHTML = list.map(function (r, i) {
       return '<button type="button" class="adm-fin-ep-thumb' + (i === P.i ? ' is-on' : '') + '" data-ep-rcpt="' + i + '" title="' + esc(r.name || 'Receipt') + '" aria-label="' + esc('Show ' + (r.name || 'receipt')) + '">' +
-        (/^image\//.test(r.type || '') ? '<img alt="" data-fin-rcpt-img="' + esc(r.path) + '" />' : '<span class="adm-fin-pdf">' + (r.type === 'text/html' ? 'EMAIL' : 'PDF') + '</span>') + '</button>';
+        (/^image\//.test(r.type || '') ? '<img alt="" data-fin-rcpt-img="' + esc(r.path) + '" />' : '<span class="adm-fin-pdf">' + window.ADM_RCPT.chip(r) + '</span>') + '</button>';
     }).join('');
     finWarmReceipts(list);
     thumbs.querySelectorAll('[data-fin-rcpt-img]').forEach(function (im) { finSignedUrl(im.getAttribute('data-fin-rcpt-img')).then(function (u) { if (u) im.src = u; }); });
@@ -13842,7 +13788,7 @@
     if ((b = t.closest('[data-ep]'))) {
       var a = b.getAttribute('data-ep');
       if (a === 'edit') {
-        if (FIN.form && FIN.form.added.length) window.coldSupabase.storage.from(FIN_RCPT_BUCKET).remove(FIN.form.added);
+        if (FIN.form && FIN.form.added.length) window.ADM_RCPT.drop(FIN.form.added);
         FIN.form = null; FIN.editId = P.id; P.mode = 'edit';
         finRenderPanel(); finRenderExpForm(); finRenderExpList();
         return;
@@ -13882,8 +13828,8 @@
         '<div class="adm-field adm-fin-span2"><span>Reason</span>' + finComboHtml('admFinExpNote', prev ? prev.note : e && e.note, 'Search or add', 300) + '</div>' +
         '<label class="adm-field adm-fin-span2"><span>Notes</span><textarea class="adm-input adm-fin-notes" id="admFinExpNotes" maxlength="1000" rows="4" placeholder="Anything else worth keeping">' + esc(prev ? prev.notes : e && e.notes || '') + '</textarea></label>' +
         '<div class="adm-field adm-fin-span2"><span>Receipts</span><div class="adm-fin-rcpt-zone" id="admFinRcptZone"><div class="adm-fin-rcpt-list" id="admFinRcpts"></div>' +
-          '<label class="adm-fin-rcpt-add">' + FIN_CLIP + '<span>Add receipt</span><input type="file" id="admFinExpFiles" accept="image/*,application/pdf" multiple hidden /></label>' +
-          '<span class="adm-fin-rcpt-hint" id="admFinRcptHint">or drop images and PDFs here</span></div></div>' +
+          '<label class="adm-fin-rcpt-add">' + FIN_CLIP + '<span>Add receipt</span><input type="file" id="admFinExpFiles" accept="' + window.ADM_RCPT.accept + '" multiple hidden /></label>' +
+          '<span class="adm-fin-rcpt-hint" id="admFinRcptHint">' + window.ADM_RCPT.hint + '</span></div></div>' +
       '</div>' +
       '<div class="adm-fin-actions"><button class="btn btn-primary adm-btn-sm" type="button" id="admFinExpSave">' + (e ? 'Save changes' : 'Add expense') + '</button>' +
         (e ? '<button class="btn btn-ghost adm-btn-sm" type="button" id="admFinExpCancel">Cancel</button>' : '') + '</div>';
@@ -13899,7 +13845,7 @@
   }
   function finCancelExpense() {
     var st = FIN.form;
-    if (st && st.added.length) window.coldSupabase.storage.from(FIN_RCPT_BUCKET).remove(st.added);
+    if (st && st.added.length) window.ADM_RCPT.drop(st.added);
     FIN.form = null; FIN.editId = null;
     finRenderExpForm(); finRenderExpList();
   }
@@ -13924,7 +13870,7 @@
     }).then(function (r) {
       btn.disabled = false;
       if (r.error || !r.data || !r.data.length) { admToast('Could not save: ' + (r.error ? r.error.message : 'not allowed'), false); return; }
-      if (st && st.removed.length) sb.storage.from(FIN_RCPT_BUCKET).remove(st.removed);
+      if (st && st.removed.length) window.ADM_RCPT.drop(st.removed);
       var saved = r.data[0];
       FIN.expenses = FIN.expenses.filter(function (x) { return x.id !== saved.id; }).concat([saved])
         .sort(function (a, b) { return a.spent_on < b.spent_on ? 1 : a.spent_on > b.spent_on ? -1 : 0; });
@@ -13941,7 +13887,7 @@
       if (!ok) return;
       window.coldSupabase.from('finance_expenses').delete().eq('id', id).select('id').then(function (r) {
         if (r.error || !r.data || !r.data.length) { admToast('Could not delete: ' + (r.error ? r.error.message : 'not allowed'), false); return; }
-        if (n) window.coldSupabase.storage.from(FIN_RCPT_BUCKET).remove(e.receipts.map(function (x) { return x.path; }));
+        if (n) window.ADM_RCPT.drop(e.receipts.map(function (x) { return x.path; }));
         FIN.expenses = FIN.expenses.filter(function (x) { return x.id !== id; });
         if (FIN.editId === id) { FIN.form = null; FIN.editId = null; finRenderExpForm(); }
         if (FIN.panel && FIN.panel.id === id) finClosePanel();
