@@ -3189,7 +3189,7 @@
         var pdPaneUpdates = $('pdPaneUpdates'), pdPaneReviews = $('pdPaneReviews');
         var pdMain = $('pdMain'), pdCount = $('pdCount'), pdOff = $('pdOff'), pdRate = $('pdRate');
         var pdLicNote = $('pdLicNote'), pdLicNoteTx = $('pdLicNoteTx'), pdLicResellTx = $('pdLicResellTx');
-        var pdFactFile = $('pdFactFile'), pdFactFileTx = $('pdFactFileTx');
+        var pdDemo = $('pdDemo');
         var pdRevSum = $('pdRevSum'), pdRevWrap = $('pdRevWrap'), pdAboutTitle = $('pdAboutTitle'), pdRelatedAll = $('pdRelatedAll');
         var RBX_ICON = '<svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true"><g transform="translate(0,-20)"><path d="M15.6,25.1c0.9,0.5,1.4,1.5,1.4,2.5v4.8c0,1-0.5,2-1.4,2.5l-4.1,2.4c-0.9,0.5-2,0.5-2.9,0l-4.1-2.4c-1-0.5-1.5-1.5-1.5-2.5v-4.8c0-1,0.6-2,1.4-2.5l4.1-2.4c0.9-0.5,2-0.5,2.9,0L15.6,25.1z M9,23.6L5,26c-0.6,0.3-1,1-1,1.6v4.7C4,33,4.4,33.7,5,34l4,2.4c0.6,0.3,1.3,0.3,1.9,0L15,34c0.6-0.3,1-1,1-1.7v-4.7c0-0.6-0.4-1.3-1-1.6l-4-2.4C10.4,23.3,9.6,23.3,9,23.6L9,23.6z M11,24.8l3,1.7c0.6,0.4,1,1.1,1,1.8v3.3c0,0.8-0.4,1.4-1,1.8l-3,1.8c-0.6,0.4-1.4,0.4-2.1,0L6,33.5c-0.6-0.4-1-1.1-1-1.8v-3.4c0-0.7,0.4-1.4,1-1.8l3-1.7C9.6,24.5,10.4,24.5,11,24.8L11,24.8z M8,32h4v-4H8V32z"/></g></svg>';
         var USER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
@@ -3366,15 +3366,23 @@
         }
         function formatLongDesc(text) {
           var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-          var html = '', items = [];
+          var html = '', items = [], sec = null, body = '', n = 0;
+          function put(h) { if (sec === null) html += h; else body += h; }
           function flush() {
-            if (items.length) { html += '<ul class="pd-feat-list">' + items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>'; items = []; }
+            if (items.length) { put('<ul class="pd-feat-list">' + items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>'); if (sec !== null) n += items.length; items = []; }
+          }
+          function close() {
+            flush();
+            if (sec !== null) html += '<details class="pd-feat-more"><summary>' + esc(sec) + (n ? ' <span>' + n + '</span>' : '') + '</summary>' + body + '</details>';
+            sec = null; body = ''; n = 0;
           }
           lines.forEach(function (line) {
-            if (/^[-*]\s+/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
-            else { flush(); html += '<p>' + esc(line) + '</p>'; }
+            var hm = line.match(/^#{2,3}\s+(.+)$/);
+            if (hm) { close(); sec = hm[1].trim(); }
+            else if (/^[-*]\s+/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
+            else { flush(); put('<p>' + esc(line) + '</p>'); }
           });
-          flush();
+          close();
           return html;
         }
         function testLinkHtml(p) {
@@ -3393,6 +3401,16 @@
           var tech = p.tech || {};
           var fmt = String(tech.format || '').toLowerCase();
           var file = String(tech.fileName || '').toLowerCase();
+          var cat = String(p.cat || '');
+          var title = String(p.title || '');
+          var body = (p.desc || '') + '\n' + (p.longDesc || '');
+          var all = title + '\n' + body;
+          var isScript = /scripts/i.test(cat);
+          var isAnimPack = /animations/i.test(cat) && /animation|emote/i.test(title);
+          var isVfx = /animations/i.test(cat) && !isAnimPack && /vfx|effect|aura|particle/i.test(all);
+          var isModel = /buildings|assets|boats|vehicles|weapons|uniforms|maps/i.test(cat);
+          var hasConfig = /\bconfig/i.test(body);
+          var hasGuide = /\breadme\b|\bguide\b|\btutorial\b/i.test(body);
           var addAnswer = fmt === '.rbxl'
             ? 'Open it in Roblox Studio with File, Open from File. It opens as a full place you can publish or copy from.'
             : fmt === '.zip'
@@ -3404,26 +3422,42 @@
           if (p.testUrl && /^https:\/\/([a-z0-9-]+\.)*roblox\.com(\/|$)/i.test(p.testUrl)) {
             list.push(['Can I test it before buying?', 'Yes, try it in Roblox here: [' + p.testUrl + '](' + p.testUrl + ')']);
           }
-          list.push(
-            ['When do I get my files?', 'Right after you pay. The download is on your order page, and it stays in your [dashboard](/dashboard?panel=owned) under Licenses so you can download it again any time.'],
-            ['How do I add this to my game?', addAnswer],
-            ['Do I need an account to buy?', 'No, you can check out as a guest. With an account, everything you buy stays in your dashboard to download again later.'],
-            ['How can I pay?', 'Card (including Apple Pay and Google Pay), PayPal' + (p.robuxDisabled ? ' or crypto' : ', crypto or Robux') + '. Some countries also get local options like Klarna and Afterpay at checkout.'],
-            ['Can I pay with Robux?', p.robuxDisabled
-              ? 'Not for this product, it can only be bought with real money.'
-              : 'Yes, at the Robux price shown under the price. Paying in USD works out up to 50% cheaper, because Roblox takes a share of every Robux sale.'],
-            ['Can I get a refund?', 'Files are delivered instantly, so we don\'t refund a change of mind. If something is broken or doesn\'t match the description, we fix it first, and if we can\'t, you get a refund. Read the [Refund Policy](/refund-policy).'],
-            ['It\'s not working. What do I do?', 'Open a ticket in our [Discord](https://discord.gg/coldd) or email support@coldd.dev with your order number and a screenshot. Fixes are always free, and we aim to reply within 2 business days.']
-          );
+          list.push(['How do I add this to my game?', addAnswer]);
+          if (isScript && hasConfig) {
+            list.push(['Do I need to know how to script?', hasGuide
+              ? 'No. Settings are changed in a config module, and the included guide walks you through setup.'
+              : 'Not for the basics. Settings are changed in a config module, so most changes need no code.']);
+          }
+          list.push(['Can I change it to fit my game?', isScript
+            ? 'Yes, you can edit any part of it, scripts included.' + (hasConfig ? ' Most settings are in a config module.' : '')
+            : isAnimPack && /keyframe/i.test(body) ? 'Yes, every animation can be opened and edited in the Roblox Animation Editor.'
+            : isVfx ? 'Yes, you can change the colours, sizes and timing of every effect in Roblox Studio.'
+            : isModel ? 'Yes. You can recolour, resize or take apart any part of it in Roblox Studio.'
+            : 'Yes, you can edit or modify any part of it in Roblox Studio.']);
+          var r6 = /\bR6\b(?!\s*rigs?\b)/.test(all), r15 = /\bR15\b(?!\s*rigs?\b)/.test(all);
+          if (r6 || r15) {
+            list.push(['Does it work with R6 and R15?', r6 && r15 ? 'Yes, it works with both R6 and R15.' : r6 ? 'It\'s made for R6 characters.' : 'It\'s made for R15 characters.']);
+          }
+          var mob = /\bmobile\b/i.test(body);
+          var con = /\b(pc|desktop|mobile)\b[^.\n]{0,24}\bconsole\b|\bconsole\b[^.\n]{0,24}\b(pc|desktop|mobile|support|ready|platforms?)\b|\bcontroller\b|\bgamepad\b/i.test(body);
+          if (mob || con) {
+            list.push([mob && con ? 'Does it work on mobile and console?' : mob ? 'Does it work on mobile?' : 'Does it work on console?',
+              'Yes, it works on ' + (mob && con ? 'PC, mobile and console.' : mob ? 'PC and mobile.' : 'PC and console.')]);
+          }
+          if (/datastore|data sav|saves between sessions|persistent|profilestore|profileservice/i.test(body)) {
+            list.push(['Does it save player data?', 'Yes, it saves its data with DataStores, so it stays between sessions.']);
+          }
+          if (isAnimPack || /\b(R6|R15)\b[^.\n]{0,30}animations?|animations?[^.\n]{0,30}\b(R6|R15)\b|keyframe|animation files|player animations|custom animations|\bemotes?\b/i.test(body)) {
+            list.push(['Do I need to upload the animations myself?', 'Yes. Roblox only plays animations owned by whoever owns the game, so upload the included animations to your account or group and use the new ids.']);
+          }
           var ao = window.__addonsFor ? window.__addonsFor(p.id) : [];
           if (ao.length) {
-            var addAt = 0;
-            list.forEach(function (q, i) { if (q[0] === 'How do I add this to my game?') addAt = i + 1; });
-            list.splice(addAt, 0, ['What are the add-ons?', ao.map(function (a) { return a.title; }).join(', ') + '. They\'re optional extras, priced on their own and picked on this page or at checkout. Discount codes, sales and bundles don\'t apply to them.']);
+            list.push(['What are the add-ons?', ao.map(function (a) { return a.title; }).join(', ') + '. They\'re optional extras, priced on their own and picked on this page or at checkout. Discount codes, sales and bundles don\'t apply to them.']);
             if (ao.some(function (a) { return a.ticket; })) {
-              list.splice(addAt + 1, 0, ['How do I start the Setup Service?', 'After you buy, open a ticket in our [Discord](https://discord.gg/coldd) and we\'ll get started, usually within 48 hours. Setup covers what the add-on describes and doesn\'t include custom changes.']);
+              list.push(['How do I start the Setup Service?', 'After you buy, open a ticket in our [Discord](https://discord.gg/coldd) and we\'ll get started, usually within 48 hours. Setup covers what the add-on describes and doesn\'t include custom changes.']);
             }
           }
+          list.push(['It\'s not working. What do I do?', 'Open a ticket in our [Discord](https://discord.gg/coldd) or email support@coldd.dev with your order number and a screenshot. Fixes are always free, and we aim to reply within 2 business days.']);
           return list;
         }
 
@@ -3614,6 +3648,7 @@
           refreshPrice();
         }
         licBtns.forEach(function (b) { b.addEventListener('click', function () { setLic(b.getAttribute('data-lic')); }); });
+        if (pdDemo) pdDemo.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); showVideo(); });
 
         function starRow(n) {
           var h = '';
@@ -3840,6 +3875,8 @@
           var ytId = (pdVideoUrl.match(/youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})/) || [])[1] || '';
           curVideo = pdVideoUrl;
           curVideoPlay = pdVideoUrl ? pdVideoUrl + (pdVideoUrl.indexOf('?') >= 0 ? '&' : '?') + 'autoplay=1' : '';
+          if (pdDemo) pdDemo.hidden = !curVideoPlay;
+          if (pdMain) pdMain.classList.toggle('has-demo', !!curVideoPlay);
           var media = g.map(function (src) { return { src: src }; });
           if (pdVideoUrl) media.splice(g.length ? 1 : 0, 0, { video: true, src: ytId ? 'https://i.ytimg.com/vi/' + ytId + '/mqdefault.jpg' : '' });
           if (pdThumbs) {
@@ -3882,7 +3919,7 @@
               ? formatLongDesc(p.longDesc)
               : ('<p>' + esc(p.desc || '') + ' Every coldd release ships with clean, well documented files and free lifetime updates. If you get stuck, our team is one message away.</p>' +
                  '<ul class="pd-feat-list">' + FEATURES.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>')) + testLinkHtml(p);
-            var feats = pdAbout.querySelectorAll('.pd-feat-list li');
+            var feats = pdAbout.querySelectorAll(':scope > .pd-feat-list li');
             if (feats.length > FEAT_SHOW + 2) {
               for (var fi = FEAT_SHOW; fi < feats.length; fi++) feats[fi].hidden = true;
               var lastList = feats[FEAT_SHOW - 1].parentNode;
@@ -3896,11 +3933,6 @@
             }
           }
           var tech = p.tech || {};
-          if (pdFactFile) {
-            var fileTx = [tech.format, tech.size].filter(Boolean).join(' · ');
-            pdFactFile.hidden = !fileTx;
-            if (pdFactFileTx) pdFactFileTx.textContent = fileTx;
-          }
           if (pdTechList) {
             var techRows = [];
             if (p.cat) techRows.push(['Category', p.cat]);
