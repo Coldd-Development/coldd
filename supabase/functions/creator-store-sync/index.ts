@@ -28,6 +28,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { notifyRobloxCookieBroken, robloxFetch, robloxSession } from "../_shared/roblox.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { buildMatcher, savePlatformReviews, sweepUnmatched, type PlatformReview } from "../_shared/platform_reviews.ts";
+import { readAll } from "../_shared/read_all.ts";
 
 const API = "https://apis.roblox.com/marketplace-fiat-service/v1/seller/payments";
 const DIVISOR = 1_000_000_000;
@@ -230,16 +231,18 @@ async function robloxJson(url: string): Promise<Obj | number | null> {
 }
 
 async function syncCreatorReviews(admin: Obj, firstRun: boolean, deep: boolean, deadline: number) {
-  const { data: sales } = await admin.from("platform_sales").select("raw, product_name, amount_usd, sold_at")
-    .eq("platform", "creatorstore").order("sold_at", { ascending: false }).limit(20000);
+  // Paged (PostgREST stops every read at 1,000 rows): past 1,000 sales, packs that last sold
+  // before the newest 1,000 would silently drop out of the review scan.
+  const sales = await readAll((a, b) => admin.from("platform_sales").select("id, asset:raw->>assetId, product_name, amount_usd, sold_at")
+    .eq("platform", "creatorstore").order("sold_at", { ascending: false }).order("id").range(a, b));
   const assets = new Map<string, { name: string; price: number }>();
-  for (const r of (sales ?? []) as Obj[]) {
-    const id = String(r.raw?.assetId || "");
+  for (const r of sales) {
+    const id = String(r.asset || "");
     if (/^\d+$/.test(id) && !assets.has(id)) assets.set(id, { name: String(r.product_name || ""), price: Number(r.amount_usd) || 0 });
   }
-  const { data: stored } = await admin.from("reviews").select("listing_ref").eq("source", "Creator Store").limit(20000);
+  const stored = await readAll((a, b) => admin.from("reviews").select("id, listing_ref").eq("source", "Creator Store").order("id").range(a, b));
   const have = new Map<string, number>();
-  for (const r of (stored ?? []) as Obj[]) have.set(String(r.listing_ref), (have.get(String(r.listing_ref)) ?? 0) + 1);
+  for (const r of stored) have.set(String(r.listing_ref), (have.get(String(r.listing_ref)) ?? 0) + 1);
   const list: PlatformReview[] = [];
   let checked = 0, read = 0, limited = false;
   for (const [assetId, a] of assets) {
@@ -383,8 +386,8 @@ Deno.serve(async (req) => {
   if (ignored.size) for (let i = rows.length - 1; i >= 0; i--) if (ignored.has(String(rows[i].product_name || "").toLowerCase())) rows.splice(i, 1);
   if (rows.length) {
     const byTitle = new Map<string, string>();
-    const { data: prods } = await admin.from("products").select("id, title").limit(5000);
-    (prods || []).forEach((p: Obj) => { const k = norm(p.title); if (k && !byTitle.has(k)) byTitle.set(k, p.id); });
+    const prods = await readAll((a, b) => admin.from("products").select("id, title").order("created_at").order("id").range(a, b));
+    prods.forEach((p: Obj) => { const k = norm(p.title); if (k && !byTitle.has(k)) byTitle.set(k, p.id); });
     const seen = new Set<string>();
     const payload = rows.filter((r) => !seen.has(r.external_id) && seen.add(r.external_id)).map((r) => ({
       platform: "creatorstore", source: "api", status: "paid", quantity: 1,

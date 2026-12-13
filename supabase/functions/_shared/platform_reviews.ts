@@ -9,11 +9,12 @@
 //
 // A review with no product on the site yet is published straight away (shown without a product
 // link) and marked hidden_reason 'unmatched'; sweepUnmatched runs every sync and links it to its
-// product as soon as one with that name is on the site. BuiltByBit
-// passes skipUnmatched instead: a listing that is not on the catalog keeps no reviews here
-// (the sync re-reads every review each run, so one is imported once its product is added).
+// product as soon as one with that name is on the site. Every platform works this way since
+// 2026-12-13 (BuiltByBit used to drop reviews on listings not in the shop).
 // New reviews have admin_reviewed_at null (the admin's "New reviews needing a look" task);
 // a backfill passes markSeen so old reviews never raise it.
+
+import { readAll } from "./read_all.ts";
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -66,17 +67,18 @@ type Prod = { id: string; n: string; w: string[] };
 export type Matcher = { match: (r: { listing_name: string; bbb_resource_id?: number | null; price_usd?: number | null }) => string | null };
 
 export async function buildMatcher(admin: Obj): Promise<Matcher> {
-  const [prodsQ, aliasQ, importsQ] = await Promise.all([
-    admin.from("products").select("id, title").eq("is_active", true).limit(20000),
-    admin.from("product_name_aliases").select("alias, canonical, price_usd").limit(20000),
-    admin.from("bbb_imports").select("resource_id, product_id").limit(20000),
+  // Paged: PostgREST cuts every read at 1,000 rows whatever .limit() asks for.
+  const [prodRows, aliasRows, importRows] = await Promise.all([
+    readAll((a, b) => admin.from("products").select("id, title").eq("is_active", true).order("id").range(a, b)),
+    readAll((a, b) => admin.from("product_name_aliases").select("alias, canonical, price_usd").order("id").range(a, b)),
+    readAll((a, b) => admin.from("bbb_imports").select("resource_id, product_id").order("resource_id").range(a, b)),
   ]);
-  const prods: Prod[] = ((prodsQ.data ?? []) as Obj[]).map((p) => ({ id: String(p.id), n: nrm(p.title), w: words(p.title) }));
+  const prods: Prod[] = prodRows.map((p) => ({ id: String(p.id), n: nrm(p.title), w: words(p.title) }));
   const active = new Set(prods.map((p) => p.id));
   const imported = new Map<number, string>();
-  for (const r of (importsQ.data ?? []) as Obj[]) if (r.product_id && active.has(String(r.product_id))) imported.set(Number(r.resource_id), String(r.product_id));
+  for (const r of importRows) if (r.product_id && active.has(String(r.product_id))) imported.set(Number(r.resource_id), String(r.product_id));
   const alias = new Map<string, { any: string | null; priced: Array<{ price: number; name: string }> }>();
-  for (const r of (aliasQ.data ?? []) as Obj[]) {
+  for (const r of aliasRows) {
     if (!r.alias || !r.canonical) continue;
     const k = nrm(r.alias);
     const e = alias.get(k) ?? { any: null, priced: [] };
@@ -123,7 +125,7 @@ export async function buildMatcher(admin: Obj): Promise<Matcher> {
 // Saves platform reviews by external_id. A new one is published on its product (or hidden as
 // unmatched); one already stored gets its text and rating refreshed (the reviewer can edit it)
 // but keeps its product, status and any reply, so an admin's own hide or reply is never undone.
-export async function savePlatformReviews(admin: Obj, list: PlatformReview[], opts: { markSeen?: boolean; matcher?: Matcher; skipUnmatched?: boolean } = {}) {
+export async function savePlatformReviews(admin: Obj, list: PlatformReview[], opts: { markSeen?: boolean; matcher?: Matcher } = {}) {
   const out = { read: list.length, added: 0, updated: 0, matched: 0, unmatched: 0, skipped: 0 };
   if (!list.length) return out;
   const seen = new Set<string>();
@@ -166,7 +168,6 @@ export async function savePlatformReviews(admin: Obj, list: PlatformReview[], op
       continue;
     }
     const pid = r.store ? null : matcher.match(r);
-    if (!pid && !r.store && opts.skipUnmatched) { out.skipped++; continue; }
     if (pid) out.matched++; else if (!r.store) out.unmatched++;
     inserts.push({
       product_id: pid, user_id: null, stars: r.stars, recommended: r.recommended, text: r.text,
@@ -188,9 +189,9 @@ export async function savePlatformReviews(admin: Obj, list: PlatformReview[], op
 // Links reviews waiting for their product once it is on the site (their shown/hidden state is
 // left as it is, so a review an admin hid stays hidden).
 export async function sweepUnmatched(admin: Obj, matcher?: Matcher) {
-  const { data, error } = await admin.from("reviews").select("id, source, listing_name, listing_ref")
-    .eq("hidden_reason", "unmatched").limit(2000);
-  if (error || !data?.length) return 0;
+  const data = await readAll((a, b) => admin.from("reviews").select("id, source, listing_name, listing_ref")
+    .eq("hidden_reason", "unmatched").order("id").range(a, b)).catch(() => [] as Obj[]);
+  if (!data.length) return 0;
   matcher = matcher ?? await buildMatcher(admin);
   let n = 0;
   for (const r of data as Obj[]) {

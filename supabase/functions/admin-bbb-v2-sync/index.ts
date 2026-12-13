@@ -13,8 +13,10 @@
 //   - resources: GET /v2/resources/creator/resources?with=Description,Category (price,
 //     description, category, cover + carousel image urls) for the price / listing checks.
 //     Without the with hints the API leaves Description and Category out.
-//   - reviews: GET /v2/resources/creator/reviews?with=Reviewer,Resource (account-wide, every
-//     10 minutes) into public.reviews through _shared/platform_reviews.ts.
+//   - reviews: GET /v2/resources/creator/reviews?with=Reviewer,Resource (account-wide) into
+//     public.reviews through _shared/platform_reviews.ts. Every minute one or two requests check
+//     the page with the newest reviews; the full read runs when that page has a new one, and
+//     every 10 minutes for edits and replies.
 //   - funnel: GET /v2/analytics/single (page views, impressions, cart adds, wishlist adds,
 //     purchases, revenue) overall and for each BuiltByBit listing that matches a coldd product.
 //
@@ -22,8 +24,9 @@
 // minute). Read-only against BuiltByBit: nothing here writes to BuiltByBit.
 // Runs never overlap: each takes a lock (bbb2_state.running_until) and a run that finds
 // it taken skips. Quick runs stop after 40 s, the daily full read after 100 s.
-// A run with nothing new costs ONE request (page 1 of purchases); listings refresh every
-// 6 hours and the funnel every 30 minutes, whatever the cron cadence.
+// A run with nothing new costs two or three requests (page 1 of purchases, the review check)
+// plus at most FUNNEL_MAX_PER_RUN funnel figures that are due; listings refresh every 6 hours,
+// whatever the cron cadence.
 // Secret: BUILTBYBIT_API_TOKEN (the same Private token as v1).
 //
 // Requests are spaced (MIN_GAP_MS) and a 429 puts every request on a shared cooldown.
@@ -35,6 +38,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { buildMatcher, savePlatformReviews, sweepUnmatched, type PlatformReview } from "../_shared/platform_reviews.ts";
+import { readAll } from "../_shared/read_all.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const V2 = "https://api.builtbybit.com";
@@ -51,6 +55,10 @@ const PURCHASES_FULL_EVERY_MS = 24 * 60 * 60 * 1000;
 const RESOURCES_EVERY_MS = 6 * 60 * 60 * 1000;
 const FUNNEL_EVERY_MS = 30 * 60 * 1000;
 const REVIEWS_EVERY_MS = 10 * 60 * 1000;
+// Funnel requests per run at most: the figures move slowly (6 h / 24 h refresh ages, about 5
+// requests a minute once caught up), so a backlog is worked off a little at a time instead of
+// spending the whole run on BuiltByBit's analytics.
+const FUNNEL_MAX_PER_RUN = 15;
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -151,6 +159,13 @@ async function pages(token: string, basePath: string, listKey: string, onPage: (
     if ((await onPage(rows, page)) === true) break;
     page++;
   } while (page <= maxPage);
+}
+
+// One page of the account's reviews, without the Reviewer / Resource extras (the quick check
+// only needs ids and dates).
+async function reviewsPage(token: string, page: number) {
+  const d = await v2(token, `/v2/resources/creator/reviews?page=${page}&per_page=${PER_PAGE}`);
+  return { rows: (Array.isArray(d?.data?.reviews) ? d.data.reviews : []) as Obj[], maxPage: num(d?.data?.stats?.max_page, 1) };
 }
 
 Deno.serve(async (req: Request) => {
@@ -295,16 +310,36 @@ Deno.serve(async (req: Request) => {
       }
     } catch (e) { errors.push("resources: " + (e as Error).message); }
 
-    // 2b) reviews: every review on our listings (one request per 100). A new one is published on
-    //     its coldd.dev product; one whose listing is not on the catalog is not kept (it is read
-    //     again every run and imported once that product is added). Reviews pinned to the
-    //     homepage (home_pin) are never removed.
+    // 2b) reviews: every review on our listings (one request per 100), published like the other
+    //     platforms: on its coldd.dev product, or at once without a product link (hidden_reason
+    //     'unmatched') until sweepUnmatched links it when that product is added. Until 2026-12-13
+    //     reviews on listings not in the shop were dropped, and the owner read that as "not
+    //     detected" (a Catch a Fish review). Reviews pinned to the homepage (home_pin) are never
+    //     removed.
+    //     Quick check every minute: only the page holding the newest reviews (page 1 when
+    //     BuiltByBit lists newest first, else the last page), one or two requests; the full read
+    //     follows only when it holds a review we have not stored or blocked.
     try {
-      if (force || age(st.reviews_at) >= REVIEWS_EVERY_MS) {
+      let reviewsDue = force || age(st.reviews_at) >= REVIEWS_EVERY_MS;
+      if (!reviewsDue) {
+        const [haveRows, blockRows] = await Promise.all([
+          readAll((a, b) => admin.from("reviews").select("external_id").eq("source", "BuiltByBit").order("id").range(a, b)),
+          readAll((a, b) => admin.from("review_blocks").select("external_id").eq("source", "BuiltByBit").order("external_id").range(a, b)),
+        ]);
+        const known = new Set([...haveRows, ...blockRows].map((r) => String(r.external_id)));
+        const first = await reviewsPage(token, 1);
+        const ts = first.rows.map((r) => num(r.created_at)).filter((n) => n > 0);
+        const oldestFirst = ts.length > 1 && ts[0] < ts[ts.length - 1];
+        const newest = oldestFirst && first.maxPage > 1 ? await reviewsPage(token, first.maxPage) : first;
+        const unseen = newest.rows.filter((r) => r.review_id && !known.has("bbb:" + r.review_id)).length;
+        summary.reviewsCheck = { pages: newest === first ? 1 : 2, oldestFirst, unseen };
+        reviewsDue = unseen > 0;
+      }
+      if (reviewsDue) {
         const firstRun = !st.reviews_at;
-        const { data: resRows } = await admin.from("bbb2_resources").select("resource_id, title, final_price").limit(5000);
+        const resRows = await readAll((a, b) => admin.from("bbb2_resources").select("resource_id, title, final_price").order("resource_id").range(a, b));
         const resById = new Map<number, Obj>();
-        for (const r of (resRows ?? []) as Obj[]) resById.set(Number(r.resource_id), r);
+        for (const r of resRows) resById.set(Number(r.resource_id), r);
         const list: PlatformReview[] = [];
         await pages(token, "/v2/resources/creator/reviews?with=Reviewer,Resource", "reviews", async (rows) => {
           for (const r of rows) {
@@ -357,7 +392,14 @@ Deno.serve(async (req: Request) => {
           if (delErr) throw new Error("remove unpublished: " + delErr.message);
         }
         const matcher = await buildMatcher(admin);
-        const saved = await savePlatformReviews(admin, list, { markSeen: firstRun, matcher, skipUnmatched: true });
+        // A review dated more than a day before the last full read was already there then (the
+        // first import of reviews on listings not in the shop): it goes in as seen, so only
+        // genuinely new ones raise "New reviews needing a look".
+        const seenBefore = firstRun ? Infinity : new Date(String(st.reviews_at)).getTime() - 86400000;
+        const isOld = (r: PlatformReview) => new Date(r.created_at).getTime() < seenBefore;
+        const a = await savePlatformReviews(admin, list.filter(isOld), { markSeen: true, matcher });
+        const b = await savePlatformReviews(admin, list.filter((r) => !isOld(r)), { matcher });
+        const saved = Object.fromEntries(Object.keys(a).map((k) => [k, a[k as keyof typeof a] + b[k as keyof typeof b]]));
         const swept = await sweepUnmatched(admin, matcher);
         patch.reviews_at = new Date().toISOString();
         summary.reviews = { ...saved, swept };
@@ -368,11 +410,14 @@ Deno.serve(async (req: Request) => {
     //    every (listing, period) pair has its own refresh age, each run does the stalest due pairs
     //    until the time budget is spent and the next run carries on.
     try {
-      const { data: prods } = await admin.from("products").select("title");
-      const ours = new Set(((prods ?? []) as Obj[]).map((p) => norm(p.title)));
-      const { data: res } = await admin.from("bbb2_resources").select("resource_id, title").limit(5000);
+      // Every read here is paged: bbb2_funnel passed PostgREST's 1,000-row cap, the rows a run had
+      // just saved landed past it, looked never fetched, and the same ~39 listings were fetched
+      // again every minute (about 2,300 needless BuiltByBit requests an hour until 2026-12-13).
+      const prods = await readAll((a, b) => admin.from("products").select("id, title").order("id").range(a, b));
+      const ours = new Set(prods.map((p) => norm(p.title)));
+      const res = await readAll((a, b) => admin.from("bbb2_resources").select("resource_id, title").order("resource_id").range(a, b));
       const subjects: number[] = [0];
-      for (const r of (res ?? []) as Obj[]) if (ours.has(norm(r.title))) subjects.push(Number(r.resource_id));
+      for (const r of res) if (ours.has(norm(r.title))) subjects.push(Number(r.resource_id));
       const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
       // BuiltByBit's "30 days" runs from 30 days ago through today, so these windows do too
       const periods: Array<[string, string]> = [["1", day(1)], ["7", day(7)], ["30", day(30)], ["90", day(90)], ["all", "2023-01-01"]];
@@ -382,9 +427,9 @@ Deno.serve(async (req: Request) => {
       const TTL: Record<string, number> = { "1": 6 * 3600e3, "7": 6 * 3600e3, "30": 6 * 3600e3, "90": 24 * 3600e3, "all": 24 * 3600e3 };
       const ids = ["resources-base-total-page-views", "resources-base-total-impressions", "resources-base-total-cart-adds",
         "resources-base-total-wishlist-adds", "resources-base-total-purchases"]; // the API allows at most 5 per request; revenue comes from the purchases table
-      const { data: have } = await admin.from("bbb2_funnel").select("resource_id, period, fetched_at").limit(5000);
+      const have = await readAll((a, b) => admin.from("bbb2_funnel").select("resource_id, period, fetched_at").order("resource_id").order("period").range(a, b));
       const fetched = new Map<string, number>();
-      for (const r of (have ?? []) as Obj[]) fetched.set(r.resource_id + ":" + r.period, new Date(r.fetched_at).getTime());
+      for (const r of have) fetched.set(r.resource_id + ":" + r.period, new Date(r.fetched_at).getTime());
       const jobs: Array<{ rid: number; label: string; start: string; last: number }> = [];
       for (const rid of subjects) for (const [label, start] of periods) {
         const last = fetched.get(rid + ":" + label) ?? 0;
@@ -393,7 +438,7 @@ Deno.serve(async (req: Request) => {
       jobs.sort((x, y) => x.last - y.last || x.rid - y.rid);
       let done = 0;
       for (const j of jobs) {
-        if (overBudget()) break;
+        if (overBudget() || (done >= FUNNEL_MAX_PER_RUN && !force)) break;
         const q = "/v2/analytics/single?analytics=" + ids.join(",") + "&period=custom_range&start_date=" + j.start + "&end_date=" + day(0) +
           (j.rid ? "&filters[resource_ids]=" + j.rid : "");
         let d: Obj;
