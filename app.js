@@ -3229,7 +3229,7 @@
         }
         function sortReviews(list) {
           return list.slice().sort(function (a, b) {
-            return ((new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0)) || (revRank(b) - revRank(a));
+            return (revRank(b) - revRank(a)) || ((new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0));
           });
         }
         function reviewsFor(p) {
