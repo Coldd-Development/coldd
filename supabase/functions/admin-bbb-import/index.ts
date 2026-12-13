@@ -40,7 +40,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cdnDownloadUrl, cdnEnabled, cdnPublicUrl, cdnSignedUrl } from "../_shared/cdn.ts";
 import { storedFileExists } from "../_shared/files.ts";
-import { cleanBullets, cleanSummary } from "../_shared/copy.ts";
+import { cleanBullets, cleanSummary, IMG_MARK } from "../_shared/copy.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const V2 = "https://api.builtbybit.com";
@@ -121,12 +121,14 @@ function decodeEntities(s: string) {
     .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
 }
 // BBCode / HTML to plain text. Media, images and attachments are dropped, link text is kept.
-function plain(src: string): string {
+// With marks, each image leaves IMG_MARK on its own line so cleanBullets can spot image captions.
+function plain(src: string, marks = false): string {
+  const img = marks ? "\n" + IMG_MARK + "\n" : "";
   return decodeEntities(String(src ?? "")
     .replace(/\r/g, "")
-    .replace(/\[(img|media|attach)[^\]]*\][\s\S]*?\[\/\1\]/gi, "")
+    .replace(/\[(img|media|attach)[^\]]*\][\s\S]*?\[\/\1\]/gi, (_m, tag) => (/^media$/i.test(tag) ? "" : img))
     .replace(/\[url=[^\]]*\]([\s\S]*?)\[\/url\]/gi, "$1")
-    .replace(/<(img|iframe)[^>]*>/gi, "")
+    .replace(/<(img|iframe)[^>]*>/gi, (_m, tag) => (/^img$/i.test(tag) ? img : ""))
     .replace(/<li[^>]*>/gi, "\n[*]").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|h\d|li|ul|ol)>/gi, "\n").replace(/<[^>]+>/g, " ")
     .replace(/\[\*\]/g, "\n• ")
     .replace(/\[(?:\/)?[a-z]+(?:=[^\]]*)?\]/gi, " "))
@@ -264,7 +266,7 @@ function listing(r: Obj) {
     version: r.LatestVersion?.version_string ?? null,
     purchases: r.purchases ?? null,
     description_text: text.slice(0, 12000),
-    bullets_draft: cleanBullets(text, String(r.title ?? "")),
+    bullets_draft: cleanBullets(plain(bbcode || html, true), String(r.title ?? "")),
     has_description: !!(bbcode || html),
     has_category: !!r.Category,
   };

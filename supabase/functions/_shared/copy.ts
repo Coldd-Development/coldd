@@ -96,16 +96,37 @@ function cleanBulletLine(text: string, prot: Set<string>): string[] {
   return [finish(sentenceCase(normalizeText(whole), prot)).replace(/\.$/, "")];
 }
 
-/** Plain description text (one line per point) -> "- " bullet list. */
+// Where a description image stood; plain(src, true) in admin-bbb-import writes it on its own line.
+export const IMG_MARK = "@@IMG@@";
+// "TECHNICAL INFORMATION:" and the like: what follows goes under a "## Technical details" heading,
+// which the product page shows as its own collapsible section.
+const TECH_HEAD = /^(?:technical|tech)(?:\s+(?:information|info|details|features|specs?|specifications|overview|notes?|breakdown))?\s*:?$/i;
+// "Give panel: Currency, items..." or "Event panel : Each event...": a label and a sentence.
+const CAPTION = /^[^:]{2,48}?\s?:\s+\S/;
+
+/**
+ * Plain description text (one line per point) -> "- " bullet list. A technical section becomes
+ * "## Technical details" plus its bullets. Image captions (a "Label: text" line that is not a list
+ * item and sits right above a description image) are left out: they repeat the feature list.
+ */
 export function cleanBullets(text: string, title = ""): string {
   const prot = protectedTitleWords(title);
   const out: string[] = [];
-  for (const raw of text.split("\n")) {
+  const raws = text.split("\n").map((r) => r.trim()).filter(Boolean);
+  let tech = false;
+  raws.forEach((raw, idx) => {
+    if (raw === IMG_MARK) return;
+    const isItem = /^[•\-*▪►➤✓✔✅]/u.test(raw);
     const l = raw.replace(/^[\s•\-*▪►➤✓✔✅>]+/u, "").trim();
-    if (l.length < 2) continue;
-    if (/^(product |key |main )?(features?|includes?|included|details|description|specs?|specifications|what'?s included|contents)\s*:?$/i.test(l)) continue;
-    if (/:\s*$/.test(l) && l.length < 40) continue;
-    if (/https?:\/\/|discord\.gg|show ?case\s*>>/i.test(l)) continue;
+    if (l.length < 2) return;
+    if (TECH_HEAD.test(l)) {
+      if (!tech && out.some((b) => b.startsWith("- "))) { out.push("## Technical details"); tech = true; }
+      return;
+    }
+    if (!isItem && raws[idx + 1] === IMG_MARK && CAPTION.test(l)) return;
+    if (/^(product |key |main )?(features?|includes?|included|details|description|specs?|specifications|what'?s included|contents)\s*:?$/i.test(l)) return;
+    if (/:\s*$/.test(l) && l.length < 40) return;
+    if (/https?:\/\/|discord\.gg|show ?case\s*>>/i.test(l)) return;
     for (const nb of cleanBulletLine(l.slice(0, 300), prot)) {
       // a paragraph of several sentences becomes one bullet per sentence
       for (const piece of nb.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
@@ -113,7 +134,8 @@ export function cleanBullets(text: string, title = ""): string {
         if (b.length > 2 && !out.includes(b)) out.push(b);
       }
     }
-  }
+  });
+  while (out.length && out[out.length - 1].startsWith("## ")) out.pop();
   return out.join("\n").slice(0, 8000);
 }
 
@@ -141,7 +163,7 @@ export function cleanSummary(summary: string, bullets: string, title = ""): stri
     s = s.replace(/\b([A-Za-z]+)\b/g, (w) => (PROPER_SET.has(w.toLowerCase()) ? PROPER.find((x) => x.toLowerCase() === w.toLowerCase())! : w));
     return fitSummary(s.replace(/^([^A-Za-z]*)([a-z])/, (_m, p, c) => p + c.toUpperCase()));
   }
-  const parts = bullets.split("\n").map((b) => b.replace(/^- /, "").trim()).filter(Boolean);
+  const parts = bullets.split("\n").filter((b) => !b.startsWith("## ")).map((b) => b.replace(/^- /, "").trim()).filter(Boolean);
   let out = "";
   for (const p of parts) {
     const seg = out ? p.replace(/^([A-Za-z])(\S*)/, (m, a, rest) => (keepsCaps(a + rest, prot) || /^[A-Z]{2,}/.test(m) ? m : a.toLowerCase() + rest)) : p;
