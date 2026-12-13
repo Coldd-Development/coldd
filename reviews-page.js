@@ -2,7 +2,24 @@
   var grid = document.getElementById('allReviewsGrid');
   if (!grid || !window.__reviewCardHtml) return;
 
-  function good(r) { return r.stars >= 4 || (!(r.stars > 0) && r.recommended === true); }
+  function tier(r) {
+    var critical = window.__reviewCritical ? window.__reviewCritical(r) : r.stars !== 5;
+    if (!critical) return 0;
+    if (r.stars >= 4 || (!(r.stars > 0) && r.recommended !== false)) return 1;
+    if (r.stars === 3) return 2;
+    if (r.stars === 2) return 3;
+    return 4;
+  }
+
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function withReply(html, r) {
+    var t = r.reply && String(r.reply.text || '').trim();
+    if (!t) return html;
+    var box = '<div class="pd-rev-reply" style="margin-top:0"><div class="pd-rev-reply-head">coldd team replied</div><p>' + esc(t) + '</p></div>';
+    var at = html.lastIndexOf('</article>');
+    return at < 0 ? html : html.slice(0, at) + box + html.slice(at);
+  }
 
   function looks(r, product) {
     var text = String(r.text || '').trim();
@@ -19,13 +36,12 @@
   function render() {
     var catalogById = {};
     (window.__CATALOG || []).forEach(function (p) { catalogById[p.id] = p; });
-    var reviews = (window.__REVIEWS || []).filter(good).map(function (r) {
+    var reviews = (window.__REVIEWS || []).map(function (r) {
       var product = catalogById[r.productId];
-      var critical = window.__reviewCritical ? window.__reviewCritical(r) : r.stars !== 5;
-      return { r: r, product: product, low: critical ? 1 : 0, key: Math.pow(Math.random(), 1 / looks(r, product)) };
+      return { r: r, product: product, low: tier(r), key: Math.pow(Math.random(), 1 / looks(r, product)) };
     }).sort(function (a, b) { return a.low - b.low || b.key - a.key; });
     if (!reviews.length) { grid.innerHTML = '<p class="pd-empty">No reviews yet.</p>'; return; }
-    grid.innerHTML = reviews.map(function (x) { return window.__reviewCardHtml(x.r, x.product); }).join('');
+    grid.innerHTML = reviews.map(function (x) { return withReply(window.__reviewCardHtml(x.r, x.product), x.r); }).join('');
     cards = Array.prototype.slice.call(grid.children);
     cards.forEach(function (c, i) { c.__low = reviews[i].low; });
     arrange();
