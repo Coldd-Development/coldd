@@ -94,6 +94,15 @@
     .pd2 .pd-count { position: absolute; left: 12px; bottom: 12px; z-index: 3; pointer-events: none; font-size: 12px; font-weight: 700; color: #fff;
       padding: 5px 11px; border-radius: var(--r-pill); background: rgba(8, 10, 14, 0.55); border: 1px solid rgba(255, 255, 255, 0.12); font-variant-numeric: tabular-nums; }
     .pd2 .pd-count[hidden] { display: none; }
+    .pd2 .pd-main.has-demo .pd-count { left: auto; right: 58px; bottom: 17px; }
+    .pd2 .pd-demo-btn { position: absolute; left: 12px; bottom: 12px; z-index: 3; display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 16px 0 6px;
+      border-radius: var(--r-pill); border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(8, 10, 14, 0.72); color: #fff; font: inherit; font-size: 13px; font-weight: 700;
+      cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background .15s, border-color .15s; }
+    .pd2 .pd-demo-btn[hidden], .pd2 .pd-main.is-video .pd-demo-btn { display: none; }
+    .pd2 .pd-demo-ico { width: 26px; height: 26px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; }
+    .pd2 .pd-demo-ico svg { margin-left: 2px; }
+    .pd2 .pd-demo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (hover: hover) and (pointer: fine) { .pd2 .pd-demo-btn:hover { background: rgba(8, 10, 14, 0.88); border-color: rgba(255, 255, 255, 0.3); } }
     .pd2 .pd-thumbs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
     .pd2 .pd-thumbs:empty { display: none; }
     .pd2 .pd-thumb { position: relative; width: auto; height: auto; aspect-ratio: 16 / 10; border-radius: var(--r-ctl); overflow: hidden; }
@@ -120,20 +129,30 @@
     .pd2 .pd-more-btn::after { content: ""; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--pd-plus) center / 14px no-repeat; mask: var(--pd-plus) center / 14px no-repeat; }
     @media (hover: hover) and (pointer: fine) { .pd2 .pd-more-btn:hover { border-color: var(--fg-3); } }
     .pd2 .pd-test-link { margin-top: 18px; }
+    .pd2 .pd-feat-more { margin-top: 24px; border: 1px solid var(--hairline); border-radius: var(--r-sm); padding: 0 18px; }
+    .pd2 .pd-feat-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 15px 0; font-size: 15px; font-weight: 700; color: var(--fg); }
+    .pd2 .pd-feat-more > summary::-webkit-details-marker { display: none; }
+    .pd2 .pd-feat-more > summary span { font-size: 13px; font-weight: 600; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+    .pd2 .pd-feat-more > summary::after { content: ""; margin-left: auto; flex: none; width: 15px; height: 15px; background: var(--fg-3);
+      -webkit-mask: var(--pd-plus) center / contain no-repeat; mask: var(--pd-plus) center / contain no-repeat; }
+    .pd2 .pd-feat-more[open] > summary::after { -webkit-mask-image: var(--pd-minus); mask-image: var(--pd-minus); }
+    .pd2 .pd-feat-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .pd2 .pd-feat-more > .pd-feat-list { margin: 2px 0 6px; }
+    .pd2 .pd-feat-more > p { margin: 0 0 14px; }
 
-    .pd2 .pd-revs { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px; margin-top: 22px; align-items: start; }
+    .pd2 .pd-revs { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 56px; margin-top: 26px; align-items: start; }
     .pd2 .pd-revs.no-sum { grid-template-columns: minmax(0, 1fr); }
     .pd2 .pd-rev-sum[hidden] { display: none; }
-    .pd2 .pd-sum-score { font-size: 48px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--fg); }
-    .pd2 .pd-sum-stars { display: flex; gap: 3px; margin-top: 10px; }
-    .pd2 .pd-sum-stars .pd-star svg { width: 17px; height: 17px; }
-    .pd2 .pd-sum-n { font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 8px 0 0; }
-    .pd2 .pd-dist { display: grid; gap: 7px; margin-top: 18px; }
-    .pd2 .pd-dist-row { display: grid; grid-template-columns: 10px 1fr 18px; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+    .pd2 .pd-sum-score { font-size: 56px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--fg); }
+    .pd2 .pd-sum-stars { display: flex; gap: 4px; margin-top: 14px; }
+    .pd2 .pd-sum-stars .pd-star svg { width: 19px; height: 19px; }
+    .pd2 .pd-sum-n { font-size: 14px; font-weight: 600; color: var(--fg-2); margin: 10px 0 0; }
+    .pd2 .pd-dist { display: grid; gap: 12px; margin-top: 26px; }
+    .pd2 .pd-dist-row { display: grid; grid-template-columns: 12px 1fr 24px; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; color: var(--fg-3); font-variant-numeric: tabular-nums; }
     .pd2 .pd-dist-row span:last-child { text-align: right; }
-    .pd2 .pd-dist-bar { height: 6px; border-radius: var(--r-pill); background: var(--hairline); overflow: hidden; }
+    .pd2 .pd-dist-bar { height: 8px; border-radius: var(--r-pill); background: var(--hairline); overflow: hidden; }
     .pd2 .pd-dist-bar i { display: block; height: 100%; border-radius: inherit; background: var(--star); }
-    .pd2 .pd-sum-note { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--fg-2); margin: 16px 0 0; }
+    .pd2 .pd-sum-note { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 24px 0 0; padding-top: 18px; border-top: 1px solid var(--hairline); }
     .pd2 .pd-rev { padding: 22px 0; margin: 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: none; box-shadow: none; contain: none; }
     .pd2 .pd-rev-list > .pd-rev:first-of-type { border-top: 0; padding-top: 2px; }
     .pd2 .pd-rev[hidden] { display: none; }
@@ -240,6 +259,10 @@
     .pd2 .pd-related-all { font-size: 14px; font-weight: 600; color: var(--fg); text-decoration: none; }
     .pd2 #pdRelated .p-actions { display: none; }
 
+    @media (max-width: 1180px) {
+      .pd2 .pd-revs { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+      .pd2 .pd-rev-sum { max-width: 420px; }
+    }
     @media (max-width: 940px) {
       .pd2 .pd-grid { display: flex; flex-direction: column; gap: 0; align-items: stretch; }
       .pd2 .pd-gallery, .pd2 .pd-right, .pd2 .pd-sec { min-width: 0; }
@@ -363,6 +386,7 @@
               <button class="pd-img-nav pd-img-prev" id="pdImgPrev" type="button" aria-label="Previous image" hidden></button>
               <button class="pd-img-nav pd-img-next" id="pdImgNext" type="button" aria-label="Next image" hidden></button>
               <span class="pd-count" id="pdCount" hidden></span>
+              <button class="pd-demo-btn" id="pdDemo" type="button" hidden><span class="pd-demo-ico"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Watch demo</button>
             </div>
             <div class="pd-thumbs" id="pdThumbs"></div>
           </div>
@@ -378,7 +402,7 @@
             </div>
           </section>
           <section class="pd-sec pd-faq" id="pdFaqWrap">
-            <h2 class="pd-sec-title">Questions</h2>
+            <h2 class="pd-sec-title">Frequently asked questions</h2>
             <div class="pd-faq-list" id="pdFaqList"></div>
             <p class="pd-faq-contact">Still have questions? Contact us at <a href="mailto:support@coldd.dev">support@coldd.dev</a> or using our <a href="/contact">Contact Form</a></p>
           </section>
@@ -419,8 +443,8 @@
             </div>
             <ul class="pd-facts">
               <li><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Instant download</span></li>
-              <li><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4.5V8h3.5M4 13a8 8 0 0 0 14.6 4.5M20 19.5V16h-3.5"/></svg><span>Free updates</span></li>
-              <li id="pdFactFile" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span id="pdFactFileTx"></span></li>
+              <li><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Free bug fixes</span></li>
+              <li><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/></svg><span>Lifetime support</span></li>
             </ul>
           </div>
           <section class="pd-bundle" id="pdBundleWrap" hidden>
@@ -433,7 +457,7 @@
               <div class="pd-row-body"><dl class="pd-tech-list" id="pdTechList"></dl></div>
             </details>
             <details class="pd-row" id="pdRowLicence">
-              <summary>License and what you can do with it</summary>
+              <summary>What's allowed</summary>
               <div class="pd-row-body">
                 <ul class="pd-lic-list">
                   <li>Use it in as many of your own games and projects as you like</li>
@@ -442,13 +466,19 @@
                   <li>Teammates can use it inside the game you bought it for</li>
                   <li class="no">Resell, share or leak the files</li>
                 </ul>
-                <p>Credit is not required, although it is appreciated. <span id="pdLicResellTx" hidden>To sell it in your own store, choose the resell license.</span> <a href="/resell-license">Resell Licence Terms</a></p>
+                <p>Credit is not required, although it is appreciated.<span id="pdLicResellTx" hidden> To sell it in your own store, choose the resell license and read the <a href="/resell-license">Resell Licence Terms</a>.</span></p>
               </div>
             </details>
             <details class="pd-row" id="pdRowUpdates">
               <summary>Updates and support</summary>
               <div class="pd-row-body">
-                <p>Support is always free, and any updates we publish for this product are free for all buyers. Open a ticket in our <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a> or email <a href="mailto:support@coldd.dev">support@coldd.dev</a>. We aim to reply within 2 business days.</p>
+                <ul class="pd-lic-list">
+                  <li>Free access to every future update</li>
+                  <li>Free bug fixes</li>
+                  <li>Lifetime support from our team</li>
+                  <li>Replies within 2 business days</li>
+                </ul>
+                <p>Open a ticket in our <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a> or email <a href="mailto:support@coldd.dev">support@coldd.dev</a>.</p>
                 <div class="pd-upd-list" id="pdPaneUpdates"></div>
               </div>
             </details>
@@ -634,7 +664,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261213cmp"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261213pdn" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261213pdo" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
