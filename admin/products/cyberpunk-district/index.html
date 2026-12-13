@@ -14,9 +14,9 @@
   <!-- meta:end -->
 
 
-  <link rel="stylesheet" href="/styles.css?v=adm20261213a" />
-  <link rel="stylesheet" href="/gate.php?asset=admin-agency.css&amp;v=adm20261213a" />
-  <link rel="stylesheet" href="/gate.php?asset=admin-finances.css&amp;v=adm20261213a" />
+  <link rel="stylesheet" href="/styles.css?v=adm20261213b" />
+  <link rel="stylesheet" href="/gate.php?asset=admin-agency.css&amp;v=adm20261213b" />
+  <link rel="stylesheet" href="/gate.php?asset=admin-finances.css&amp;v=adm20261213b" />
   <style id="adm-row-dd">
     /* Table rows keep their fade-in (fill-mode both), so each row is its own layer and an open
        dropdown went under the rows after it. Lift the row with the open menu, and let the table
@@ -570,22 +570,21 @@
 
             <div class="adm-mkt-sec"><h2>Promotion</h2><span>Links, referrals and ads</span></div>
             <div class="adm-hp">
-              <div class="adm-hp-head"><div class="adm-hp-title"><h2>Campaign links</h2><span>Trackable links for partners and promotions</span></div>
-                <button type="button" class="btn btn-ghost adm-btn-sm" id="admCampaignNewToggle" aria-expanded="false" aria-controls="admCampaignNew">+ New link</button></div>
+              <div class="adm-hp-head"><div class="adm-hp-title"><h2>Campaign links</h2><span>One link per community or partner, with visitors, sign-ups and orders for each</span></div>
+                <div style="display:flex;gap:8px;"><button type="button" class="btn btn-ghost adm-btn-sm" id="admCampaignCopyAll" style="display:none;">Copy all</button><button type="button" class="btn btn-ghost adm-btn-sm" id="admCampaignNewToggle" aria-expanded="false" aria-controls="admCampaignNew">+ New links</button></div></div>
               <div class="adm-mkt-new" id="admCampaignNew" hidden>
                 <form class="adm-form" id="admCampaignCreateForm" style="flex-wrap:wrap;">
-                <input type="text" id="admCampaignCode" class="adm-input adm-input-sm" placeholder="Code, e.g. partner" required maxlength="60" />
-                <input maxlength="120" type="text" id="admCampaignLabel" class="adm-input" placeholder="Label, e.g. Partner program" required style="flex:1;min-width:180px;" />
-                <input maxlength="300" type="text" id="admCampaignDestination" class="adm-input adm-input-sm" placeholder="Page (default /)" style="min-width:140px;" />
-                <button class="btn btn-primary adm-btn-sm" type="submit">+ Add campaign</button>
-              </form>
-              <p class="adm-note" style="margin-top:6px;">Page is where the link sends people, like <code>/shop</code>. Leave it blank for the homepage.</p>
-              <div class="adm-edit-msg" id="admCampaignCreateMsg"></div>
-                <p class="adm-note" style="margin-top:6px;">Page is where the link sends people, like <code>/shop</code>. Leave it blank for the homepage.</p>
+                  <textarea id="admCampaignNames" class="adm-input adm-textarea" rows="5" maxlength="8000" required placeholder="One community per line, for example&#10;Big Roblox Discord&#10;Partner group"></textarea>
+                  <input maxlength="300" type="text" id="admCampaignDestination" class="adm-input adm-input-sm" placeholder="Page (default /)" style="min-width:140px;" />
+                  <button class="btn btn-primary adm-btn-sm" type="submit">Create links</button>
+                </form>
+                <p class="adm-note" style="margin-top:6px;">Each line becomes its own link. Page is where the links send people, like <code>/shop</code>. Leave it blank for the homepage.</p>
+                <div class="adm-edit-msg" id="admCampaignCreateMsg"></div>
               </div>
               <div class="adm-an-figs is-4" id="admCampaignFigs"></div>
+              <div id="admCampaignChart" hidden></div>
               <div class="adm-po-wrap"><table class="adm-an-table adm-mkt-table">
-                <thead><tr><th>Link</th><th class="is-num">Clicks</th><th class="is-num">Orders</th><th class="is-num">Rate</th><th class="is-num">Revenue</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th>Link</th><th class="is-num">Visitors</th><th class="is-num">Sign-ups</th><th class="is-num">Orders</th><th class="is-num">Revenue</th><th>Status</th><th></th></tr></thead>
                 <tbody id="admCampaignsBody"></tbody>
               </table></div>
             </div>
@@ -2115,11 +2114,12 @@
   </div>
 
   <div class="pay-overlay" id="admCampaignDetailOverlay" hidden>
-    <div class="pay-modal glass" role="dialog" aria-modal="true" aria-labelledby="admCampaignDetailTitle" style="max-width:560px;">
+    <div class="pay-modal glass" role="dialog" aria-modal="true" aria-labelledby="admCampaignDetailTitle" style="max-width:640px;">
       <button class="pm-x" id="admCampaignDetailClose" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       <h3 class="pay-title" id="admCampaignDetailTitle">Campaign details</h3>
       <p class="pay-sub" id="admCampaignDetailSub"></p>
       <div class="dash-stats" id="admCampaignDetailStats" style="margin-bottom:16px;"></div>
+      <div id="admCampaignDetailChart" style="margin-bottom:16px;"></div>
       <div class="dash-tablewrap" style="max-height:320px;overflow-y:auto;">
         <table class="dash-table">
           <thead><tr><th>Date</th><th>Buyer</th><th>Amount</th><th>Status</th></tr></thead>
@@ -2237,9 +2237,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261208cdrev"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/gate.php?asset=admin-finances.js&amp;v=adm20261213a"></script>
+  <script src="/gate.php?asset=admin-finances.js&amp;v=adm20261213b"></script>
   <script src="/gate.php?asset=admin-crypto-payouts.js&amp;v=20261204a"></script>
-  <script src="/gate.php?asset=admin-agency.js&amp;v=adm20261213a"></script>
-  <script src="/catalog.js?v=adm20261213a" data-then="/app.js?v=20261026-credit,/reviews.js?v=20260729a,/gate.php?asset=admin.js&amp;v=adm20261213a"></script>
+  <script src="/gate.php?asset=admin-agency.js&amp;v=adm20261213b"></script>
+  <script src="/catalog.js?v=adm20261213b" data-then="/app.js?v=20261026-credit,/reviews.js?v=20260729a,/gate.php?asset=admin.js&amp;v=adm20261213b"></script>
 </body>
 </html>
