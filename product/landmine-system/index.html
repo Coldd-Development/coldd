@@ -72,6 +72,195 @@
     }
     @media (prefers-reduced-motion: reduce) { .pz, .pz-stage, .pz-img { transition: none; } }
   </style>
+  <style id="pdLayoutCss">
+    .pd2 { --pd-seg-track: rgba(0, 0, 0, 0.25); --pd-seg-on: rgba(255, 255, 255, 0.09); --pd-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); --pd-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E"); --pd-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); --pd-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E"); }
+    html[data-theme="light"] .pd2 { --pd-seg-track: var(--bg); --pd-seg-on: var(--bg-2); }
+    .pd.pd2 { max-width: 1240px; }
+    .pd2 .pd-grid { grid-template-columns: minmax(0, 1fr) 400px; gap: 36px; }
+    .pd2 .pd-main { aspect-ratio: 16 / 9; border-radius: var(--r-sm); }
+    .pd2 .pd-main-video { position: absolute; inset: 0; z-index: 4; background: #000; }
+    .pd2 .pd-main-video[hidden] { display: none; }
+    .pd2 .pd-main-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .pd2 .pd-main.is-video { cursor: default; }
+    .pd2 .pd-main.is-video .pd-img-nav { z-index: 5; }
+    .pd2 .pd-main.is-video .pd-zoom-btn, .pd2 .pd-main.is-video .pd-count { display: none; }
+    .pd2 .pd-count { position: absolute; left: 12px; bottom: 12px; z-index: 3; pointer-events: none; font-size: 12px; font-weight: 700; color: #fff;
+      padding: 5px 11px; border-radius: var(--r-pill); background: rgba(8, 10, 14, 0.55); border: 1px solid rgba(255, 255, 255, 0.12); font-variant-numeric: tabular-nums; }
+    .pd2 .pd-count[hidden] { display: none; }
+    .pd2 .pd-thumbs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+    .pd2 .pd-thumbs:empty { display: none; }
+    .pd2 .pd-thumb { position: relative; width: auto; height: auto; aspect-ratio: 16 / 10; border-radius: var(--r-ctl); overflow: hidden; }
+    .pd2 .pd-thumb.is-extra { display: none; }
+    .pd2 .pd-thumb.is-video { background-color: var(--bg-3); }
+    .pd2 .pd-thumb-play { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; color: #fff; background: var(--ink-60); border: 1px solid rgba(255, 255, 255, 0.2); }
+    .pd2 .pd-thumb-play svg { margin-left: 2px; }
+    .pd2 .pd-thumb-tag { position: absolute; left: 6px; bottom: 4px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px var(--ink-75); }
+    .pd2 .pd-thumb-more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--ink-60); color: #fff; font-size: 15px; font-weight: 700; }
+
+    .pd2 .pd-sec { margin-top: 52px; scroll-margin-top: 88px; }
+    .pd2 .pd-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+    .pd2 .pd-sec-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
+    .pd2 .pd-sec-aside { font-size: 13px; font-weight: 600; color: var(--fg-3); }
+    .pd2 .pd-about { margin-top: 16px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; contain: none; }
+    .pd2 .pd-about p { font-size: 15px; line-height: 1.7; color: var(--fg-2); margin: 0 0 14px; max-width: 72ch; }
+    .pd2 .pd-feat-list { grid-template-columns: 1fr 1fr; gap: 12px 32px; margin: 4px 0 0; padding: 0; }
+    .pd2 .pd-feat-list + p { margin-top: 20px; }
+    .pd2 .pd-feat-list li { padding-left: 26px; font-size: 15px; line-height: 1.45; color: var(--fg-1); }
+    .pd2 .pd-feat-list li[hidden] { display: none; }
+    .pd2 .pd-feat-list li::before { left: 0; top: 2px; width: 16px; height: 16px; border-radius: 0; background: var(--fg-3);
+      -webkit-mask: var(--pd-tick) center / 16px no-repeat; mask: var(--pd-tick) center / 16px no-repeat; }
+    .pd2 .pd-more-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 9px 16px; border-radius: var(--r-pill);
+      border: 1px solid var(--hairline-strong); background: var(--glass-top); color: var(--fg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .pd2 .pd-more-btn::after { content: ""; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--pd-plus) center / 14px no-repeat; mask: var(--pd-plus) center / 14px no-repeat; }
+    @media (hover: hover) and (pointer: fine) { .pd2 .pd-more-btn:hover { border-color: var(--fg-3); } }
+    .pd2 .pd-test-link { margin-top: 18px; }
+
+    .pd2 .pd-revs { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px; margin-top: 22px; align-items: start; }
+    .pd2 .pd-revs.no-sum { grid-template-columns: minmax(0, 1fr); }
+    .pd2 .pd-rev-sum[hidden] { display: none; }
+    .pd2 .pd-sum-score { font-size: 48px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--fg); }
+    .pd2 .pd-sum-stars { display: flex; gap: 3px; margin-top: 10px; }
+    .pd2 .pd-sum-stars .pd-star svg { width: 17px; height: 17px; }
+    .pd2 .pd-sum-n { font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 8px 0 0; }
+    .pd2 .pd-dist { display: grid; gap: 7px; margin-top: 18px; }
+    .pd2 .pd-dist-row { display: grid; grid-template-columns: 10px 1fr 18px; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+    .pd2 .pd-dist-row span:last-child { text-align: right; }
+    .pd2 .pd-dist-bar { height: 6px; border-radius: var(--r-pill); background: var(--hairline); overflow: hidden; }
+    .pd2 .pd-dist-bar i { display: block; height: 100%; border-radius: inherit; background: var(--star); }
+    .pd2 .pd-sum-note { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--fg-2); margin: 16px 0 0; }
+    .pd2 .pd-rev { padding: 22px 0; margin: 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: none; box-shadow: none; contain: none; }
+    .pd2 .pd-rev-list > .pd-rev:first-of-type { border-top: 0; padding-top: 2px; }
+    .pd2 .pd-rev[hidden] { display: none; }
+    .pd2 .pd-rev-head { flex-wrap: nowrap; gap: 12px; }
+    .pd2 .pd-rev-av { width: 36px; height: 36px; flex: none; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      color: var(--fg-3); background: var(--bg-3); border: 1px solid var(--hairline); }
+    .pd2 .pd-rev-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pd2 .pd-rev-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .pd2 .pd-rev-name { font-size: 14px; font-weight: 700; color: var(--fg); overflow-wrap: anywhere; }
+    .pd2 .pd-rev-meta { font-size: 12px; font-weight: 500; color: var(--fg-3); }
+    .pd2 .pd-rev-rate { margin-left: auto; flex: none; display: inline-flex; align-items: center; }
+    .pd2 .pd-rev-body { margin: 12px 0 0 48px; font-size: 15px; line-height: 1.6; color: var(--fg-1); white-space: pre-line; overflow-wrap: anywhere; }
+    .pd2 .pd-rev .rv-reply { margin: 16px 0 0 48px; padding: 2px 0 2px 18px; border-top: 0; border-left: 1px solid var(--hairline-strong); }
+    .pd2 .pd-rev .rv-reply-head { font-size: 13px; color: var(--fg); font-weight: 700; gap: 8px; }
+    .pd2 .pd-rev .rv-reply-head img { width: 24px; height: 24px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: var(--bg-3); border: 1px solid var(--hairline); }
+    .pd2 .pd-rev .rv-reply-head time { font-size: 12px; }
+    .pd2 .pd-rev .rv-reply p { font-size: 14px; line-height: 1.6; color: var(--fg-2); margin: 8px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .pd2 .pd-rev-list .pd-empty { margin: 0; padding: 0; text-align: left; font-size: 15px; color: var(--fg-2); }
+    .pd2 #pdReviews.is-empty .pd-sec-aside { display: none; }
+    .pd2 #pdReviews.is-empty .pd-revs { margin-top: 14px; }
+    html[data-theme="light"] .pd2 .pd-star:not(.on) { color: rgba(0, 0, 0, 0.16); }
+
+    .pd2 .pd-faq { margin: 52px 0 0; max-width: none; content-visibility: visible; contain-intrinsic-size: none; }
+    .pd2 .pd-faq-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 20px; align-items: start; }
+    .pd2 .pd-faq-item { margin: 0; }
+    .pd2 .pd-faq-item[hidden] { display: none; }
+    .pd2 .pd-faq-contact { margin-top: 16px; }
+
+    .pd2 .pd-right { gap: 0; }
+    .pd2 .pd-pitch { padding: 26px; }
+    html:not([data-theme="light"]) .pd2 .pd-pitch { background: rgba(17, 18, 24, 0.74); -webkit-backdrop-filter: blur(13px) saturate(130%); backdrop-filter: blur(13px) saturate(130%); }
+    .pd2 .pd-title { font-size: 30px; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
+    .pd2 .pd-rate { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--fg-2); cursor: pointer; }
+    .pd2 .pd-rate[hidden] { display: none; }
+    .pd2 .pd-rate b { color: var(--fg); font-weight: 700; }
+    .pd2 .pd-rate .pd-rate-n { text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 3px; }
+    .pd2 .pd-rate .pd-rev-stars svg { width: 15px; height: 15px; }
+    .pd2 .pd-sub { font-size: 15px; line-height: 1.55; color: var(--fg-1); margin: 14px 0 0; }
+    .pd2 .pd-sub:empty { display: none; }
+    .pd2 .pd-price-row { justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    .pd2 .pd-price-was[hidden], .pd2 .pd-off[hidden] { display: none; }
+    .pd2 .pd-off { font-size: 12px; font-weight: 800; color: #fff; background: var(--accent-deep); padding: 4px 8px; border-radius: var(--r-ctl); }
+    .pd2 .pd-price-rbx { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--fg-2); }
+    .pd2 .pd-price-rbx[hidden] { display: none; }
+    .pd2 .pd-price-rbx svg { flex: none; }
+    .pd2 .pd-sale-event { margin-top: 10px; }
+    .pd2 .pd-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 18px; padding: 4px; border-radius: var(--r-sm); background: var(--pd-seg-track); border: 1px solid var(--hairline); }
+    .pd2 .pd-seg[hidden] { display: none; }
+    .pd2 .pd-seg-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 9px 12px; border-radius: var(--r-ctl); border: 1px solid transparent;
+      background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s var(--ease), border-color .15s var(--ease); }
+    .pd2 .pd-seg-opt span { font-size: 12px; font-weight: 600; color: var(--fg-3); }
+    .pd2 .pd-seg-opt b { font-size: 15px; font-weight: 800; color: var(--fg-2); }
+    .pd2 .pd-seg-opt.active { background: var(--pd-seg-on); border-color: var(--hairline-strong); }
+    .pd2 .pd-seg-opt.active span { color: var(--fg-2); }
+    .pd2 .pd-seg-opt.active b { color: var(--fg); }
+    .pd2 .pd-seg-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .pd2 .pd-lic-note { font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--fg-3); margin: 9px 0 0; }
+    .pd2 .pd-lic-note[hidden] { display: none; }
+    .pd2 .pd-lic-note a, .pd2 .pd-row-body a, .pd2 .pd-refer-line a { color: var(--fg-2); text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 3px; }
+    .pd2 .pd-lic-label { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fg-2); margin: 18px 0 10px; }
+    .pd2 .pd-cta { margin-top: 18px; align-items: center; }
+    .pd2 .pd-wish { flex: none; width: 46px; height: 46px; margin: 0; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      color: var(--fg-2); background: var(--glass-top); border: 1px solid var(--hairline); }
+    .pd2 .pd-wish.on { color: var(--accent); border-color: rgba(255, 77, 68, 0.5); }
+    .pd2 .pd-wish.on svg { fill: currentColor; }
+    .pd2 .pd-owned { margin-top: 18px; }
+    .pd2 .pd-facts { list-style: none; margin: 22px 0 0; padding: 18px 0 0; border-top: 1px solid var(--hairline); display: flex; gap: 8px; }
+    .pd2 .pd-facts li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 7px; font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--fg-2); overflow-wrap: anywhere; }
+    .pd2 .pd-facts li[hidden] { display: none; }
+    .pd2 .pd-facts svg { color: var(--fg-3); }
+    .pd2 .pd-bundle { margin-top: 18px; }
+    .pd2 .pd-rows { margin-top: 18px; }
+    .pd2 .pd-row { border-bottom: 1px solid var(--hairline); }
+    .pd2 .pd-row:first-child { border-top: 1px solid var(--hairline); }
+    .pd2 .pd-row > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 17px 0; font-size: 15px; font-weight: 700; color: var(--fg); }
+    .pd2 .pd-row > summary::-webkit-details-marker { display: none; }
+    .pd2 .pd-row > summary::after { content: ""; margin-left: auto; flex: none; width: 15px; height: 15px; background: var(--fg-3);
+      -webkit-mask: var(--pd-plus) center / contain no-repeat; mask: var(--pd-plus) center / contain no-repeat; }
+    .pd2 .pd-row[open] > summary::after { -webkit-mask-image: var(--pd-minus); mask-image: var(--pd-minus); }
+    .pd2 .pd-row > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .pd2 .pd-row-body { padding: 0 0 18px; }
+    .pd2 .pd-row-body p { font-size: 14px; line-height: 1.6; color: var(--fg-2); margin: 0; }
+    .pd2 .pd-row-body .pd-tech-row:first-child { padding-top: 0; }
+    .pd2 .pd-row-body .pd-tech-row dd { text-align: right; max-width: 62%; }
+    .pd2 .pd-lic-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 9px; }
+    .pd2 .pd-lic-list li { position: relative; padding-left: 26px; font-size: 14px; line-height: 1.45; color: var(--fg-1); }
+    .pd2 .pd-lic-list li::before { content: ""; position: absolute; left: 0; top: 1px; width: 16px; height: 16px; background: var(--fg-2);
+      -webkit-mask: var(--pd-tick) center / 16px no-repeat; mask: var(--pd-tick) center / 16px no-repeat; }
+    .pd2 .pd-lic-list li.no { color: var(--fg-3); }
+    .pd2 .pd-lic-list li.no::before { background: var(--fg-3); -webkit-mask-image: var(--pd-cross); mask-image: var(--pd-cross); }
+    .pd2 .pd-upd-list:empty { display: none; }
+    .pd2 .pd-upd-h { font-size: 13px; font-weight: 700; color: var(--fg); margin: 16px 0 2px; }
+    .pd2 .pd-upd { padding: 10px 0 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; contain: none; }
+    .pd2 .pd-upd-v { font-size: 14px; }
+    .pd2 .pd-upd-note { font-size: 13px; margin-top: 4px; white-space: pre-line; }
+    .pd2 .pd-upd-note:empty { display: none; }
+    .pd2 .pd-refer-line { display: flex; align-items: center; gap: 9px; margin-top: 18px; font-size: 13px; line-height: 1.45; color: var(--fg-2); }
+    .pd2 .pd-refer-line > svg { flex: none; color: var(--fg-3); }
+    .pd2 .pd-refer-line b { color: var(--fg); }
+    .pd2 .pd-refer-line button { margin-left: auto; flex: none; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--fg); cursor: pointer; white-space: nowrap; }
+
+    .pd2 .pd-related { margin-top: 72px; }
+    .pd2 .pd-related-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+    .pd2 .pd-related-h { margin: 0; }
+    .pd2 .pd-related-all { font-size: 14px; font-weight: 600; color: var(--fg); text-decoration: none; }
+    .pd2 #pdRelated .p-actions { display: none; }
+
+    @media (max-width: 940px) {
+      .pd2 .pd-grid { display: flex; flex-direction: column; gap: 0; align-items: stretch; }
+      .pd2 .pd-gallery, .pd2 .pd-right, .pd2 .pd-sec { min-width: 0; }
+      .pd2 .pd-left { display: contents; }
+      .pd2 .pd-gallery { order: 1; }
+      .pd2 .pd-right { order: 2; margin-top: 24px; position: static; transform: none; }
+      .pd2 #pdOverview { order: 3; }
+      .pd2 #pdReviews { order: 4; }
+      .pd2 #pdFaqWrap { order: 5; }
+      .pd2 .pd-sec { margin-top: 44px; }
+      .pd2 .pd-title { font-size: 26px; }
+    }
+    @media (max-width: 640px) {
+      .pd2 .pd-thumbs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .pd2 .pd-thumbs::-webkit-scrollbar { display: none; }
+      .pd2 .pd-thumb, .pd2 .pd-thumb.is-extra { display: block; flex: 0 0 88px; }
+      .pd2 .pd-thumb-more { display: none; }
+      .pd2 .pd-pitch { padding: 20px; }
+      .pd2 .pd-cta .btn { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
+      .pd2 .pd-feat-list, .pd2 .pd-faq-list { grid-template-columns: 1fr; }
+      .pd2 .pd-revs { grid-template-columns: 1fr; gap: 24px; }
+      .pd2 .pd-rev-body, .pd2 .pd-rev .rv-reply { margin-left: 0; }
+      .pd2 .pd-sec-title, .pd2 .pd-related-h { font-size: 22px; }
+    }
+  </style>
   <!-- ld:start -->
   <script type="application/ld+json" id="ld-product">{"@context":"https://schema.org","@type":"Product","name":"Landmine System","description":"Highly detailed milsim system with anti-personnel & anti-tank options, R6 & R15 animations & more","image":["https://cdn.coldd.dev/media/landmine-system/thumbnails/2373c499-image-2026-03-02-152314790.png"],"sku":"landmine-system","category":"Scripts & UI","brand":{"@type":"Brand","name":"coldd Development"},"offers":{"@type":"Offer","url":"https://coldd.dev/product/landmine-system","price":"5.99","priceCurrency":"USD","availability":"https://schema.org/InStock","itemCondition":"https://schema.org/NewCondition","seller":{"@type":"Organization","name":"coldd Development"}}}</script>
   <script type="application/ld+json" id="ld-crumbs">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://coldd.dev/"},{"@type":"ListItem","position":2,"name":"Roblox","item":"https://coldd.dev/shop"},{"@type":"ListItem","position":3,"name":"Scripts & UI","item":"https://coldd.dev/shop/scripts-ui/"},{"@type":"ListItem","position":4,"name":"Landmine System","item":"https://coldd.dev/product/landmine-system"}]}</script>
@@ -164,55 +353,61 @@
   </div>
 
   <main class="page product-page" id="view-product" hidden>
-    <div class="pd">
+    <div class="pd pd2">
       <nav class="pd-crumb" id="pdCrumb" aria-label="Breadcrumb"><a href="/">Home</a><span>›</span><a href="/shop">Roblox</a><span>›</span><a href="/shop/scripts-ui/">Scripts &amp; UI</a><span>›</span><span class="pd-crumb-cur">Landmine System</span></nav>
-      <div class="pd-head">
-        <h1 class="pd-title" id="pdTitle">Landmine System</h1>
-        <p class="pd-sub" id="pdSub">Highly detailed milsim system with anti-personnel &amp; anti-tank options, R6 &amp; R15 animations &amp; more</p>
-      </div>
       <div class="pd-grid">
         <div class="pd-left">
           <div class="pd-gallery">
-            <div class="pd-main"><span class="pd-sale" id="pdSale" hidden>Sale</span><img id="pdImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" decoding="async" />
+            <div class="pd-main" id="pdMain"><img id="pdImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" decoding="async" />
+              <div class="pd-main-video" id="pdVideo" hidden><iframe id="pdVideoFrame" title="Video demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
               <button class="pd-img-nav pd-img-prev" id="pdImgPrev" type="button" aria-label="Previous image" hidden></button>
               <button class="pd-img-nav pd-img-next" id="pdImgNext" type="button" aria-label="Next image" hidden></button>
+              <span class="pd-count" id="pdCount" hidden></span>
             </div>
             <div class="pd-thumbs" id="pdThumbs"></div>
           </div>
-          <div class="pd-video" id="pdVideo" hidden>
-            <div class="pd-embed"><iframe id="pdVideoFrame" src="" title="Video demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
-          </div>
-          <div class="pd-tabs" id="pdTabs" role="tablist">
-            <button class="pd-tab active" type="button" data-tab="overview">Overview</button>
-            <button class="pd-tab" type="button" data-tab="updates" id="pdTabUpdates" hidden>Updates <span class="pd-tab-n" id="pdUpdCount"></span></button>
-            <button class="pd-tab" type="button" data-tab="reviews" id="pdTabReviews">Reviews <span class="pd-tab-n" id="pdRevCount"></span></button>
-          </div>
-          <div class="pd-panelbox">
-            <section class="pd-tabpane" data-pane="overview" id="pdPaneOverview">
-              <div class="pd-hi">
-                <span class="pd-hi-ic"><svg class="msym" viewBox="0 -960 960 960" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="m422-232 207-248H469l29-227-185 267h139l-30 208ZM320-80l40-280H160l360-520h80l-40 320h240L400-80h-80Zm151-390Z"/></svg></span>
-                <div class="pd-hi-tx"><h4>Instant delivery</h4><p>Get files immediately after your purchase.</p></div>
-              </div>
-              <div class="pd-about" id="pdAbout"></div>
-            </section>
-            <section class="pd-tabpane" data-pane="updates" id="pdPaneUpdates" hidden></section>
-            <section class="pd-tabpane" data-pane="reviews" id="pdPaneReviews" hidden></section>
-          </div>
+          <section class="pd-sec" id="pdOverview">
+            <h2 class="pd-sec-title" id="pdAboutTitle">What's included</h2>
+            <div class="pd-about" id="pdAbout"></div>
+          </section>
+          <section class="pd-sec" id="pdReviews">
+            <div class="pd-sec-head"><h2 class="pd-sec-title">Reviews</h2><span class="pd-sec-aside">Newest first</span></div>
+            <div class="pd-revs" id="pdRevWrap">
+              <div class="pd-rev-sum" id="pdRevSum" hidden></div>
+              <div class="pd-rev-list" id="pdPaneReviews"></div>
+            </div>
+          </section>
+          <section class="pd-sec pd-faq" id="pdFaqWrap">
+            <h2 class="pd-sec-title">Questions</h2>
+            <div class="pd-faq-list" id="pdFaqList"></div>
+            <p class="pd-faq-contact">Still have questions? Contact us at <a href="mailto:support@coldd.dev">support@coldd.dev</a> or using our <a href="/contact">Contact Form</a></p>
+          </section>
         </div>
         <aside class="pd-right">
-          <div class="pd-buycard">
+          <div class="pd-buycard pd-pitch">
+            <h1 class="pd-title" id="pdTitle">Landmine System</h1>
+            <button class="pd-rate" id="pdRate" type="button" data-goto-reviews hidden></button>
+            <p class="pd-sub" id="pdSub">Highly detailed milsim system with anti-personnel &amp; anti-tank options, R6 &amp; R15 animations &amp; more</p>
             <div class="pd-price-row">
-              <div class="pd-price-main"><span class="pd-price" id="pdPrice"></span><span class="pd-price-was" id="pdPriceWas" hidden></span></div>
-              <div class="pd-price-rbx" id="pdPriceRbx"></div>
+              <span class="pd-price" id="pdPrice"></span><span class="pd-price-was" id="pdPriceWas" hidden></span><span class="pd-off" id="pdOff" hidden></span>
             </div>
-            <p class="pd-price-note" id="pdPriceNote">USD pricing is up to 50% cheaper than Robux!</p>
+            <p class="pd-price-rbx" id="pdPriceRbx" hidden></p>
             <p class="pd-sale-event" id="pdSaleEvent" hidden></p>
+            <div class="pd-seg" id="pdLicence" role="radiogroup" aria-label="License" hidden>
+              <button class="pd-seg-opt active" type="button" data-lic="standard" role="radio" aria-checked="true"><span>Standard</span><b data-licprice="standard"></b></button>
+              <button class="pd-seg-opt" type="button" data-lic="resell" id="pdLicResell" role="radio" aria-checked="false"><span>Resell license</span><b data-licprice="resell"></b></button>
+            </div>
+            <p class="pd-lic-note" id="pdLicNote" hidden><span id="pdLicNoteTx">Use and monetize in your own games and projects.</span> <a href="#pdRowLicence" id="pdLicWhat">What's allowed</a></p>
+            <div class="pd-addons" id="pdAddons" hidden>
+              <span class="pd-lic-label">Add-ons</span>
+              <div class="pm-licence pd-addon-list" id="pdAddonList"></div>
+            </div>
             <div class="pd-buy" id="pdBuy">
               <div class="pd-cta">
                 <button class="btn btn-primary" id="pdBuyBtn" type="button">Buy now</button>
                 <button class="btn btn-tinted" id="pdAddBtn" type="button">Add to cart</button>
+                <button class="pd-wish" id="pdWish" type="button" aria-label="Add to wishlist" title="Add to wishlist" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></button>
               </div>
-              <button class="pd-wish" id="pdWish" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg><span id="pdWishTx">Add to wishlist</span></button>
             </div>
             <div class="pd-owned" id="pdOwned" hidden>
               <div class="pd-owned-badge">You own this product</div>
@@ -222,53 +417,52 @@
               </div>
               <button class="btn btn-ghost pd-upgrade" id="pdUpgrade" type="button" hidden>Upgrade to resell license</button>
             </div>
-            <span class="pd-lic-label" id="pdLicLabel">License</span>
-            <div class="pm-licence pd-licence" id="pdLicence">
-              <button class="pm-lic active" type="button" data-lic="standard">
-                <span class="pm-lic-radio"></span>
-                <span class="pm-lic-text"><span class="pm-lic-name">Standard usage</span><span class="pm-lic-note">Use and monetize in your own games and projects</span></span>
-                <span class="pm-lic-price" data-licprice="standard"></span>
-              </button>
-              <button class="pm-lic" type="button" data-lic="resell" id="pdLicResell" hidden>
-                <span class="pm-lic-radio"></span>
-                <span class="pm-lic-text"><span class="pm-lic-name">Resell license</span><span class="pm-lic-note">Resell in your own store</span></span>
-                <span class="pm-lic-price" data-licprice="resell"></span>
-              </button>
-            </div>
-            <!-- Per-product add-ons (Setup Service, Thumbnail Access, ...). Filled by app.js from
-                 the product's own add-on list; stays hidden for products that have none. -->
-            <div class="pd-addons" id="pdAddons" hidden>
-              <span class="pd-lic-label">Add-ons</span>
-              <div class="pm-licence pd-addon-list" id="pdAddonList"></div>
-            </div>
+            <ul class="pd-facts">
+              <li><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Instant download</span></li>
+              <li><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4.5V8h3.5M4 13a8 8 0 0 0 14.6 4.5M20 19.5V16h-3.5"/></svg><span>Free updates</span></li>
+              <li id="pdFactFile" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span id="pdFactFileTx"></span></li>
+            </ul>
           </div>
-          <!-- Curated bundles this product is part of, in the sidebar under the buy card. Filled by app.js. -->
           <section class="pd-bundle" id="pdBundleWrap" hidden>
             <h2 class="pd-bundle-h">Bundle and save</h2>
             <div class="pd-bundle-list" id="pdBundleList"></div>
           </section>
-          <div class="pd-block pd-tech">
-            <h3 class="pd-sec-h">Technical information</h3>
-            <dl class="pd-tech-list" id="pdTechList"></dl>
+          <div class="pd-rows">
+            <details class="pd-row" id="pdRowDetails">
+              <summary>Details</summary>
+              <div class="pd-row-body"><dl class="pd-tech-list" id="pdTechList"></dl></div>
+            </details>
+            <details class="pd-row" id="pdRowLicence">
+              <summary>License and what you can do with it</summary>
+              <div class="pd-row-body">
+                <ul class="pd-lic-list">
+                  <li>Use it in as many of your own games and projects as you like</li>
+                  <li>Publish and monetize it, including commercial games</li>
+                  <li>Edit or modify any part of it</li>
+                  <li>Teammates can use it inside the game you bought it for</li>
+                  <li class="no">Resell, share or leak the files</li>
+                </ul>
+                <p>Credit is not required, although it is appreciated. <span id="pdLicResellTx" hidden>To sell it in your own store, choose the resell license.</span> <a href="/resell-license">Resell Licence Terms</a></p>
+              </div>
+            </details>
+            <details class="pd-row" id="pdRowUpdates">
+              <summary>Updates and support</summary>
+              <div class="pd-row-body">
+                <p>Support is always free, and any updates we publish for this product are free for all buyers. Open a ticket in our <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a> or email <a href="mailto:support@coldd.dev">support@coldd.dev</a>. We aim to reply within 2 business days.</p>
+                <div class="pd-upd-list" id="pdPaneUpdates"></div>
+              </div>
+            </details>
           </div>
-          <div class="pd-refer">
-            <h3 class="pd-refer-h">Refer this product</h3>
-            <p class="pd-refer-p">Refer a friend to this product and <strong id="pdReferEarn"></strong> for each purchase.</p>
-            <div class="pd-refer-btns">
-              <button class="btn btn-primary" id="pdReferCopy" type="button">Copy Referral Link</button>
-              <button class="btn btn-ghost" id="pdReferLearn" type="button">Learn More</button>
-            </div>
+          <div class="pd-refer-line">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+            <span>Earn up to <b id="pdReferEarn"></b> per USD sale with your <a href="/dashboard?panel=referrals">referral link</a>.</span>
+            <button type="button" id="pdReferCopy">Copy link</button>
           </div>
         </aside>
       </div>
       <section class="pd-related" id="pdRelatedWrap">
-        <h2 class="pd-related-h">Related products</h2>
+        <div class="pd-related-head"><h2 class="pd-related-h">Related products</h2><a class="pd-related-all" id="pdRelatedAll" href="/shop">See all</a></div>
         <div class="product-grid featured-grid" id="pdRelated"></div>
-      </section>
-      <section class="pd-faq" id="pdFaqWrap">
-        <h2 class="pd-faq-h">Frequently asked questions</h2>
-        <div class="pd-faq-list" id="pdFaqList"></div>
-        <p class="pd-faq-contact">Still have questions? Contact us at <a href="mailto:support@coldd.dev">support@coldd.dev</a> or using our <a href="/contact">Contact Form</a></p>
       </section>
     </div>
   </main>
@@ -440,7 +634,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261213cmp"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261213prr" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261213pdl" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
