@@ -3187,7 +3187,16 @@
         var pdBuy = $('pdBuy'), pdOwned = $('pdOwned'), pdUpgrade = $('pdUpgrade');
         var pdTabUpdates = $('pdTabUpdates'), pdUpdCount = $('pdUpdCount'), pdRevCount = $('pdRevCount');
         var pdPaneUpdates = $('pdPaneUpdates'), pdPaneReviews = $('pdPaneReviews');
-        var licBtns = pv.querySelectorAll('#pdLicence .pm-lic');
+        var pdMain = $('pdMain'), pdCount = $('pdCount'), pdOff = $('pdOff'), pdRate = $('pdRate');
+        var pdLicNote = $('pdLicNote'), pdLicNoteTx = $('pdLicNoteTx'), pdLicResellTx = $('pdLicResellTx');
+        var pdFactFile = $('pdFactFile'), pdFactFileTx = $('pdFactFileTx');
+        var pdRevSum = $('pdRevSum'), pdRevWrap = $('pdRevWrap'), pdAboutTitle = $('pdAboutTitle'), pdRelatedAll = $('pdRelatedAll');
+        var RBX_ICON = '<svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true"><g transform="translate(0,-20)"><path d="M15.6,25.1c0.9,0.5,1.4,1.5,1.4,2.5v4.8c0,1-0.5,2-1.4,2.5l-4.1,2.4c-0.9,0.5-2,0.5-2.9,0l-4.1-2.4c-1-0.5-1.5-1.5-1.5-2.5v-4.8c0-1,0.6-2,1.4-2.5l4.1-2.4c0.9-0.5,2-0.5,2.9,0L15.6,25.1z M9,23.6L5,26c-0.6,0.3-1,1-1,1.6v4.7C4,33,4.4,33.7,5,34l4,2.4c0.6,0.3,1.3,0.3,1.9,0L15,34c0.6-0.3,1-1,1-1.7v-4.7c0-0.6-0.4-1.3-1-1.6l-4-2.4C10.4,23.3,9.6,23.3,9,23.6L9,23.6z M11,24.8l3,1.7c0.6,0.4,1,1.1,1,1.8v3.3c0,0.8-0.4,1.4-1,1.8l-3,1.8c-0.6,0.4-1.4,0.4-2.1,0L6,33.5c-0.6-0.4-1-1.1-1-1.8v-3.4c0-0.7,0.4-1.4,1-1.8l3-1.7C9.6,24.5,10.4,24.5,11,24.8L11,24.8z M8,32h4v-4H8V32z"/></g></svg>';
+        var USER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
+        var PLAY_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+        var REV_SHOW = 6, FAQ_SHOW = 6, FEAT_SHOW = 12, THUMB_SHOW = 8;
+        var curVideo = '', curVideoPlay = '';
+        var licBtns = pv.querySelectorAll('#pdLicence [data-lic]');
         var licPriceEls = pv.querySelectorAll('#pdLicence [data-licprice]');
         var cur = null;
         var curGallery = [];
@@ -3220,7 +3229,7 @@
         }
         function sortReviews(list) {
           return list.slice().sort(function (a, b) {
-            return (revRank(b) - revRank(a)) || ((new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0));
+            return ((new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0)) || (revRank(b) - revRank(a));
           });
         }
         function reviewsFor(p) {
@@ -3233,20 +3242,58 @@
           st.textContent = '.rv-reply { border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 12px; } .review .rv-reply { margin-top: 0; padding-top: 13px; } .rv-reply-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--fg-2); } .rv-reply-head img { width: 16px; height: 16px; object-fit: contain; flex: none; } .rv-reply-head time { font-weight: 500; color: var(--fg-3); } .rv-reply-head time::before { content: "·"; margin-right: 7px; } .rv-reply p, .review .rv-reply p, .pd-rev .rv-reply p { font-size: 13.5px; line-height: 1.55; color: var(--fg-2); margin: 6px 0 0; flex: none; }';
           document.head.appendChild(st);
         }
+        function revAvatar(r) {
+          var u = r.avatar && /^https:\/\/[^\s"'<>()]+$/.test(r.avatar) ? r.avatar : '';
+          return '<span class="pd-rev-av">' + (u ? '<img src="' + esc(u) + '" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" />' : USER_ICON) + '</span>';
+        }
         function renderReviewListHtml(list) {
           if (list.some(function (r) { return r.reply; })) replyCss();
-          return list.length ? list.map(function (r) {
+          var cut = list.length > REV_SHOW + 2 ? REV_SHOW : list.length;
+          return list.length ? list.map(function (r, i) {
             var reply = r.reply ? '<div class="rv-reply"><div class="rv-reply-head"><img src="/logo.png" alt="" width="16" height="16" loading="lazy" /><span>Reply from coldd</span>' +
               (r.reply.date ? '<time>' + esc(fmtRevDate(r.reply.date)) + '</time>' : '') + '</div><p>' + esc(r.reply.text) + '</p></div>' : '';
             var rating = r.stars > 0 ? '<span class="pd-rev-stars">' + starRow(r.stars) + '</span>'
               : r.recommended != null ? '<span class="rv-thumb ' + (r.recommended ? 'up' : 'down') + '">' + window.msym(r.recommended ? 'thumb_up' : 'thumb_down', 14) + (r.recommended ? 'Recommends this' : 'Doesn\'t recommend this') + '</span>' : '';
             var plat = window.__reviewPlatform ? window.__reviewPlatform(r.source) : '';
-            return '<div class="pd-rev"><div class="pd-rev-head"><span class="pd-rev-name">' + esc(r.user) + '</span>' +
-              (rating ? '<span class="pd-rev-dot">·</span>' + rating : '') +
-              '<span class="pd-rev-dot">·</span><span class="pd-rev-meta">' + esc(fmtRevDate(r.date)) + '</span></div>' +
-              (window.__reviewText(r) ? '<p class="pd-rev-body">' + esc(window.__reviewText(r)) + '</p>' : '') +
-              (plat ? '<p class="pd-rev-src">Originally reviewed on ' + esc(plat) + '</p>' : '') + reply + '</div>';
-          }).join('') : '<p class="pd-empty">No reviews yet. Be the first to review this product.</p>';
+            return '<div class="pd-rev"' + (i >= cut ? ' hidden' : '') + '><div class="pd-rev-head">' + revAvatar(r) +
+              '<div class="pd-rev-who"><span class="pd-rev-name">' + esc(r.user) + '</span>' +
+              '<span class="pd-rev-meta">' + esc(fmtRevDate(r.date)) + (plat ? ' · on ' + esc(plat) : '') + '</span></div>' +
+              (rating ? '<span class="pd-rev-rate">' + rating + '</span>' : '') + '</div>' +
+              (window.__reviewText(r) ? '<p class="pd-rev-body">' + esc(window.__reviewText(r)) + '</p>' : '') + reply + '</div>';
+          }).join('') + (list.length > cut ? '<button type="button" class="pd-more-btn" data-pd-more="rev">Show all ' + list.length + ' reviews</button>' : '')
+            : '<p class="pd-empty">No reviews yet. Be the first to review this product.</p>';
+        }
+        function renderRevSummary(list) {
+          if (!pdRevSum) return;
+          var rated = list.filter(function (r) { return r.stars > 0; });
+          var thumbsUp = list.filter(function (r) { return !(r.stars > 0) && r.recommended === true; }).length;
+          var on = rated.length > 0 || thumbsUp > 0;
+          pdRevSum.hidden = !on;
+          if (pdRevWrap) pdRevWrap.classList.toggle('no-sum', !on);
+          if (!on) { pdRevSum.innerHTML = ''; return; }
+          var html = '';
+          if (rated.length) {
+            var avg = rated.reduce(function (s, r) { return s + r.stars; }, 0) / rated.length;
+            html += '<div class="pd-sum-score">' + avg.toFixed(1) + '</div><div class="pd-sum-stars">' + starRow(Math.round(avg)) + '</div>' +
+              '<p class="pd-sum-n">' + rated.length + ' rating' + (rated.length === 1 ? '' : 's') + '</p><div class="pd-dist">' +
+              [5, 4, 3, 2, 1].map(function (n) {
+                var c = rated.filter(function (r) { return Math.round(r.stars) === n; }).length;
+                return '<div class="pd-dist-row"><span>' + n + '</span><span class="pd-dist-bar"><i style="width:' + Math.round(c / rated.length * 100) + '%"></i></span><span>' + c + '</span></div>';
+              }).join('') + '</div>';
+          }
+          if (thumbsUp) html += '<p class="pd-sum-note">' + window.msym('thumb_up', 14) + thumbsUp + (thumbsUp === 1 ? ' buyer recommends' : ' buyers recommend') + ' this</p>';
+          pdRevSum.innerHTML = html;
+        }
+        function renderRate(list) {
+          var revSec = $('pdReviews');
+          if (revSec) revSec.classList.toggle('is-empty', !list.length);
+          if (!pdRate) return;
+          var rated = list.filter(function (r) { return r.stars > 0; });
+          pdRate.hidden = !list.length;
+          if (!list.length) { pdRate.innerHTML = ''; return; }
+          var avg = rated.length ? rated.reduce(function (s, r) { return s + r.stars; }, 0) / rated.length : 0;
+          pdRate.innerHTML = (rated.length ? '<span class="pd-rev-stars">' + starRow(Math.round(avg)) + '</span><b>' + avg.toFixed(1) + '</b>' : '') +
+            '<span class="pd-rate-n">' + list.length + ' review' + (list.length === 1 ? '' : 's') + '</span>';
         }
         function renderReviewFormHtml(existing) {
           var stars = existing ? existing.stars : 0;
@@ -3282,17 +3329,18 @@
         function refetchReviewsAndRender(slug) {
           if (!window.coldSupabase || !pdPaneReviews) return Promise.resolve();
           return window.coldSupabase.from('reviews')
-            .select('id, stars, text, created_at, reply, reply_at, user_name, source, recommended, products!inner(slug)')
+            .select('id, stars, text, created_at, reply, reply_at, user_name, avatar_url, source, recommended, products!inner(slug)')
             .eq('status', 'approved').eq('products.slug', slug)
             .order('created_at', { ascending: false }).limit(500)
             .then(function (res) {
               var rows = res && res.data || [];
               var list = sortReviews(rows.map(function (row) {
-                return { user: row.user_name || 'user', stars: row.stars, text: row.text, date: row.created_at,
+                return { user: row.user_name || 'user', avatar: row.avatar_url || null, stars: row.stars, text: row.text, date: row.created_at,
                   source: row.source || 'Website', recommended: row.recommended == null ? null : !!row.recommended,
                   reply: row.reply ? { text: row.reply, date: row.reply_at } : null };
               }));
               if (pdRevCount) pdRevCount.textContent = '(' + list.length + ')';
+              renderRevSummary(list); renderRate(list);
               var listWrap = pdPaneReviews.querySelector('#pdRevForm');
               var html = renderReviewListHtml(list);
               if (listWrap) {
@@ -3385,7 +3433,22 @@
           return list;
         }
 
+        function hideVideo() {
+          if (pdMain) pdMain.classList.remove('is-video');
+          if (pdVideo) pdVideo.hidden = true;
+          if (pdVideoFrame && pdVideoFrame.getAttribute('src') && pdVideoFrame.getAttribute('src') !== 'about:blank') pdVideoFrame.src = 'about:blank';
+        }
+        function showVideo() {
+          if (!curVideoPlay || !pdVideo) return;
+          if (pdMain) pdMain.classList.add('is-video');
+          pdVideo.hidden = false;
+          if (pdVideoFrame && pdVideoFrame.getAttribute('src') !== curVideoPlay) pdVideoFrame.src = curVideoPlay;
+          pdThumbs && pdThumbs.querySelectorAll('.pd-thumb').forEach(function (t) { t.classList.toggle('active', t.hasAttribute('data-video')); });
+          if (pdImgPrev) pdImgPrev.hidden = curGallery.length < 2;
+          if (pdImgNext) pdImgNext.hidden = curGallery.length < 2;
+        }
         function setMain(src) {
+          hideVideo();
           if (pdImg) {
             if (window.__gifvSetImg) window.__gifvSetImg(pdImg, src || ''); else pdImg.src = src || '';
             pdImg.alt = cur && cur.title ? cur.title : '';
@@ -3398,6 +3461,7 @@
           var multi = curGallery.length > 1;
           if (pdImgPrev) pdImgPrev.hidden = !multi;
           if (pdImgNext) pdImgNext.hidden = !multi;
+          if (pdCount) { pdCount.hidden = !multi; pdCount.textContent = multi ? (curIdx + 1) + ' / ' + curGallery.length : ''; }
         }
         function stepMain(dir) {
           if (curGallery.length < 2) return;
@@ -3425,8 +3489,17 @@
             if (!isFree && !isResell && cur.was > cur.priceNum) { pdPriceWas.textContent = fiat(cur.was); pdPriceWas.hidden = false; }
             else pdPriceWas.hidden = true;
           }
+          if (pdOff) {
+            var offOn = !isFree && !isResell && cur.was > cur.priceNum;
+            pdOff.hidden = !offOn;
+            pdOff.textContent = offOn ? Math.round((1 - cur.priceNum / cur.was) * 100) + '% off' : '';
+          }
           var rbxOverride = isResell ? (cur.resellRobuxPrice > 0 ? cur.resellRobuxPrice : 0) : (cur.robuxPrice > 0 ? cur.robuxPrice : 0);
-          if (pdPriceRbx) { pdPriceRbx.textContent = rbxOverride > 0 ? robuxRaw(rbxOverride) : robux(base); pdPriceRbx.hidden = isFree || isResell || !!cur.robuxDisabled; }
+          if (pdPriceRbx) {
+            var rbxTx = String(rbxOverride > 0 ? robuxRaw(rbxOverride) : robux(base)).replace(/^R\$\s*/, '');
+            pdPriceRbx.innerHTML = 'or ' + RBX_ICON + ' ' + esc(rbxTx) + ' with Robux';
+            pdPriceRbx.hidden = isFree || isResell || !!cur.robuxDisabled;
+          }
           if (pdPriceNote) pdPriceNote.hidden = isFree || isResell || !!cur.robuxDisabled;
           if (pdSale) pdSale.hidden = !(cur.was > cur.priceNum);
           if (pdSaleEvent) {
@@ -3445,7 +3518,7 @@
             var pp = isResellOpt ? resellUsd : cur.priceNum;
             el.textContent = (cur.robuxDisabled || isResellOpt) ? fiat(pp) : (window.__money ? window.__money(pp) : fiat(pp));
           });
-          if (pdReferEarn) pdReferEarn.textContent = 'earn up to $' + (Math.round(cur.priceNum * 0.2 * 100) / 100).toFixed(2) + ' USD on USD purchases';
+          if (pdReferEarn) pdReferEarn.textContent = '$' + (Math.round(cur.priceNum * 0.2 * 100) / 100).toFixed(2);
           renderAddonsBlock();
         }
         var pdAddons = $('pdAddons'), pdAddonList = $('pdAddonList');
@@ -3538,7 +3611,12 @@
         function setLic(lic) {
           if (!cur) return;
           cur.licence = lic;
-          licBtns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-lic') === lic); });
+          licBtns.forEach(function (b) {
+            var on = b.getAttribute('data-lic') === lic;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+          if (pdLicNoteTx) pdLicNoteTx.textContent = lic === 'resell' ? 'Resell it in your own store.' : 'Use and monetize in your own games and projects.';
           refreshPrice();
         }
         licBtns.forEach(function (b) { b.addEventListener('click', function () { setLic(b.getAttribute('data-lic')); }); });
@@ -3596,16 +3674,29 @@
           }).catch(function () {});
         }
 
-        var curTab = 'overview';
-        function showTab(t) {
-          curTab = t;
-          pv.querySelectorAll('.pd-tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === t); });
-          pv.querySelectorAll('.pd-tabpane').forEach(function (s) { s.hidden = s.getAttribute('data-pane') !== t; });
-        }
-        pv.querySelectorAll('.pd-tab').forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); }); });
+        pv.addEventListener('click', function (e) {
+          var more = e.target.closest && e.target.closest('[data-pd-more]');
+          if (more) {
+            var kind = more.getAttribute('data-pd-more');
+            var box = kind === 'rev' ? pdPaneReviews : kind === 'faq' ? pdFaqList : pdAbout;
+            if (box) box.querySelectorAll(kind === 'rev' ? '.pd-rev[hidden]' : kind === 'faq' ? '.pd-faq-item[hidden]' : 'li[hidden], [data-pd-hid]').forEach(function (x) { x.hidden = false; });
+            more.remove();
+            return;
+          }
+          var what = e.target.closest && e.target.closest('#pdLicWhat');
+          if (what) {
+            e.preventDefault();
+            var row = $('pdRowLicence');
+            if (row) { row.open = true; row.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+          }
+        });
+        pv.querySelectorAll('.pd-row').forEach(function (r) { r.addEventListener('toggle', function () { fitStickySidebar(); }); });
+        pv.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t.tagName === 'IMG' && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('pd-rev-av')) t.parentNode.innerHTML = USER_ICON;
+        }, true);
 
         function goToReviews(compose) {
-          showTab('reviews');
           var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
           var stop = false;
@@ -3619,7 +3710,7 @@
           var deadline = Date.now() + 2000, first = true;
           (function settle() {
             if (stop) return;
-            var box = pv.querySelector('.pd-panelbox') || $('pdPaneReviews');
+            var box = $('pdReviews') || $('pdPaneReviews');
             if (box) {
               box.scrollIntoView({ block: 'start', behavior: (first && !reduce) ? 'smooth' : 'auto' });
               first = false;
@@ -3644,6 +3735,9 @@
           if (!cur || !pdWish) return;
           var on = lsGet(WISH).indexOf(cur.id) >= 0;
           pdWish.classList.toggle('on', on);
+          pdWish.setAttribute('aria-pressed', on ? 'true' : 'false');
+          pdWish.setAttribute('aria-label', on ? 'In your wishlist' : 'Add to wishlist');
+          pdWish.title = on ? 'In your wishlist' : 'Add to wishlist';
           if (pdWishTx) pdWishTx.textContent = on ? 'In your wishlist' : 'Add to wishlist';
         }
         function syncOwned() {
@@ -3742,76 +3836,108 @@
             if (fromHere && history.length > 1) history.back(); else location.href = backHref;
           });
 
-          if (pdTitle) pdTitle.innerHTML = esc(p.title) + ' <span class="pd-ver">' + esc(version) + '</span>';
+          if (pdTitle) pdTitle.textContent = p.title;
           if (pdSub) pdSub.textContent = p.desc || '';
 
           var g = gallery(p);
           curGallery = g;
+          curIdx = 0;
+          var pdVideoUrl = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com|player\.vimeo\.com)\//.test(p.video || '') ? p.video : '';
+          var ytId = (pdVideoUrl.match(/youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})/) || [])[1] || '';
+          curVideo = pdVideoUrl;
+          curVideoPlay = pdVideoUrl ? pdVideoUrl + (pdVideoUrl.indexOf('?') >= 0 ? '&' : '?') + 'autoplay=1' : '';
+          var media = g.map(function (src) { return { src: src }; });
+          if (pdVideoUrl) media.splice(g.length ? 1 : 0, 0, { video: true, src: ytId ? 'https://i.ytimg.com/vi/' + ytId + '/mqdefault.jpg' : '' });
           if (pdThumbs) {
             pdThumbs.innerHTML = '';
-            if (g.length > 1) g.forEach(function (src) {
-              var t = document.createElement('button'); t.type = 'button'; t.className = 'pd-thumb';
-              t.setAttribute('data-src', src); t.setAttribute('aria-label', 'View image');
-              t.style.backgroundImage = "url('" + src + "')";
-              t.addEventListener('click', function () { setMain(src); });
+            if (media.length > 1) media.forEach(function (m, i) {
+              var t = document.createElement('button'); t.type = 'button';
+              t.className = 'pd-thumb' + (m.video ? ' is-video' : '') + (i >= THUMB_SHOW ? ' is-extra' : '');
+              if (m.video) {
+                t.setAttribute('data-video', '1'); t.setAttribute('aria-label', 'Play video');
+                t.innerHTML = '<span class="pd-thumb-play">' + PLAY_ICON + '</span><span class="pd-thumb-tag">Video</span>';
+              } else {
+                t.setAttribute('data-src', m.src); t.setAttribute('aria-label', 'View image');
+              }
+              if (m.src) t.style.backgroundImage = "url('" + m.src + "')";
+              var more = i === THUMB_SHOW - 1 && media.length > THUMB_SHOW;
+              if (more) t.insertAdjacentHTML('beforeend', '<span class="pd-thumb-more">+' + (media.length - THUMB_SHOW + 1) + '</span>');
+              t.addEventListener('click', function () {
+                if (m.video) { showVideo(); return; }
+                setMain(m.src);
+                if (more && pdMain && matchMedia('(min-width: 641px)').matches) pdMain.click();
+              });
               pdThumbs.appendChild(t);
             });
           }
           setMain(g[0] || '');
-          var pdVideoUrl = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com|player\.vimeo\.com)\//.test(p.video || '') ? p.video : '';
-          if (pdVideo) pdVideo.hidden = !pdVideoUrl;
-          if (pdVideoFrame) pdVideoFrame.src = pdVideoUrl;
 
+          if (pdLicence) pdLicence.hidden = !p.resell;
+          if (pdLicNote) pdLicNote.hidden = !p.resell;
           if (pdLicResell) pdLicResell.hidden = !p.resell;
-          if (pdLicLabel) pdLicLabel.style.display = '';
-          licBtns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-lic') === 'standard'); });
-          cur.licence = 'standard';
-          refreshPrice();
+          if (pdLicResellTx) pdLicResellTx.hidden = !p.resell;
+          setLic('standard');
 
+          if (pdAboutTitle) {
+            var kindWord = /\bsystem\b/i.test(p.title) ? 'system' : /\b(pack|packs|bundle|kit|collection)\b|\d+\s*\+/i.test(p.title) ? 'pack'
+              : /game templates/i.test(p.cat || '') ? 'game' : /^maps$/i.test(p.cat || '') ? 'map' : '';
+            pdAboutTitle.textContent = kindWord ? 'What’s in the ' + kindWord : 'What’s included';
+          }
           if (pdAbout) {
-            pdAbout.innerHTML = '<h4>Product Features</h4>' + (p.longDesc && p.longDesc.trim()
+            pdAbout.innerHTML = (p.longDesc && p.longDesc.trim()
               ? formatLongDesc(p.longDesc)
               : ('<p>' + esc(p.desc || '') + ' Every coldd release ships with clean, well documented files and free lifetime updates. If you get stuck, our team is one message away.</p>' +
                  '<ul class="pd-feat-list">' + FEATURES.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>')) + testLinkHtml(p);
+            var feats = pdAbout.querySelectorAll('.pd-feat-list li');
+            if (feats.length > FEAT_SHOW + 2) {
+              for (var fi = FEAT_SHOW; fi < feats.length; fi++) feats[fi].hidden = true;
+              var lastList = feats[FEAT_SHOW - 1].parentNode;
+              var sib = lastList.nextElementSibling, pend = [];
+              while (sib) {
+                if (sib.tagName === 'UL') { pend.forEach(function (x) { x.hidden = true; x.setAttribute('data-pd-hid', ''); }); pend = []; }
+                else if (!sib.classList.contains('pd-test-link')) pend.push(sib);
+                sib = sib.nextElementSibling;
+              }
+              lastList.insertAdjacentHTML('afterend', '<button type="button" class="pd-more-btn" data-pd-more="feat">Show all ' + feats.length + ' features</button>');
+            }
+          }
+          var tech = p.tech || {};
+          if (pdFactFile) {
+            var fileTx = [tech.format, tech.size].filter(Boolean).join(' · ');
+            pdFactFile.hidden = !fileTx;
+            if (pdFactFileTx) pdFactFileTx.textContent = fileTx;
           }
           if (pdTechList) {
-            var techRows = techFor(p);
-            pdTechList.innerHTML = techRows.map(function (r) { return '<div class="pd-tech-row"><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('');
-            if (pdTechWrap) pdTechWrap.hidden = techRows.length === 0;
+            var techRows = [];
+            if (p.cat) techRows.push(['Category', p.cat]);
+            if (p.subcat) techRows.push(['Type', p.subcat.split(',').filter(Boolean).map(function (s) { return window.__subcatLabel ? window.__subcatLabel(p.cat, s) : humanize(s); }).filter(function (s, k, a) { return s && a.indexOf(s) === k; }).join(', ')]);
+            techFor(p).forEach(function (r) { techRows.push(r); });
+            if (ups.length) techRows.push(['Version', ups[0].version], ['Last updated', ups[0].date]);
+            var dem = (window.__DEMAND || {})[p.id];
+            var relAt = dem && dem.released ? dem.released : 0;
+            if (relAt) techRows.push(['Released', fmtRevDate(new Date(relAt).toISOString())]);
+            pdTechList.innerHTML = techRows.filter(function (r) { return r[1]; }).map(function (r) { return '<div class="pd-tech-row"><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('');
           }
 
           var owned = isOwned(p.id);
 
           var revs = reviewsFor(p);
           if (pdRevCount) pdRevCount.textContent = '(' + revs.length + ')';
-          var peek = $('pdRevPeek');
-          if (!peek && pdAbout) { pdAbout.insertAdjacentHTML('afterend', '<div class="pd-rev-peek" id="pdRevPeek" hidden></div>'); peek = $('pdRevPeek'); }
-          if (peek) {
-            var rated = revs.filter(function (r) { return r.stars > 0; });
-            var avgStars = rated.length ? rated.reduce(function (s, r) { return s + r.stars; }, 0) / rated.length : 0;
-            peek.hidden = !revs.length;
-            peek.innerHTML = revs.length ? '<div class="pd-rev-peek-head"><h4>Reviews</h4>' +
-              (rated.length ? '<span class="pd-rev-stars">' + starRow(Math.round(avgStars)) + '</span><span class="pd-rev-meta">' + avgStars.toFixed(1) + ' from ' + rated.length + ' rating' + (rated.length === 1 ? '' : 's') + '</span>' : '') + '</div>' +
-              renderReviewListHtml(revs.slice(0, 2)) +
-              (revs.length > 2 ? '<button type="button" class="pd-rev-all" data-goto-reviews>See all ' + revs.length + ' reviews</button>' : '') : '';
-          }
+          renderRevSummary(revs); renderRate(revs);
           if (pdPaneReviews) {
             pdPaneReviews.innerHTML = (owned ? renderReviewFormHtml(null) : '') + renderReviewListHtml(revs);
             revSelectedStars = 0;
             if (owned) loadMyReview(p.id);
           }
 
-          if (pdTabUpdates) pdTabUpdates.hidden = ups.length === 0;
-          if (pdUpdCount) pdUpdCount.textContent = '(' + ups.length + ')';
           if (pdPaneUpdates) {
-            pdPaneUpdates.innerHTML = ups.map(function (u) {
-              var dl = owned ? '<button class="btn btn-ghost pd-upd-dl" type="button">Download</button>' : '';
+            pdPaneUpdates.innerHTML = ups.length ? '<h3 class="pd-upd-h">Version history</h3>' + ups.map(function (u) {
               return '<div class="pd-upd"><div class="pd-upd-head"><span class="pd-upd-v">' + esc(u.version) + '</span><span class="pd-upd-date">' + esc(u.date) + '</span></div>' +
-                '<p class="pd-upd-note">' + esc(u.note) + '</p>' + dl + '</div>';
-            }).join('');
+                '<p class="pd-upd-note">' + esc(u.note) + '</p></div>';
+            }).join('') : '';
           }
-          if (curTab === 'updates' && ups.length === 0) showTab('overview'); else showTab(curTab);
 
+          if (pdRelatedAll) pdRelatedAll.href = backHref;
           if (pdRelated) {
             var rel = related(p);
             pdRelated.innerHTML = rel.map(relatedCard).join('');
@@ -3819,13 +3945,21 @@
             fetchAlsoBought(p);
           }
           if (pdFaqList) {
-            pdFaqList.innerHTML = faqFor(p).map(function (q, idx) {
-              return '<details class="pd-faq-item"' + (idx === 0 ? ' open' : '') + '><summary>' + esc(q[0]) + '</summary><p>' + faqHtml(q[1]) + '</p></details>';
+            var faqs = faqFor(p);
+            var FAQ_FIRST = ['Can I test this game out in Roblox?', 'When will I receive my purchase?', 'How do I add this to my game?', 'Can I use this in multiple games?', 'Can I make money off this product?', 'Do I have to pay for future updates or support?', 'This product is not working. What should I do?'];
+            faqs = faqs.map(function (q, k) { var at = FAQ_FIRST.indexOf(q[0]); return { q: q, k: at >= 0 ? at : 100 + k }; })
+              .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.q; });
+            pdFaqList.innerHTML = faqs.map(function (q, idx) {
+              return '<details class="pd-faq-item"' + (idx >= FAQ_SHOW ? ' hidden' : '') + '><summary>' + esc(q[0]) + '</summary><p>' + faqHtml(q[1]) + '</p></details>';
             }).join('');
+            var faqMore = pv.querySelector('[data-pd-more="faq"]');
+            if (faqMore) faqMore.remove();
+            if (faqs.length > FAQ_SHOW) pdFaqList.insertAdjacentHTML('afterend', '<button type="button" class="pd-more-btn" data-pd-more="faq">Show all ' + faqs.length + ' questions</button>');
           }
 
           syncWish(); syncOwned();
           renderAddonsBlock(); renderBundleCards(p);
+          fitStickySidebar();
           applySeo(p, ups);
         }
 
@@ -3893,7 +4027,7 @@
           try { window.dispatchEvent(new CustomEvent('coldd:wish-changed', { detail: { id: cur.id, on: adding } })); } catch (_) {}
         });
         if (pdUpgrade) pdUpgrade.addEventListener('click', function () { if (cur) { setLic('resell'); add(cur); openCart(); } });
-        if ($('pdDownload')) $('pdDownload').addEventListener('click', function () { showTab('updates'); });
+        if ($('pdDownload')) $('pdDownload').addEventListener('click', function () { location.href = '/dashboard?panel=owned'; });
         if ($('pdReview')) $('pdReview').addEventListener('click', function () { goToReviews(true); });
         var pdReferCode = null;
         if (pdReferCopy) pdReferCopy.addEventListener('click', function () {
