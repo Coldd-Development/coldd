@@ -36,11 +36,25 @@
   function render() {
     var catalogById = {};
     (window.__CATALOG || []).forEach(function (p) { catalogById[p.id] = p; });
-    var reviews = (window.__REVIEWS || []).map(function (r) {
+    var all = (window.__REVIEWS || []).map(function (r) {
       var product = catalogById[r.productId];
-      return { r: r, product: product, low: tier(r), key: Math.pow(Math.random(), 1 / looks(r, product)) };
-    }).sort(function (a, b) { return a.low - b.low || b.key - a.key; });
-    if (!reviews.length) { grid.innerHTML = '<p class="pd-empty">No reviews yet.</p>'; return; }
+      var t = tier(r);
+      return { r: r, product: product, t: t, low: t >= 2 ? 1 : 0, key: Math.pow(Math.random(), 1 / looks(r, product)) };
+    });
+    if (!all.length) { grid.innerHTML = '<p class="pd-empty">No reviews yet.</p>'; return; }
+    function byKey(a, b) { return b.key - a.key; }
+    topCount = Math.max(15, colCount() * 8);
+    var clean = all.filter(function (x) { return x.t === 0; }).sort(byKey);
+    var head = clean.slice(0, topCount);
+    var rest = clean.slice(topCount).concat(all.filter(function (x) { return x.t === 1; })).sort(byKey);
+    var bad = all.filter(function (x) { return x.low; });
+    for (var s = bad.length - 1; s > 0; s--) { var q = Math.floor(Math.random() * (s + 1)), tmp = bad[s]; bad[s] = bad[q]; bad[q] = tmp; }
+    var at = bad.map(function (x, i) { return Math.floor((i + 0.15 + Math.random() * 0.7) * rest.length / bad.length); });
+    var reviews = head.slice(), bi = 0;
+    for (var i = 0; i <= rest.length; i++) {
+      while (bi < bad.length && at[bi] <= i) reviews.push(bad[bi++]);
+      if (i < rest.length) reviews.push(rest[i]);
+    }
     grid.innerHTML = reviews.map(function (x) { return withReply(window.__reviewCardHtml(x.r, x.product), x.r); }).join('');
     cards = Array.prototype.slice.call(grid.children);
     cards.forEach(function (c, i) { c.__low = reviews[i].low; });
@@ -48,7 +62,7 @@
     if (window.__scanReveal) window.__scanReveal(grid);
   }
 
-  var cards = [], laidCols = 0, laidWidth = 0;
+  var cards = [], laidCols = 0, laidWidth = 0, topCount = 0;
   function colCount() {
     var t = getComputedStyle(grid).gridTemplateColumns || '';
     return t === 'none' ? 1 : t.split(' ').filter(Boolean).length;
@@ -61,19 +75,24 @@
     grid.style.alignItems = 'start';
     var h = cards.map(function (c) { return c.offsetHeight; });
     grid.style.alignItems = '';
-    var rest = cards.map(function (c, i) { return i; }), order = [];
+    var rest = cards.map(function (c, i) { return i; }), order = [], prevLow = false;
+    function lowIn(list) { return list.some(function (x) { return cards[x].__low; }); }
     while (rest.length) {
-      var a = rest.shift(), row = [a];
+      var ai = 0;
+      if (prevLow) { while (ai < rest.length && cards[rest[ai]].__low) ai++; if (ai >= rest.length) ai = 0; }
+      var a = rest.splice(ai, 1)[0], row = [a];
       while (row.length < n && rest.length) {
         var best = 0, bestCost = Infinity;
         for (var j = 0; j < rest.length; j++) {
           var k = rest[j];
-          var cost = Math.abs(h[k] - h[a]) + j * 4 + (cards[k].__low !== cards[a].__low ? 600 : 0);
+          var cost = Math.abs(h[k] - h[a]) + j * 4;
+          if (cards[k].__low && (prevLow || order.length + row.length < topCount || lowIn(row))) cost += 1e6;
           if (cost < bestCost) { bestCost = cost; best = j; }
         }
         row.push(rest.splice(best, 1)[0]);
       }
       order = order.concat(row);
+      prevLow = lowIn(row);
     }
     order.forEach(function (i) { grid.appendChild(cards[i]); });
   }
