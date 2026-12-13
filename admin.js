@@ -3160,6 +3160,7 @@
     }).catch(function (err) { console.error('[admin] failed to load campaigns:', err.message); });
   }
   function campaignUrl(c) {
+    if (!c.destination || c.destination === '/') return location.origin + '/go/' + encodeURIComponent(c.code);
     return location.origin + c.destination + (c.destination.indexOf('?') >= 0 ? '&' : '?') + 'cmp=' + encodeURIComponent(c.code);
   }
   function cmpDayLabel(s) {
