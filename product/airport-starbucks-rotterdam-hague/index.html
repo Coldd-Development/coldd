@@ -99,14 +99,12 @@
     .pd2 .pd-thumb-more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--ink-60); color: #fff; font-size: 15px; font-weight: 700; }
 
     .pd2 .pd-sec { margin-top: 52px; scroll-margin-top: 88px; }
-    .pd2 .pd-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
     .pd2 .pd-sec-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
-    .pd2 .pd-sec-aside { font-size: 13px; font-weight: 600; color: var(--fg-3); }
     .pd2 .pd-about { margin-top: 16px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; contain: none; }
     .pd2 .pd-about p { font-size: 15px; line-height: 1.7; color: var(--fg-2); margin: 0 0 14px; max-width: 72ch; }
-    .pd2 .pd-feat-list { grid-template-columns: 1fr 1fr; gap: 12px 32px; margin: 4px 0 0; padding: 0; }
+    .pd2 .pd-feat-list { display: block; columns: 2; column-gap: 40px; margin: 4px 0 -12px; padding: 0; }
     .pd2 .pd-feat-list + p { margin-top: 20px; }
-    .pd2 .pd-feat-list li { padding-left: 26px; font-size: 15px; line-height: 1.45; color: var(--fg-1); }
+    .pd2 .pd-feat-list li { padding: 0 0 12px 26px; break-inside: avoid; font-size: 15px; line-height: 1.45; color: var(--fg-1); }
     .pd2 .pd-feat-list li[hidden] { display: none; }
     .pd2 .pd-feat-list li::before { left: 0; top: 2px; width: 16px; height: 16px; border-radius: 0; background: var(--fg-3);
       -webkit-mask: var(--pd-tick) center / 16px no-repeat; mask: var(--pd-tick) center / 16px no-repeat; }
@@ -147,7 +145,6 @@
     .pd2 .pd-rev .rv-reply-head time { font-size: 12px; }
     .pd2 .pd-rev .rv-reply p { font-size: 14px; line-height: 1.6; color: var(--fg-2); margin: 8px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
     .pd2 .pd-rev-list .pd-empty { margin: 0; padding: 0; text-align: left; font-size: 15px; color: var(--fg-2); }
-    .pd2 #pdReviews.is-empty .pd-sec-aside { display: none; }
     .pd2 #pdReviews.is-empty .pd-revs { margin-top: 14px; }
     html[data-theme="light"] .pd2 .pd-star:not(.on) { color: rgba(0, 0, 0, 0.16); }
 
@@ -255,7 +252,8 @@
       .pd2 .pd-thumb-more { display: none; }
       .pd2 .pd-pitch { padding: 20px; }
       .pd2 .pd-cta .btn { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
-      .pd2 .pd-feat-list, .pd2 .pd-faq-list { grid-template-columns: 1fr; }
+      .pd2 .pd-faq-list { grid-template-columns: 1fr; }
+      .pd2 .pd-feat-list { columns: 1; }
       .pd2 .pd-revs { grid-template-columns: 1fr; gap: 24px; }
       .pd2 .pd-rev-body, .pd2 .pd-rev .rv-reply { margin-left: 0; }
       .pd2 .pd-sec-title, .pd2 .pd-related-h { font-size: 22px; }
@@ -371,7 +369,7 @@
             <div class="pd-about" id="pdAbout"></div>
           </section>
           <section class="pd-sec" id="pdReviews">
-            <div class="pd-sec-head"><h2 class="pd-sec-title">Reviews</h2><span class="pd-sec-aside">Newest first</span></div>
+            <h2 class="pd-sec-title">Reviews</h2>
             <div class="pd-revs" id="pdRevWrap">
               <div class="pd-rev-sum" id="pdRevSum" hidden></div>
               <div class="pd-rev-list" id="pdPaneReviews"></div>
@@ -634,7 +632,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261213cmp"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261213pdl" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261213pdm" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
