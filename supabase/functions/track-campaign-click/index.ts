@@ -1,18 +1,26 @@
 // supabase/functions/track-campaign-click/index.ts
 //
 // Deploy with:
-//   supabase functions deploy track-campaign-click --no-verify-jwt
+//   supabase functions deploy track-campaign-click --use-api --project-ref ekinmytmudjwfaqaqswp
+// (verify_jwt false, from config.toml)
 //
-// Public, unauthenticated - fires when anyone loads a page with ?cmp=CODE
-// in the URL (an admin-managed campaign link, not the user referral
-// system). Pure click counter, same trust model as track-referral-click:
-// never blocks the page load, never errors out to the caller.
+// Public. Two jobs for admin-made campaign links (?cmp=CODE):
 //
-// Body: { code }
+//   { code, path }                      a visit (also { action: "visit", ... }).
+//     campaign_track_visit() keeps one row per visitor per link per day,
+//     keyed on a daily-salted hash of IP + user agent (no IP stored), rate
+//     limited per IP, and bumps the raw page-load counter atomically.
+//
+//   { action: "signup", code }          with the new account's session.
+//     Credits the link with the sign-up when the account is under a day
+//     old. One row per account, first link wins.
+//
+// Always answers { ok: true } so the page never logs an error over this.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
+const SIGNUP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function corsHeaders() {
   return {
@@ -29,6 +37,20 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function clientIp(req: Request) {
+  const xff = (req.headers.get("x-forwarded-for") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || xff[xff.length - 1] || "unknown").trim();
+}
+
+function cleanCode(raw: unknown) {
+  return String(raw || "").trim().toLowerCase().slice(0, 60);
+}
+
+function cleanPath(raw: unknown) {
+  const p = String(raw || "/").slice(0, 200);
+  return /^\/(?![\/\\])/.test(p) ? p : "/";
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
 
@@ -38,16 +60,39 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey);
 
     const body = await req.json().catch(() => ({}));
-    const code = String(body.code || "").trim().toLowerCase();
-    if (!code) return json({ ok: false }, 200);
+    const action = String(body.action || "visit");
+    const code = cleanCode(body.code);
+    if (!code) return json({ ok: true, counted: false });
 
-    const { data: link } = await admin.from("campaign_links").select("id, clicks").eq("code", code).eq("active", true).maybeSingle();
-    if (link) {
-      await admin.from("campaign_links").update({ clicks: (link.clicks || 0) + 1 }).eq("id", link.id);
+    if (action === "signup") {
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+      const { data: userData } = await userClient.auth.getUser();
+      const user = userData?.user;
+      if (!user) return json({ ok: true, counted: false });
+      const age = Date.now() - new Date(user.created_at).getTime();
+      if (!(age >= 0 && age <= SIGNUP_MAX_AGE_MS)) return json({ ok: true, counted: false });
+      const { data: link } = await admin.from("campaign_links").select("code").eq("code", code).eq("active", true).maybeSingle();
+      if (!link) return json({ ok: true, counted: false });
+      const { error } = await admin.from("campaign_signups").upsert(
+        { user_id: user.id, code },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      );
+      if (error) console.error("[track-campaign-click] signup insert:", error.message);
+      return json({ ok: true, counted: !error });
     }
-    return json({ ok: true });
+
+    const { data: counted, error } = await admin.rpc("campaign_track_visit", {
+      p_code: code,
+      p_ip: clientIp(req),
+      p_ua: (req.headers.get("user-agent") || "").slice(0, 400),
+      p_path: cleanPath(body.path),
+    });
+    if (error) console.error("[track-campaign-click] visit:", error.message);
+    return json({ ok: true, counted: counted === true });
   } catch (err) {
     console.error("[track-campaign-click] error:", err);
-    return json({ ok: true }); // never block the page load over this
+    return json({ ok: true, counted: false });
   }
 });

@@ -6,13 +6,14 @@
 // Same auth/is_admin gate as the other admin-* functions. Manages
 // campaign_links (see supabase/campaign_links.sql) - admin-created
 // trackable marketing links, distinct from the user-to-user referral
-// program. "list" returns each link with clicks/conversions/revenue
-// computed from orders.campaign_code; "detail" returns the actual
-// attributed orders for one link, for the per-link info popup.
+// program. "list" returns each link with visitors, sign-ups, paid orders
+// and revenue plus a daily series (campaign_link_stats, migration
+// 20261213b); "detail" returns the attributed orders for one link.
 //
-// Body: { action: "list" }
+// Body: { action: "list", days? }
 //       { action: "detail", code }
-//       { action: "create", code, label }
+//       { action: "create", code, label, destination }
+//       { action: "create_many", labels: string[], destination }
 //       { action: "update", id, patch: { label?, active? } }
 //       { action: "delete", id }
 
@@ -76,41 +77,44 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "");
 
     if (action === "list") {
-      const { data: links, error } = await admin.from("campaign_links").select("*").order("created_at", { ascending: false });
-      if (error) return json({ ok: false, error: error.message }, 500);
+      const days = Math.min(Math.max(Number(body.days) || 30, 1), 365);
+      const [linksRes, statsRes] = await Promise.all([
+        admin.from("campaign_links").select("*").order("created_at", { ascending: false }),
+        admin.rpc("campaign_link_stats", { p_days: days }),
+      ]);
+      if (linksRes.error) return json({ ok: false, error: linksRes.error.message }, 500);
+      if (statsRes.error) return json({ ok: false, error: statsRes.error.message }, 500);
 
-      const { data: orders } = await admin
-        .from("orders")
-        .select("campaign_code, status, total_usd")
-        .not("campaign_code", "is", null);
+      type Stat = { code: string; visitors: number; loads: number; signups: number; orders: number; revenue: number; daily: number[][] };
+      const stats = (statsRes.data || {}) as { days?: string[]; links?: Stat[] };
+      const byCode: Record<string, Stat> = {};
+      for (const s of stats.links ?? []) byCode[s.code] = s;
 
-      const byCode: Record<string, { conversions: number; revenue: number }> = {};
-      for (const o of orders ?? []) {
-        const code = o.campaign_code as string;
-        if (!byCode[code]) byCode[code] = { conversions: 0, revenue: 0 };
-        if (o.status === "paid") {
-          byCode[code].conversions += 1;
-          byCode[code].revenue += Number(o.total_usd) || 0;
-        }
-      }
-
-      const rows = (links ?? []).map((l) => {
-        const agg = byCode[l.code] || { conversions: 0, revenue: 0 };
+      const rows = (linksRes.data ?? []).map((l) => {
+        const s = byCode[l.code];
+        const visitors = Number(s?.visitors) || 0;
+        const orders = Number(s?.orders) || 0;
+        const revenue = Number(s?.revenue) || 0;
         return {
           id: l.id,
           code: l.code,
           label: l.label,
           destination: l.destination || "/",
           active: l.active,
-          clicks: l.clicks,
           createdAt: l.created_at,
-          conversions: agg.conversions,
-          revenue: agg.revenue,
-          conversionRate: l.clicks > 0 ? agg.conversions / l.clicks : null,
+          visitors,
+          loads: Number(s?.loads) || 0,
+          signups: Number(s?.signups) || 0,
+          orders,
+          revenue,
+          daily: s?.daily ?? [],
+          clicks: l.clicks,
+          conversions: orders,
+          conversionRate: visitors > 0 ? orders / visitors : null,
         };
       });
 
-      return json({ ok: true, links: rows });
+      return json({ ok: true, days: stats.days ?? [], links: rows });
     }
 
     if (action === "detail") {
@@ -119,7 +123,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: orders, error } = await admin
         .from("orders")
-        .select("id, status, total_usd, currency, created_at, paid_at, user_id")
+        .select("id, status, total_usd, currency, created_at, paid_at, user_id, is_test")
         .eq("campaign_code", code)
         .order("created_at", { ascending: false })
         .limit(200);
@@ -146,6 +150,7 @@ Deno.serve(async (req: Request) => {
             currency: o.currency,
             createdAt: o.created_at,
             paidAt: o.paid_at,
+            isTest: !!o.is_test,
             buyer: prof ? (prof.username || prof.email) : (o.user_id ? "Deleted account" : "Guest"),
           };
         }),
@@ -166,6 +171,31 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, error: error.message }, 500);
       }
       return json({ ok: true, link: data });
+    }
+
+    if (action === "create_many") {
+      const destination = sanitizeDestination(String(body.destination || "/"));
+      const labels = (Array.isArray(body.labels) ? body.labels : [])
+        .map((x: unknown) => String(x || "").trim().slice(0, 200))
+        .filter(Boolean);
+      if (!labels.length) return json({ ok: false, error: "Add at least one name." }, 400);
+      if (labels.length > 100) return json({ ok: false, error: "Up to 100 links at a time." }, 400);
+
+      const { data: existing, error: exErr } = await admin.from("campaign_links").select("code");
+      if (exErr) return json({ ok: false, error: exErr.message }, 500);
+      const taken = new Set((existing ?? []).map((r) => r.code as string));
+      const rows = [];
+      for (const label of labels) {
+        const base = slugify(label).slice(0, 54).replace(/-+$/, "");
+        if (!base) return json({ ok: false, error: `"${label}" needs at least one letter or number.` }, 400);
+        let code = base, n = 2;
+        while (taken.has(code)) code = base + "-" + n++;
+        taken.add(code);
+        rows.push({ code, label, destination, created_by: userData.user.id });
+      }
+      const { data, error } = await admin.from("campaign_links").insert(rows).select();
+      if (error) return json({ ok: false, error: error.message }, 500);
+      return json({ ok: true, links: data });
     }
 
     if (action === "update") {

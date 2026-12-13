@@ -64,9 +64,11 @@
   client.auth.getSession().then(function (res) {
     var session = res && res.data && res.data.session;
     reconcileAccountLocalState(session && session.user && session.user.id);
+    reportCampaignSignup(session && session.user);
   }).catch(function () {});
   client.auth.onAuthStateChange(function (_event, session) {
     reconcileAccountLocalState(session && session.user && session.user.id);
+    reportCampaignSignup(session && session.user);
   });
 
   var CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -186,18 +188,37 @@
   }
 
   var CAMPAIGN_KEY = 'coldd_campaign_code';
+  var CAMPAIGN_AT_KEY = 'coldd_campaign_at';
+  var CAMPAIGN_SIGNUP_KEY = 'coldd_campaign_signup';
+  var CAMPAIGN_MS = 30 * 864e5;
   (function captureCampaignClick() {
     try {
-      var m = /[?&]cmp=([^&]+)/.exec(location.search);
+      var m = /[?&]cmp=([^&#]+)/.exec(location.search);
       if (!m) return;
-      var code = decodeURIComponent(m[1]).trim().toLowerCase();
+      var code = decodeURIComponent(m[1]).trim().toLowerCase().slice(0, 60);
       if (!code) return;
       localStorage.setItem(CAMPAIGN_KEY, code);
-      invokeFn('track-campaign-click', { code: code }).catch(function () {});
+      localStorage.setItem(CAMPAIGN_AT_KEY, String(Date.now()));
+      invokeFn('track-campaign-click', { code: code, path: location.pathname }).catch(function () {});
     } catch (e) {}
   })();
   function getCampaignCode() {
-    try { return localStorage.getItem(CAMPAIGN_KEY); } catch (e) { return null; }
+    try {
+      var code = localStorage.getItem(CAMPAIGN_KEY);
+      var at = Number(localStorage.getItem(CAMPAIGN_AT_KEY)) || 0;
+      if (!code || !at || Date.now() - at > CAMPAIGN_MS) return null;
+      return code;
+    } catch (e) { return null; }
+  }
+  function reportCampaignSignup(user) {
+    try {
+      if (!user || !user.id || !user.created_at) return;
+      if (Date.now() - new Date(user.created_at).getTime() > 864e5) return;
+      var code = getCampaignCode();
+      if (!code || localStorage.getItem(CAMPAIGN_SIGNUP_KEY) === user.id) return;
+      localStorage.setItem(CAMPAIGN_SIGNUP_KEY, user.id);
+      setTimeout(function () { invokeFn('track-campaign-click', { action: 'signup', code: code }).catch(function () {}); }, 0);
+    } catch (e) {}
   }
 
   (function captureBundleToken() {

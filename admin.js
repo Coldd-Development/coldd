@@ -3141,54 +3141,108 @@
   /* ================================================================
      CAMPAIGN LINKS
 
-     Admin-managed trackable links (?cmp=CODE), separate from the
-     user-to-user referral program. A click is counted the moment the
-     link is visited (track-campaign-click); a conversion is any paid
-     order whose campaign_code matches, which works for guest checkouts
-     too since it isn't tied to a signed-in profile the way referrals are.
+     Admin-made trackable links (?cmp=CODE), separate from the user
+     referral program. track-campaign-click counts one visitor per link
+     per day (a daily-salted hash of IP + browser, nothing stored on the
+     device) and credits sign-ups from accounts under a day old. Orders
+     carry campaign_code when placed within 30 days of the click, guests
+     included. Figures come from campaign_link_stats (paid, non-test
+     orders); the daily series covers the last 30 days.
      ================================================================ */
-  var CAMPAIGNS = [];
+  var CAMPAIGNS = [], CAMPAIGN_DAYS = [];
   function refreshCampaigns() {
-    return invokeAdminFn('admin-campaign-links', { action: 'list' }).then(function (d) {
-      CAMPAIGNS = d.links || [];
+    return invokeAdminFn('admin-campaign-links', { action: 'list', days: 30 }).then(function (d) {
+      CAMPAIGNS = (d.links || []).slice().sort(function (a, b) {
+        return (b.visitors || 0) - (a.visitors || 0) || (b.orders || 0) - (a.orders || 0) || String(b.createdAt).localeCompare(String(a.createdAt));
+      });
+      CAMPAIGN_DAYS = d.days || [];
       if (curPanel === 'marketing') renderMarketing();
     }).catch(function (err) { console.error('[admin] failed to load campaigns:', err.message); });
   }
   function campaignUrl(c) {
     return location.origin + c.destination + (c.destination.indexOf('?') >= 0 ? '&' : '?') + 'cmp=' + encodeURIComponent(c.code);
   }
+  function cmpDayLabel(s) {
+    var d = new Date(s + 'T00:00:00');
+    return isNaN(d) ? String(s) : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  }
+  function cmpRevenue(v) { return v ? fmtA(usdToAud(v)) : '–'; }
   function renderCampaigns() {
     var body = $('admCampaignsBody'); if (!body) return;
     body.innerHTML = CAMPAIGNS.map(function (c) {
-      var rate = c.conversionRate == null ? '–' : (c.conversionRate * 100).toFixed(1) + '%';
       return '<tr data-id="' + esc(c.id) + '" data-code="' + esc(c.code) + '">' +
         '<td><strong>' + esc(c.label) + '</strong><div class="adm-sub adm-campaign-url">' + esc(campaignUrl(c)) + '</div></td>' +
-        '<td class="is-num">' + num(c.clicks) + '</td>' +
-        '<td class="is-num">' + num(c.conversions) + '</td>' +
-        '<td class="is-num">' + rate + '</td>' +
-        '<td class="is-num">' + fmtA(usdToAud(c.revenue)) + '</td>' +
+        '<td class="is-num">' + num(c.visitors) + '</td>' +
+        '<td class="is-num">' + num(c.signups) + '</td>' +
+        '<td class="is-num">' + num(c.orders) + '</td>' +
+        '<td class="is-num">' + cmpRevenue(c.revenue) + '</td>' +
         '<td>' + (c.active ? '<span class="dt-badge ok">Active</span>' : '<span class="dt-badge mute">Paused</span>') + '</td>' +
         '<td class="adm-row-actions">' +
           '<button class="adm-icon-btn adm-campaign-copy" type="button" title="Copy link" aria-label="Copy link">' + ADM_ICON_COPY + '</button>' +
           '<button class="adm-icon-btn adm-campaign-info" type="button" title="Details" aria-label="Details">' + ADM_ICON_INFO + '</button>' +
-          '<button class="adm-icon-btn adm-campaign-toggle" type="button" title="' + (c.active ? 'Deactivate' : 'Activate') + '">' + (c.active ? ADM_ICON_PAUSE : ADM_ICON_PLAY) + '</button>' +
+          '<button class="adm-icon-btn adm-campaign-toggle" type="button" title="' + (c.active ? 'Pause' : 'Resume') + '">' + (c.active ? ADM_ICON_PAUSE : ADM_ICON_PLAY) + '</button>' +
           '<button class="adm-icon-btn adm-campaign-rename" type="button" title="Rename">' + ADM_ICON_EDIT + '</button>' +
           '<button class="adm-icon-btn adm-campaign-delete" type="button" title="Delete">' + ADM_ICON_TRASH + '</button>' +
         '</td></tr>';
-    }).join('') || '<tr><td colspan="7" class="adm-empty">No campaign links yet. Add one with + New link.</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="adm-empty">No campaign links yet. Add some with + New links.</td></tr>';
+    var copyAll = $('admCampaignCopyAll');
+    if (copyAll) copyAll.style.display = CAMPAIGNS.some(function (c) { return c.active; }) ? '' : 'none';
     renderCampaignFigs();
+    renderCampaignChart();
+  }
+  function renderCampaignChart() {
+    var box = $('admCampaignChart'); if (!box) return;
+    var data = CAMPAIGN_DAYS.map(function (day, i) {
+      var v = 0, tops = [];
+      CAMPAIGNS.forEach(function (c) {
+        var n = (c.daily && c.daily[i] && c.daily[i][0]) || 0;
+        v += n;
+        if (n) tops.push([c.label, n]);
+      });
+      tops.sort(function (a, b) { return b[1] - a[1]; });
+      var tip = plural(v, 'visitor') + (tops.length ? ' (' + tops.slice(0, 3).map(function (t) { return t[0] + ' ' + num(t[1]); }).join(', ') + (tops.length > 3 ? ', ...' : '') + ')' : '');
+      return { label: cmpDayLabel(day), v: v, tip: tip };
+    });
+    if (!data.some(function (d) { return d.v; })) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<h3 class="adm-mkt-h3">Visitors per day <span>Last 30 days, all links</span></h3>' + svgBars(data, { height: 120 });
   }
 
   var campaignCreateForm = $('admCampaignCreateForm');
   if (campaignCreateForm) campaignCreateForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    var codeEl = $('admCampaignCode'), labelEl = $('admCampaignLabel'), destEl = $('admCampaignDestination'), msgEl = $('admCampaignCreateMsg');
-    var label = labelEl.value;
-    invokeAdminFn('admin-campaign-links', { action: 'create', code: codeEl.value, label: label, destination: destEl.value || '/' }, 'Could not create campaign.').then(function () {
-      codeEl.value = ''; labelEl.value = ''; destEl.value = ''; if (msgEl) msgEl.textContent = '';
-      logAudit('Created campaign link "' + label + '"');
+    var namesEl = $('admCampaignNames'), destEl = $('admCampaignDestination'), msgEl = $('admCampaignCreateMsg');
+    var seen = {};
+    var names = String(namesEl.value || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) {
+      var k = s.toLowerCase();
+      if (!s || seen[k]) return false;
+      seen[k] = 1;
+      return true;
+    });
+    if (!names.length) { if (msgEl) msgEl.textContent = 'Add at least one name.'; return; }
+    var btn = campaignCreateForm.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    invokeAdminFn('admin-campaign-links', { action: 'create_many', labels: names, destination: destEl.value || '/' }, 'Could not create links.').then(function (d) {
+      var made = (d.links || []).length;
+      namesEl.value = ''; destEl.value = '';
+      if (msgEl) msgEl.textContent = 'Made ' + plural(made, 'link') + '. Copy them from the list below.';
+      logAudit('Created ' + plural(made, 'campaign link') + ': ' + names.join(', ').slice(0, 300));
       return refreshCampaigns();
-    }).catch(function (err) { if (msgEl) msgEl.textContent = err.message || 'Could not create campaign.'; });
+    }).catch(function (err) {
+      if (msgEl) msgEl.textContent = err.message || 'Could not create links.';
+    }).then(function () { if (btn) btn.disabled = false; });
+  });
+
+  var campaignCopyAll = $('admCampaignCopyAll');
+  if (campaignCopyAll) campaignCopyAll.addEventListener('click', function () {
+    var text = CAMPAIGNS.filter(function (c) { return c.active; }).map(function (c) { return c.label + ': ' + campaignUrl(c); }).join('\n');
+    if (!text) return;
+    var fallback = function () { dialogPrompt('Copy the links from the field below.', text, { title: 'Campaign links', inputLabel: 'Links', acceptLabel: 'Close' }); };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+    navigator.clipboard.writeText(text).then(function () {
+      campaignCopyAll.textContent = 'Copied';
+      setTimeout(function () { campaignCopyAll.textContent = 'Copy all'; }, 1400);
+    }).catch(fallback);
   });
 
   var campaignsBody = $('admCampaignsBody');
@@ -3203,7 +3257,7 @@
       openCampaignDetail(c);
     } else if (e.target.closest('.adm-campaign-toggle')) {
       invokeAdminFn('admin-campaign-links', { action: 'update', id: id, patch: { active: !c.active } }, 'Could not update campaign.').then(function () {
-        logAudit((c.active ? 'Deactivated' : 'Activated') + ' campaign link "' + c.label + '"');
+        logAudit((c.active ? 'Paused' : 'Resumed') + ' campaign link "' + c.label + '"');
         return refreshCampaigns();
       }).catch(function (err) { alert(err.message || 'Could not update campaign.'); });
     } else if (e.target.closest('.adm-campaign-rename')) {
@@ -3214,7 +3268,7 @@
         return refreshCampaigns();
       }).catch(function (err) { alert(err.message || 'Could not rename campaign.'); });
     } else if (e.target.closest('.adm-campaign-delete')) {
-      if (!(await dialogConfirm('Delete “' + c.label + '” (?cmp=' + code + ')? This will not affect past orders, only future click tracking.', { title: 'Delete campaign link', acceptLabel: 'Delete link' }))) return;
+      if (!(await dialogConfirm('Delete “' + c.label + '” (?cmp=' + code + ')? Past orders keep their link, but new visits to it stop counting. Pause it instead to keep its figures.', { title: 'Delete campaign link', acceptLabel: 'Delete link' }))) return;
       invokeAdminFn('admin-campaign-links', { action: 'delete', id: id }, 'Could not delete campaign.').then(function () {
         logAudit('Deleted campaign link "' + c.label + '"');
         return refreshCampaigns();
@@ -3240,13 +3294,24 @@
     var overlay = $('admCampaignDetailOverlay'); if (!overlay) return;
     $('admCampaignDetailTitle').textContent = c.label;
     $('admCampaignDetailSub').innerHTML = '<span class="adm-campaign-url">' + esc(campaignUrl(c)) + '</span> · added ' + fmtDate(new Date(c.createdAt));
-    var rate = c.conversionRate == null ? '–' : (c.conversionRate * 100).toFixed(1) + '%';
+    var vis = c.visitors || 0;
     $('admCampaignDetailStats').innerHTML = [
-      statTile('Clicks', c.clicks.toLocaleString('en-US'), null, ''),
-      statTile('Conversions', c.conversions.toLocaleString('en-US'), null, ''),
-      statTile('Conversion rate', rate, null, ''),
-      statTile('Revenue', usd(c.revenue), null, '')
+      statTile('Visitors', num(vis), c.loads ? plural(c.loads, 'page load') : null, ''),
+      statTile('Sign-ups', num(c.signups), vis ? sharePct((c.signups || 0) / vis * 100) + ' of visitors' : null, ''),
+      statTile('Orders', num(c.orders), vis ? sharePct((c.orders || 0) / vis * 100) + ' of visitors' : null, ''),
+      statTile('Revenue', cmpRevenue(c.revenue), null, '')
     ].join('');
+    var chart = $('admCampaignDetailChart');
+    if (chart) {
+      var data = CAMPAIGN_DAYS.map(function (day, i) {
+        var r = (c.daily && c.daily[i]) || [0, 0, 0];
+        var tip = plural(r[0] || 0, 'visitor') + (r[1] ? ', ' + plural(r[1], 'sign-up') : '') + (r[2] ? ', ' + plural(r[2], 'order') : '');
+        return { label: cmpDayLabel(day), v: r[0] || 0, tip: tip };
+      });
+      chart.innerHTML = data.some(function (d) { return d.v; })
+        ? '<h3 class="adm-mkt-h3" style="margin-top:0;">Visitors per day <span>Last 30 days</span></h3>' + svgBars(data, { height: 100 })
+        : '';
+    }
     $('admCampaignDetailBody').innerHTML = '<tr><td colspan="4" class="adm-empty">Loading…</td></tr>';
     overlay.hidden = false;
 
@@ -3254,8 +3319,8 @@
       var orders = d.orders || [];
       $('admCampaignDetailBody').innerHTML = orders.map(function (o) {
         return '<tr><td>' + fmtDate(new Date(o.createdAt)) + '</td><td>' + esc(o.buyer) + '</td><td>' + usd(o.totalUsd) + '</td>' +
-          '<td>' + statusBadge(o.status === 'paid' ? 'completed' : o.status) + '</td></tr>';
-      }).join('') || '<tr><td colspan="4" class="adm-empty">No orders attributed to this link yet.</td></tr>';
+          '<td>' + statusBadge(o.status === 'paid' ? 'completed' : o.status) + (o.isTest ? ' <span class="dt-badge mute">Test</span>' : '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="4" class="adm-empty">No orders from this link yet.</td></tr>';
     }).catch(function (err) {
       $('admCampaignDetailBody').innerHTML = '<tr><td colspan="4" class="adm-empty">' + esc(err.message || 'Could not load details.') + '</td></tr>';
     });
@@ -3270,16 +3335,23 @@
      abandoned carts, and email open / click rates. */
   function renderCampaignFigs() {
     var box = $('admCampaignFigs'); if (!box) return;
-    var t = CAMPAIGNS.reduce(function (a, c) { a.clicks += c.clicks || 0; a.conv += c.conversions || 0; a.rev += c.revenue || 0; if (c.active) a.live++; return a; }, { clicks: 0, conv: 0, rev: 0, live: 0 });
-    // Totals only once a link has been clicked; all zeros say nothing.
-    if (!CAMPAIGNS.length || !t.clicks) { box.innerHTML = ''; box.hidden = true; return; }
+    var t = CAMPAIGNS.reduce(function (a, c) {
+      a.vis += c.visitors || 0; a.sig += c.signups || 0; a.ord += c.orders || 0; a.rev += c.revenue || 0;
+      if (c.active) a.live++;
+      return a;
+    }, { vis: 0, sig: 0, ord: 0, rev: 0, live: 0 });
+    // Totals only once a link has had a visitor; all zeros say nothing.
+    if (!CAMPAIGNS.length || !t.vis) { box.innerHTML = ''; box.hidden = true; return; }
     box.hidden = false;
-    var best = CAMPAIGNS.slice().sort(function (a, b) { return (b.revenue || 0) - (a.revenue || 0) || (b.conversions || 0) - (a.conversions || 0); })[0];
+    var best = CAMPAIGNS.slice().sort(function (a, b) {
+      return (b.revenue || 0) - (a.revenue || 0) || (b.signups || 0) - (a.signups || 0) || (b.visitors || 0) - (a.visitors || 0);
+    })[0];
+    var bestSub = best.revenue ? fmtA(usdToAud(best.revenue)) : best.signups ? plural(best.signups, 'sign-up') : plural(best.visitors || 0, 'visitor');
     box.innerHTML = [
-      anFig('Clicks', num(t.clicks), '', '', plural(t.live, 'active link')),
-      anFig('Orders', num(t.conv), '', '', t.clicks ? sharePct(t.conv / t.clicks * 100) + ' of clicks' : ''),
-      anFig('Revenue', fmtA(usdToAud(t.rev)), '', '', 'All time'),
-      anFig('Best link', best && (best.revenue || best.conversions) ? esc(best.label) : '–', '', '', best && best.revenue ? fmtA(usdToAud(best.revenue)) : '')
+      anFig('Visitors', num(t.vis), '', '', plural(t.live, 'active link')),
+      anFig('Sign-ups', num(t.sig), '', '', sharePct(t.sig / t.vis * 100) + ' of visitors'),
+      anFig('Orders', num(t.ord), '', '', t.rev ? fmtA(usdToAud(t.rev)) : sharePct(t.ord / t.vis * 100) + ' of visitors'),
+      anFig('Best link', esc(best.label), '', '', bestSub)
     ].join('');
   }
   var campaignNewToggle = $('admCampaignNewToggle');
@@ -3287,8 +3359,8 @@
     var box = $('admCampaignNew'), open = box.hidden;
     box.hidden = !open;
     campaignNewToggle.setAttribute('aria-expanded', String(open));
-    campaignNewToggle.textContent = open ? 'Close' : '+ New link';
-    if (open && $('admCampaignCode')) $('admCampaignCode').focus();
+    campaignNewToggle.textContent = open ? 'Close' : '+ New links';
+    if (open && $('admCampaignNames')) $('admCampaignNames').focus();
   });
   // Opened / clicked across every tracked send, over what was delivered.
   function emailRates() {
