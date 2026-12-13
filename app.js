@@ -3390,44 +3390,38 @@
           });
         }
         function faqFor(p) {
-          var isFree = (Number(p.priceNum) || 0) <= 0;
-          var costAnswer = isFree
-            ? 'This product is free - there is no payment, just add it to your cart and check out.'
-            : 'This product costs ' + fiat(p.priceNum) + ', it is a one time payment with no recurring fees or subscriptions.';
-          var list = [
-            ['When will I receive my purchase?', 'You get instant access to the source files, available to download right after checkout.'],
-            ['How do I download my files after I purchase?', 'They are available instantly to download on the order page after checkout. You can re-download your files from the [customer dashboard](/dashboard) while your licence is active.']
-          ];
+          var tech = p.tech || {};
+          var fmt = String(tech.format || '').toLowerCase();
+          var file = String(tech.fileName || '').toLowerCase();
+          var addAnswer = fmt === '.rbxl'
+            ? 'Open it in Roblox Studio with File, Open from File. It opens as a full place you can publish or copy from.'
+            : fmt === '.zip'
+              ? (/\.rbxl\.zip$/.test(file)
+                ? 'Unzip it first, then open the .rbxl inside in Roblox Studio with File, Open from File.'
+                : 'Unzip it first, then drag the .rbxm inside into Roblox Studio, or right-click Workspace and choose Insert from File.')
+              : 'Open your game in Roblox Studio and drag the .rbxm file in, or right-click Workspace and choose Insert from File.';
+          var list = [];
           if (p.testUrl && /^https:\/\/([a-z0-9-]+\.)*roblox\.com(\/|$)/i.test(p.testUrl)) {
-            list.push(['Can I test this game out in Roblox?', 'You can test the game out here: [' + p.testUrl + '](' + p.testUrl + ')']);
+            list.push(['Can I test it before buying?', 'Yes, try it in Roblox here: [' + p.testUrl + '](' + p.testUrl + ')']);
           }
           list.push(
-            ['How much does this cost?', costAnswer],
-            ['Which payment methods do you accept?', 'We accept card payments through Stripe, PayPal, Robux, Afterpay and regional payment methods such as Klarna, Zip, Apple Pay, Google Pay, Link, Bancontact, BLIK, EPS, Przelewy24, MB WAY, Satispay, Bizum and Pix. Available methods depend on your country. Keep in mind that paying in real currency (USD) is up to 50% cheaper than paying with Robux.'],
-            ['Is the checkout secure?', 'All payments are secure. Each payment goes through our trusted payment providers, we never have access to your card information.'],
-            ['Do I need an account to purchase?', 'You do not need an account to purchase a product. You can check out as a guest, although to re-download your licences through our [customer dashboard](/dashboard) while they are active, you will need an account.'],
-            ['I lost my download, how do I get it again?', 'Sign in and open Dashboard, then Orders. For guest orders, use the link in your confirmation email or [contact support](/contact) with your order number.'],
-            ['How do I add this to my game?', 'If you received an .rbxl file open it directly in Roblox Studio via File then Open. If you received an .rbxm file, drag it directly into your Workspace.'],
-            ['This product is not working. What should I do?', 'Open a support ticket in our Discord at [discord.gg/coldd](https://discord.gg/coldd), or email support@coldd.dev with your order number and a short description or screenshot of the problem. We will help you get it running, and bug fixes related to the product itself are always free.'],
-            ['Can I use this in multiple games?', 'Yes, you can use it in as many of your own games and projects as you would like.'],
-            ['Can I release this in my game?', 'Yes, you can publish and release this product as part of your own games and experiences, including public and commercial ones.'],
-            ['Can I make money off this product?', 'Yes, you can monetize this product and profit commercially within your games and projects, for example through game passes, developer products and ads. You cannot resell or distribute the source files or product files without an explicit resell license.'],
-            ['Can I edit or modify this product?', 'Yes, you can update, modify or edit any part of our products to fit within your games and projects.'],
-            ['Can I share this with my development team?', 'Yes, teammates working on your game can use the product inside that game. Team members cannot take the files and use them in their own separate projects, each person needs their own purchase for that.'],
-            ['Can I resell, redistribute or leak this?', 'No. You cannot sell, share or distribute our products or their files unless you have purchased a specific resell license, and doing so without one is a violation of our terms. See the [Resell Licence Terms](/resell-license) for the rules that apply to license holders.'],
-            ['Do I need to credit you in my game?', 'Credit is not required when using our assets, although it is appreciated if you do!'],
-            ['Do I have to pay for future updates or support?', 'No, support is always free. Any updates we publish for this product are also free for all buyers. We do not offer custom changes, edits, or commissions for this product. Bug fixes related to the product itself are always free.'],
-            ['How do I contact support and how fast will I get a reply?', 'The fastest way is a ticket in our Discord at [discord.gg/coldd](https://discord.gg/coldd). You can also email support@coldd.dev or use our [contact form](/contact). Our target is to respond within 2 business days.'],
-            ['What is your refund policy?', 'Because files are delivered instantly, we do not offer refunds for change of mind. If a product is broken or does not work as described we will fix it first, and if we cannot, you are entitled to a refund or other remedy. Your legal consumer rights are never affected. Read the full [Refund Policy](/refund-policy).']
+            ['When do I get my files?', 'Right after you pay. The download is on your order page, and it stays in your [dashboard](/dashboard?panel=owned) under Licenses so you can download it again any time.'],
+            ['How do I add this to my game?', addAnswer],
+            ['Do I need an account to buy?', 'No, you can check out as a guest. With an account, everything you buy stays in your dashboard to download again later.'],
+            ['How can I pay?', 'Card (including Apple Pay and Google Pay), PayPal' + (p.robuxDisabled ? ' or crypto' : ', crypto or Robux') + '. Some countries also get local options like Klarna and Afterpay at checkout.'],
+            ['Can I pay with Robux?', p.robuxDisabled
+              ? 'Not for this product, it can only be bought with real money.'
+              : 'Yes, at the Robux price shown under the price. Paying in USD works out up to 50% cheaper, because Roblox takes a share of every Robux sale.'],
+            ['Can I get a refund?', 'Files are delivered instantly, so we don\'t refund a change of mind. If something is broken or doesn\'t match the description, we fix it first, and if we can\'t, you get a refund. Read the [Refund Policy](/refund-policy).'],
+            ['It\'s not working. What do I do?', 'Open a ticket in our [Discord](https://discord.gg/coldd) or email support@coldd.dev with your order number and a screenshot. Fixes are always free, and we aim to reply within 2 business days.']
           );
           var ao = window.__addonsFor ? window.__addonsFor(p.id) : [];
-          var addAt = 0;
-          list.forEach(function (q, i) { if (q[0] === 'How do I add this to my game?') addAt = i + 1; });
-          if (!addAt) addAt = Math.min(list.length, 6);
           if (ao.length) {
-            list.splice(addAt, 0, ['What are the add-ons for this product?', ao.map(function (a) { return a.title; }).join(', ') + '. Add-ons are optional extras priced separately from the product, chosen on this page or at checkout. They are not reduced by discount codes, sales or bundle discounts.']);
+            var addAt = 0;
+            list.forEach(function (q, i) { if (q[0] === 'How do I add this to my game?') addAt = i + 1; });
+            list.splice(addAt, 0, ['What are the add-ons?', ao.map(function (a) { return a.title; }).join(', ') + '. They\'re optional extras, priced on their own and picked on this page or at checkout. Discount codes, sales and bundles don\'t apply to them.']);
             if (ao.some(function (a) { return a.ticket; })) {
-              list.splice(addAt + 1, 0, ['How do I start the Setup Service?', 'After you buy, create a support ticket in our Discord at discord.gg/coldd so we can get started. We aim to respond within 48 hours. Setup covers what the add-on describes; customisation is not included.']);
+              list.splice(addAt + 1, 0, ['How do I start the Setup Service?', 'After you buy, open a ticket in our [Discord](https://discord.gg/coldd) and we\'ll get started, usually within 48 hours. Setup covers what the add-on describes and doesn\'t include custom changes.']);
             }
           }
           return list;
@@ -3946,15 +3940,13 @@
           }
           if (pdFaqList) {
             var faqs = faqFor(p);
-            var FAQ_FIRST = ['Can I test this game out in Roblox?', 'When will I receive my purchase?', 'How do I add this to my game?', 'Can I use this in multiple games?', 'Can I make money off this product?', 'Do I have to pay for future updates or support?', 'This product is not working. What should I do?'];
-            faqs = faqs.map(function (q, k) { var at = FAQ_FIRST.indexOf(q[0]); return { q: q, k: at >= 0 ? at : 100 + k }; })
-              .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.q; });
+            var faqCut = faqs.length > FAQ_SHOW + 2 ? FAQ_SHOW : faqs.length;
             pdFaqList.innerHTML = faqs.map(function (q, idx) {
-              return '<details class="pd-faq-item"' + (idx >= FAQ_SHOW ? ' hidden' : '') + '><summary>' + esc(q[0]) + '</summary><p>' + faqHtml(q[1]) + '</p></details>';
+              return '<details class="pd-faq-item"' + (idx >= faqCut ? ' hidden' : '') + '><summary>' + esc(q[0]) + '</summary><p>' + faqHtml(q[1]) + '</p></details>';
             }).join('');
             var faqMore = pv.querySelector('[data-pd-more="faq"]');
             if (faqMore) faqMore.remove();
-            if (faqs.length > FAQ_SHOW) pdFaqList.insertAdjacentHTML('afterend', '<button type="button" class="pd-more-btn" data-pd-more="faq">Show all ' + faqs.length + ' questions</button>');
+            if (faqs.length > faqCut) pdFaqList.insertAdjacentHTML('afterend', '<button type="button" class="pd-more-btn" data-pd-more="faq">Show all ' + faqs.length + ' questions</button>');
           }
 
           syncWish(); syncOwned();
