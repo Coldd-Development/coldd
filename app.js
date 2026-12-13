@@ -3226,9 +3226,18 @@
         function reviewsFor(p) {
           return sortReviews(window.__reviews ? window.__reviews.productReviews(p.id) : []);
         }
+        function replyCss() {
+          if (document.getElementById('rvReplyCss') || document.getElementById('rvReplyCssJs')) return;
+          var st = document.createElement('style');
+          st.id = 'rvReplyCssJs';
+          st.textContent = '.rv-reply { border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 12px; } .review .rv-reply { margin-top: 0; padding-top: 13px; } .rv-reply-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--fg-2); } .rv-reply-head img { width: 16px; height: 16px; object-fit: contain; flex: none; } .rv-reply-head time { font-weight: 500; color: var(--fg-3); } .rv-reply-head time::before { content: "·"; margin-right: 7px; } .rv-reply p, .review .rv-reply p, .pd-rev .rv-reply p { font-size: 13.5px; line-height: 1.55; color: var(--fg-2); margin: 6px 0 0; flex: none; }';
+          document.head.appendChild(st);
+        }
         function renderReviewListHtml(list) {
+          if (list.some(function (r) { return r.reply; })) replyCss();
           return list.length ? list.map(function (r) {
-            var reply = r.reply ? '<div class="pd-rev-reply"><div class="pd-rev-reply-head">coldd team replied</div><p>' + esc(r.reply.text) + '</p></div>' : '';
+            var reply = r.reply ? '<div class="rv-reply"><div class="rv-reply-head"><img src="/logo.png" alt="" width="16" height="16" loading="lazy" /><span>Reply from coldd</span>' +
+              (r.reply.date ? '<time>' + esc(fmtRevDate(r.reply.date)) + '</time>' : '') + '</div><p>' + esc(r.reply.text) + '</p></div>' : '';
             var rating = r.stars > 0 ? '<span class="pd-rev-stars">' + starRow(r.stars) + '</span>'
               : r.recommended != null ? '<span class="rv-thumb ' + (r.recommended ? 'up' : 'down') + '">' + window.msym(r.recommended ? 'thumb_up' : 'thumb_down', 14) + (r.recommended ? 'Recommends this' : 'Doesn\'t recommend this') + '</span>' : '';
             var plat = window.__reviewPlatform ? window.__reviewPlatform(r.source) : '';
