@@ -84,35 +84,63 @@
     if (!cards.length) return;
     var n = colCount();
     laidCols = n; laidWidth = grid.clientWidth;
-    cards.forEach(function (c) { grid.appendChild(c); });
-    Array.prototype.slice.call(grid.children).forEach(function (w) { if (w.className === 'rv-col') grid.removeChild(w); });
-    if (n < 2) return;
+    if (n < 2) { cards.forEach(function (c) { grid.appendChild(c); }); return; }
     grid.style.alignItems = 'start';
     var h = cards.map(function (c) { return c.offsetHeight; });
     grid.style.alignItems = '';
-    var known = h.some(function (x) { return x > 0; });
-    var gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
-    var avg = h.reduce(function (a, b) { return a + b; }, 0) / h.length;
-    var cols = [], fill = [];
-    for (var c = 0; c < n; c++) {
-      var w = document.createElement('div');
-      w.className = 'rv-col';
-      w.style.cssText = 'display:flex;flex-direction:column;gap:' + gap + 'px;min-width:0';
-      cols.push(w); fill.push(0);
-    }
-    var lastBad = -1;
-    cards.forEach(function (card, i) {
-      var pick = i % n;
-      if (known) {
-        var by = fill.map(function (f, k) { return k; }).sort(function (a, b) { return fill[a] - fill[b] || a - b; });
-        pick = by[0];
-        if (card.__low && pick === lastBad && fill[by[1]] - fill[pick] < avg * 0.75) pick = by[1];
+    var good = [], bad = [];
+    cards.forEach(function (c, i) { (c.__low ? bad : good).push(i); });
+    var rows = Math.ceil(cards.length / n), top = Math.min(rows - 1, topRows(n));
+    var head = Math.min(good.length, top * n), taken = {}, badRows = {};
+    var plan = bad.map(function (b, i) { return { b: b, i: i, r: top + Math.floor((i + 0.5) * (rows - top) / bad.length) }; });
+    plan.sort(function (x, y) { return h[y.b] - h[x.b]; }).forEach(function (p) {
+      var b = p.b, r = p.r, centre = r * n - p.i, row = [b];
+      for (var k = 1; k < n; k++) {
+        var best = -1, bestCost = Infinity;
+        for (var j = head; j < good.length; j++) {
+          if (taken[j]) continue;
+          var d = h[good[j]] - h[b];
+          var cost = (d > 0 ? d * 2 : -d) + Math.abs(j - centre) * 0.25;
+          if (cost < bestCost) { bestCost = cost; best = j; }
+        }
+        if (best < 0) break;
+        taken[best] = 1; row.push(good[best]);
       }
-      if (card.__low) lastBad = pick;
-      cols[pick].appendChild(card);
-      fill[pick] += h[i] + gap;
+      (badRows[r] = badRows[r] || []).push(row);
     });
-    cols.forEach(function (w) { grid.appendChild(w); });
+    var goodRows = [];
+    function blockRows(list) {
+      for (var s = 0; s < list.length; s += 8 * n) {
+        var part = list.slice(s, s + 8 * n).sort(function (a, b) { return h[b] - h[a]; }), made = [];
+        for (var q = 0; q < part.length; q += n) made.push(part.slice(q, q + n));
+        made.sort(function (a, b) { return Math.min.apply(null, a) - Math.min.apply(null, b); });
+        goodRows = goodRows.concat(made);
+      }
+    }
+    blockRows(good.slice(0, head));
+    blockRows(good.slice(head).filter(function (x, j) { return !taken[j + head]; }));
+    var tail = goodRows.length && goodRows[goodRows.length - 1].length < n ? goodRows.pop() : [];
+    var order = [], lastCol = -1, g = 0;
+    for (var r = 0; g < goodRows.length || Object.keys(badRows).length; r++) {
+      var list = badRows[r];
+      if (list) {
+        delete badRows[r];
+        list.forEach(function (row) {
+          var a = row[0], spots = [];
+          row.sort(function (x, y) { return h[y] - h[x]; });
+          row.splice(row.indexOf(a), 1);
+          for (var c = 0; c <= row.length; c++) if (c !== lastCol) spots.push(c);
+          var col = spots[Math.floor(Math.random() * spots.length)];
+          row.splice(col, 0, a);
+          lastCol = col;
+          order = order.concat(row);
+        });
+      } else if (g < goodRows.length) order = order.concat(goodRows[g++]);
+      else break;
+    }
+    Object.keys(badRows).forEach(function (r) { badRows[r].forEach(function (row) { order = order.concat(row); }); });
+    order = order.concat(tail);
+    order.forEach(function (i) { grid.appendChild(cards[i]); });
   }
   var rt = null;
   function relayout() {
