@@ -26,6 +26,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronCall } from "../_shared/cron.ts";
+import { dmarcAligned, domainIn } from "../_shared/mail_auth.ts";
 import PostalMime from "npm:postal-mime@2";
 import { Imap, imapQuote, searchUids } from "../_shared/imap.ts";
 import { htmlToText } from "../_shared/clearlydev_email.ts";
@@ -51,6 +52,17 @@ const TZ = "Australia/Hobart";
 // Senders worth opening for receipts (IMAP FROM is a substring match).
 const VENDOR_FROM = ["anthropic", "openai", "notion", "migadu", "discord", "stripe.com", "x.com", "roblox", "builtbybit", "tebex",
   "rotechads", "sellhub", "payhip", "paypal", "accotax", "xero"];
+// A receipt is only filed when it comes from one of these domains (or a
+// subdomain) and the receiving server saw a DMARC pass for it. The IMAP search
+// above is only a first filter: anyone can put "Stripe" in a display name.
+const VENDOR_DOMAINS = ["anthropic.com", "openai.com", "notion.so", "makenotion.com", "migadu.com", "discord.com", "discordapp.com",
+  "stripe.com", "x.com", "twitter.com", "roblox.com", "builtbybit.com", "tebex.io", "rotechads.com", "sellhub.cx", "payhip.com",
+  "paypal.com", "paypal.com.au", "accotax.com.au", "xero.com"];
+// deno-lint-ignore no-explicit-any
+function receiptSenderOk(mail: any): boolean {
+  const dom = String(mail?.from?.address || "").toLowerCase().split("@")[1] || "";
+  return domainIn(dom, VENDOR_DOMAINS) && dmarcAligned(mail, dom);
+}
 // Vendor = the "Paid to" the bank import gave that company. First match wins, so the
 // specific ones come first. `subject` limits a vendor to its receipt emails only.
 const VENDORS: { re: RegExp; vendor: string; subject?: RegExp }[] = [
@@ -290,7 +302,7 @@ Deno.serve(async (req) => {
       patch.uidvalidity = validity;
 
       const fetchOne = async (uid: number, headersOnly: boolean) => {
-        const f = await imap.cmd(`UID FETCH ${uid} (${headersOnly ? "BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]" : "BODY.PEEK[]"})`);
+        const f = await imap.cmd(`UID FETCH ${uid} (${headersOnly ? "BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID AUTHENTICATION-RESULTS)]" : "BODY.PEEK[]"})`);
         const raw = f.literals[0];
         if (!raw) return null;
         const mail = await PostalMime.parse(raw);
@@ -305,8 +317,7 @@ Deno.serve(async (req) => {
           if (Date.now() - started > RUN_BUDGET_MS) break;
           const head = await fetchOne(uid, true);
           if (head) {
-            const fromAddr = String(head.mail.from?.address || "") + " " + String(head.mail.from?.name || "");
-            const vendorish = VENDOR_FROM.some((v) => fromAddr.toLowerCase().includes(v));
+            const vendorish = receiptSenderOk(head.mail);
             if (TASK_LABELS[account]) { await handleTask(account, head.mail, head.messageId); out.tasks++; }
             if (vendorish && RECEIPT_ACCOUNTS.has(account)) {
               const full = await fetchOne(uid, false);
@@ -326,7 +337,7 @@ Deno.serve(async (req) => {
         for (const uid of batch) {
           if (Date.now() - started > RUN_BUDGET_MS) break;
           const full = await fetchOne(uid, false);
-          if (full) { await handleReceipt(account, full.mail, full.raw, full.messageId); out.read++; }
+          if (full && receiptSenderOk(full.mail)) { await handleReceipt(account, full.mail, full.raw, full.messageId); out.read++; }
           backfillUid = uid;
         }
         if (!uids.length || (batch.length === uids.length && backfillUid >= batch[batch.length - 1])) backfillDone = true;
