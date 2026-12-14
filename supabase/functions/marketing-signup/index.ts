@@ -156,7 +156,13 @@ Deno.serve(async (req: Request) => {
     // was already on the list. A stranger's address that is not on the list yet is
     // added as before (the first email carries the unsubscribe link).
     if (source !== "popup") {
-      const ownsEmail = !!userId && userEmail === email;
+      // Email sign-ups are confirmed automatically, so the account's address
+      // only counts as theirs once email_proven() says so.
+      let ownsEmail = !!userId && userEmail === email;
+      if (ownsEmail) {
+        const { data: proven } = await admin.rpc("email_proven", { p_user: userId, p_email: email });
+        ownsEmail = proven === true;
+      }
       if (existing && !ownsEmail) return json({ ok: true, code: null });
       await admin.from("marketing_optins").upsert({
         email,

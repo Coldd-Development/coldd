@@ -461,11 +461,6 @@
         });
       });
     },
-    emailExists: function (email) {
-      return client.rpc('email_exists', { check_email: email }).then(function (res) {
-        return !!(res.data === true);
-      });
-    },
     sendPasswordReset: function (email) {
       return client.functions.invoke('password-reset-code', { body: { action: 'send', email: email } }).then(function (res) {
         if (res.error) {

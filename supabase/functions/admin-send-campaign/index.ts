@@ -160,7 +160,7 @@ Deno.serve(async (req: Request) => {
       // (profiles.marketing_unsubscribed) without touching marketing_optins,
       // or be banned - exclude both.
       const { data: profRows, error: profileError } = await admin
-        .from("profiles").select("email, email_unsub_token, banned, marketing_unsubscribed, notification_prefs").not("email", "is", null);
+        .from("profiles").select("id, email, email_unsub_token, banned, marketing_unsubscribed, notification_prefs").not("email", "is", null);
       if (profileError) return json({ ok: false, error: "Could not check marketing preferences." }, 503);
       const blocked = new Set(
         (profRows || [])
@@ -176,12 +176,21 @@ Deno.serve(async (req: Request) => {
           return true;
         })
         .map((r) => ({ to: r.email as string, token: r.unsub_token as string }));
-      for (const p of profRows || []) {
+      // An account's promotions toggle is consent only for an address it has
+      // proven (email sign-ups are confirmed automatically).
+      const candidates = (profRows || []).filter((p) => {
         const email = String(p.email || "").toLowerCase();
-        if (p.notification_prefs?.promotions === true && !blocked.has(email) && !seen.has(email) && !SYNTH_EMAIL_RE.test(email)) {
+        return p.notification_prefs?.promotions === true && !blocked.has(email) && !seen.has(email) && !SYNTH_EMAIL_RE.test(email);
+      });
+      for (let i = 0; i < candidates.length; i += 20) {
+        const chunk = candidates.slice(i, i + 20);
+        const proofs = await Promise.all(chunk.map((p) => admin.rpc("email_proven", { p_user: p.id, p_email: p.email })));
+        chunk.forEach((p, k) => {
+          const email = String(p.email || "").toLowerCase();
+          if (proofs[k].data !== true || seen.has(email)) return;
           recipientList.push({ to: email, token: p.email_unsub_token });
           seen.add(email);
-        }
+        });
       }
     }
 
