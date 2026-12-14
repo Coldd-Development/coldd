@@ -1297,7 +1297,6 @@
         var tiers = (opts.tiers || []).map(function (t) {
           return { pct: t.pct, at: rawThr(t) };
         }).sort(function (a, b) { return a.at - b.at; });
-        // A cart of only resell licences gets no tier discount, so no ladder; a mixed cart says so.
         var resellOnly = opts.lines > 0 && opts.resellLines >= opts.lines;
         if (!(sub > 0) || !tiers.length || resellOnly) return { hidden: true, html: '', tier: null, next: null, gap: 0 };
 
@@ -2756,17 +2755,12 @@
       window.addEventListener('coldd:cart-sync', function (e) {
         if (e.detail && e.detail.source === 'drawer') return;
         reloadCart();
-        // A change made by checkout, the success page or the upsell on this device.
         if (!(e.detail && e.detail.source === 'account') && window.__coldAccountSync) window.__coldAccountSync.localChange();
       });
       window.addEventListener('storage', function (e) {
         if (e.key === KEY || e.key === null) reloadCart();
       });
 
-      // A signed-in buyer's cart and currency follow the account to every device (user_carts,
-      // 2026-12-05: a cart filled on PC was empty on the phone). The first time an account syncs
-      // on a device the two carts are merged; after that the side changed last wins, so taking
-      // something out on one device sticks on the others. Checked again whenever the tab comes back.
       window.__coldAccountSync = (function () {
         var SYNC_KEY = 'coldd_cart_sync', CUR_KEY = 'coldd_currency';
         var uid = null, pushTimer = null, lastPull = 0;
@@ -2786,7 +2780,7 @@
         }
         function localChange() {
           if (!uid) return;
-          if (st().uid !== uid) return; // not merged on this device yet: pull() does that first
+          if (st().uid !== uid) return;
           setSt({ uid: uid, at: Date.now() });
           push();
         }
@@ -2822,7 +2816,6 @@
                 updateBadge(); renderCart();
                 try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'account' } })); } catch (e) {}
               }
-              // Currency: the choice made last, on whichever device, wins.
               var rAt = row && row.currency_at ? Date.parse(row.currency_at) : 0;
               if (row && row.currency && rAt > curAt() && row.currency !== curVal() && window.__setCurrency) window.__setCurrency(row.currency, rAt);
               else if (curAt() > rAt && curVal()) needPush = true;
@@ -5099,7 +5092,7 @@
         if(Array.prototype.some.call(refMethod.options,function(o){return o.value===old;})) refMethod.value=old;
         var b=refStats&&refStats.balances&&refStats.balances[source]||{};
         ['Earned','Available','Paid'].forEach(function(key){var el=document.getElementById('refStat'+key);if(el)el.textContent=refNative(source,b[key==='Available'?'available':key==='Earned'?'earned':'paid']);});
-        document.getElementById('refBalanceHelp').textContent=Number(b.debt)>0?'Previous refunds exceed remaining earnings by '+refNative(source,b.debt)+'. Future earnings cover that amount first.':'USD and Robux earnings stay separate. Sandbox purchases do not earn commission.';
+        document.getElementById('refBalanceHelp').textContent=Number(b.debt)>0?'Previous refunds exceed remaining earnings by '+refNative(source,b.debt)+'. Future earnings cover that amount first.':'USD and Robux earnings stay separate. Test purchases do not earn commission.';
         refMethodFields();
       }
       function refEndEdit() {

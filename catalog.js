@@ -375,7 +375,6 @@
     window.__price = function (usd) { return (Number(usd) || 0) <= 0 ? 'Free' : window.__money(usd); };
     window.__currencyMode = function () { return mode; };
     window.__fiatCode = function () { return fiatCode; };
-    // A currency chosen on another device (account sync in app.js), keeping that choice's time.
     window.__setCurrency = function (value, at) {
       if (value === 'robux') mode = 'robux';
       else if (byCode[value]) { mode = 'fiat'; fiatCode = value; }

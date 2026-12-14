@@ -391,7 +391,7 @@
       });
     },
     signInRoblox: function (returnTo) {
-      if (!ROBLOX_OAUTH_CLIENT_ID) { console.error('[coldd] Roblox OAuth client ID not configured yet.'); return; }
+      if (!ROBLOX_OAUTH_CLIENT_ID) { console.error('[coldd] Roblox sign-in is unavailable.'); return; }
       var redirectUri = location.origin + '/roblox-callback.html';
       var state = '';
       try {

@@ -10,7 +10,7 @@
   if (!window.coldSupabase) { releaseGateHold(); return; }
 
   var path = location.pathname.replace(/\/+$/, '') || '/';
-  var AUTH_PATHS = ['/signin', '/signup', '/forgot', '/reset', '/callback', '/roblox-callback', '/lock'];
+  var AUTH_PATHS = ['/signin', '/signup', '/forgot', '/reset', '/callback', '/roblox-callback'];
   if (AUTH_PATHS.indexOf(path) !== -1 || AUTH_PATHS.indexOf(path.replace(/\.html$/, '')) !== -1 || path.indexOf('/admin') === 0) {
     releaseGateHold();
     return;
@@ -144,7 +144,7 @@
 
     if (status.mode === 'maintenance') {
       rememberMode('maintenance');
-      var grantBypassView = function (isTester) {
+      var openForStaff = function (isTester) {
         var previewing = false;
         try { previewing = sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch (e) {}
         var dismissed = false;
@@ -159,10 +159,10 @@
         Promise.resolve(window.coldSupabase.rpc('is_maintenance_tester')).then(function (r) {
           return !!(r && !r.error && r.data === true);
         }, function () { return false; }).then(function (isTester) {
-          if (isTester) { grantBypassView(true); return; }
+          if (isTester) { openForStaff(true); return; }
           window.coldAuth.checkIsAdmin().then(function (info) {
             if (!info.isAdmin) { dropBanner(); showMaintenanceOverlay(status); releaseGateHold(); return; }
-            grantBypassView(false);
+            openForStaff(false);
           });
         });
       }).catch(function () {
