@@ -49,6 +49,21 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // Links that came from outside (page paths, marketplace and reseller links,
+  // claim fields): only http(s) or a path on this site, never javascript: or data:.
+  function safeHref(u) {
+    u = String(u == null ? '' : u).trim();
+    return /^https?:\/\/[^\s"'<>\\]+$/i.test(u) || /^\/(?![\/\\])[^\s"'<>\\]*$/.test(u) ? u : '#';
+  }
+  // A value for CSS url('...'): esc() turns ' into &#39;, which the browser
+  // decodes back to ' inside a style attribute, so quotes, backslashes and
+  // spaces are refused here instead of escaped.
+  function cssUrl(u) {
+    u = String(u == null ? '' : u).trim();
+    return /^(?:https?:\/\/|\/(?![\/\\])|data:image\/[a-z0-9.+-]+;base64,)[^\s'"\\<>]*$/i.test(u) ? u : '';
+  }
+  // Emailed receipts are shown with no remote images, fonts or scripts.
+  var RCPT_CSP = '<meta http-equiv="Content-Security-Policy" content="default-src ' + "'none'" + '; style-src ' + "'unsafe-inline'" + '; img-src data:">';
   function dialogAlert(message) {
     return window.coldDialog.alert(message, { title: 'Something went wrong' });
   }
@@ -2114,7 +2129,7 @@
       var amount = o.currency === 'robux' ? robuxRaw(o.totalRobux) : fmtA(usdToAudAt(o.total, Date.parse(o.paidAt || o.date)));
       var method = paymentMethodLabel(o);
       return '<button type="button" class="adm-ro-row" data-order="' + esc(o.id) + '">' +
-        '<span class="adm-ro-prod"><span class="adm-ro-thumb"' + (o.image ? ' style="background-image:url(\'' + esc(o.image) + '\')"' : '') + '></span>' +
+        '<span class="adm-ro-prod"><span class="adm-ro-thumb"' + (o.image ? ' style="background-image:url(\'' + esc(cssUrl(o.image)) + '\')"' : '') + '></span>' +
           '<span class="adm-ro-name"><span class="adm-ro-title">' + esc(o.title) + '</span><span class="adm-ro-meta">' + esc(o.userName) + ' · ' + esc(method) + '</span></span></span>' +
         '<span class="adm-ro-buyer">' + esc(o.userName) + '</span>' +
         '<span class="adm-ro-method">' + esc(method) + '</span>' +
@@ -2552,7 +2567,7 @@
   }
   function feedRowHtml(e) { return e.ch === 'bbb' ? feedBbbRowHtml(e, false) : orderRowHTML(e.o); }
   function orderRowHTML(o) {
-    return '<div class="dash-row"><span class="dr-thumb" style="background-image:url(\'' + o.image + '\')"></span>' +
+    return '<div class="dash-row"><span class="dr-thumb" style="background-image:url(\'' + esc(cssUrl(o.image)) + '\')"></span>' +
       '<div class="dr-main"><div class="dr-title">' + esc(o.title) + '</div><div class="dr-sub">' + fmtDateTime(new Date(o.date)) + ' · ' + esc(o.id) + ' · ' + esc(o.userName) + '</div></div>' +
       statusBadge(o.status) + channelBadge('site') + '<span class="p-price" style="margin-left:12px;">' + orderAmount(o) + '</span></div>';
   }
@@ -3428,7 +3443,7 @@
     var show = ABANDONED_OPEN ? ABANDONED.slice(0, 50) : ABANDONED.slice(0, 6);
     body.innerHTML = show.map(function (a) {
       var state = a.recoveryEmailSentAt ? 'Reminder sent ' + fmtDate(new Date(a.recoveryEmailSentAt)) : a.email ? 'No reminder yet' : 'No email';
-      return '<div class="adm-cust-row"><span class="adm-or-thumb"' + (a.image ? ' style="background-image:url(\'' + esc(window.imgUrl ? window.imgUrl(a.image) : a.image) + '\')"' : '') + '></span>' +
+      return '<div class="adm-cust-row"><span class="adm-or-thumb"' + (a.image ? ' style="background-image:url(\'' + esc(cssUrl(window.imgUrl ? window.imgUrl(a.image) : a.image)) + '\')"' : '') + '></span>' +
         '<span class="adm-cust-name"><b title="' + esc(a.title) + '">' + esc(a.title) + '</b><small>' + esc(a.email || 'Guest') + ' · ' + esc(fmtDate(new Date(a.date))) + '</small></span>' +
         '<span class="adm-an-pval">' + fmtA(usdToAudAt(a.value, Date.parse(a.date))) + '<small>' + esc(state) + '</small></span></div>';
     }).join('') || anEmpty('No open carts.');
@@ -3589,7 +3604,7 @@
       var list = inR.filter(function (v) { return SOC_TOP === 'all' || v.pf === SOC_TOP; }).sort(function (a, b) { return b.views - a.views; }).slice(0, 10);
       top.innerHTML = list.length ? '<div class="adm-an-list">' + list.map(function (v, i) {
         var pf = socPf(v.pf), er = v.views ? v.inter / v.views * 100 : 0;
-        var name = v.url ? '<a href="' + esc(v.url) + '" target="_blank" rel="noopener" title="' + esc(v.title) + '">' + esc(v.title || 'Untitled') + '</a>' : '<b title="' + esc(v.title) + '">' + esc(v.title || 'Untitled') + '</b>';
+        var name = v.url ? '<a href="' + esc(safeHref(v.url)) + '" target="_blank" rel="noopener" title="' + esc(v.title) + '">' + esc(v.title || 'Untitled') + '</a>' : '<b title="' + esc(v.title) + '">' + esc(v.title || 'Untitled') + '</b>';
         return '<div class="adm-soc-vid"><span class="adm-an-rank">' + (i + 1) + '</span><span class="adm-soc-main">' + name +
           '<small><i style="background:' + pf.color + '"></i>' + esc(pf.label) + ' · ' + esc(new Date(v.t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) + '</small></span>' +
           '<span class="adm-soc-num">' + num(v.views) + '<small>views</small></span><span class="adm-soc-num">' + pct(er) + '<small>engagement</small></span></div>';
@@ -3705,7 +3720,7 @@
       var serversSorted = ADBLOX_SERVERS.slice().sort(function (a, b) { return (b.sent || 0) - (a.sent || 0); });
       $('admAdbloxServersBody').innerHTML = serversSorted.map(function (sv) {
         return '<tr><td>' +
-          (sv.guild_icon_url ? '<span style="background-image:url(\'' + esc(sv.guild_icon_url) + '\');background-size:cover;width:20px;height:20px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:8px;"></span>' : '') +
+          (sv.guild_icon_url ? '<span style="background-image:url(\'' + esc(cssUrl(sv.guild_icon_url)) + '\');background-size:cover;width:20px;height:20px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:8px;"></span>' : '') +
           esc(sv.guild_name || sv.guild_id) + '</td>' +
           '<td>' + (sv.sent || 0).toLocaleString('en-US') + '</td>' +
           '<td>' + (sv.failed ? esc(sv.failed) : '0') + '</td>' +
@@ -4838,7 +4853,7 @@
       var img = p.image || bbbCoverFor(p.title);
       var pfs = HOME_PLATFORMS.filter(function (x) { return p.pfs[x.key]; }).map(function (x) { return '<span title="' + esc(x.label) + '">' + pfMark(x.key) + '</span>'; }).join('');
       return '<div class="adm-an-prod"><span class="adm-an-rank">' + (i + 1) + '</span>' +
-        '<span class="adm-or-thumb"' + (img ? ' style="background-image:url(\'' + esc(img) + '\')"' : '') + '></span>' +
+        '<span class="adm-or-thumb"' + (img ? ' style="background-image:url(\'' + esc(cssUrl(img)) + '\')"' : '') + '></span>' +
         '<span class="adm-an-pname"><b title="' + esc(p.title) + '">' + esc(p.title) + '</b><span class="adm-an-pfs">' + pfs + '<em>' + plural(p.units, 'sale') + '</em></span></span>' +
         '<span class="adm-an-pval">' + fmtA(p.v) + (p.robux ? '<small title="' + esc(robuxRaw(p.robux) + ' after Roblox\'s cut, ' + fmtA(anVal(0, p.robux)) + ' at DevEx') + '">' + robuxRaw(p.robux) + '</small>' : '') + '</span></div>';
     }).join('') : anEmpty('No sales in this range.');
@@ -5160,7 +5175,7 @@
   }
   function retNames(prods) { return prods.map(function (x) { return x.title; }).join(', ') || 'Unknown product'; }
   function retTitle(prods) { return (prods[0] ? prods[0].title : 'Unknown product') + (prods.length > 1 ? ' + ' + num(prods.length - 1) + ' more' : ''); }
-  function retThumb(x, cls) { return '<span class="' + cls + '"' + (x && x.image ? ' style="background-image:url(\'' + esc(x.image) + '\')"' : '') + '></span>'; }
+  function retThumb(x, cls) { return '<span class="' + cls + '"' + (x && x.image ? ' style="background-image:url(\'' + esc(cssUrl(x.image)) + '\')"' : '') + '></span>'; }
   function retWhen(t) {
     var d = new Date(t), yr = d.getFullYear() !== new Date().getFullYear();
     return { day: d.toLocaleDateString('en-AU', yr ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }),
@@ -5568,7 +5583,7 @@
       shown.map(function (it) {
         var pid = it.key.indexOf('p:') === 0 ? it.key.slice(2) : '';
         var logos = Object.keys(it.pfs).map(pfMark).join('');
-        var thumb = it.image ? '<span class="adm-cat-thumb" style="background-image:url(\'' + esc(it.image) + '\')"></span>' : '<span class="adm-cat-thumb is-logo">' + pfMark(Object.keys(it.pfs)[0]) + '</span>';
+        var thumb = it.image ? '<span class="adm-cat-thumb" style="background-image:url(\'' + esc(cssUrl(it.image)) + '\')"></span>' : '<span class="adm-cat-thumb is-logo">' + pfMark(Object.keys(it.pfs)[0]) + '</span>';
         var inner = thumb + '<span class="adm-cat-sub-name"><b title="' + esc(it.title) + '">' + esc(it.title) + '</b><small>' + logos + plural(it.n, 'sale') + (pid ? '' : ' · not on coldd.dev') + '</small></span>' +
           '<span class="adm-cat-sub-val">' + moneyBoth(it.aud, it.robux) + '</span>' +
           (pid ? '<span class="adm-cat-fix">Set category</span>' : '<span></span>');
@@ -5588,7 +5603,7 @@
     return '<div class="adm-cat-sub">' + anCatItems(x).slice(0, 5).map(function (it) {
       var pid = it.key.indexOf('p:') === 0 ? it.key.slice(2) : '';
       var logos = Object.keys(it.pfs).map(pfMark).join('');
-      var thumb = it.image ? '<span class="adm-cat-thumb" style="background-image:url(\'' + esc(it.image) + '\')"></span>' : '<span class="adm-cat-thumb is-logo">' + pfMark(Object.keys(it.pfs)[0]) + '</span>';
+      var thumb = it.image ? '<span class="adm-cat-thumb" style="background-image:url(\'' + esc(cssUrl(it.image)) + '\')"></span>' : '<span class="adm-cat-thumb is-logo">' + pfMark(Object.keys(it.pfs)[0]) + '</span>';
       var inner = thumb + '<span class="adm-cat-sub-name"><b title="' + esc(it.title) + '">' + esc(it.title) + '</b><small>' + logos + plural(it.n, 'sale') + '</small></span>' +
         '<span class="adm-cat-sub-val">' + moneyBoth(it.aud, it.robux) + '</span><span></span>';
       return pid ? '<a class="adm-cat-sub-row" href="/admin/products/' + esc(pid) + '/" data-cat-pid="' + esc(pid) + '">' + inner + '</a>' : '<div class="adm-cat-sub-row">' + inner + '</div>';
@@ -5895,7 +5910,7 @@
       rows.forEach(function (r) { var o = byP[r.p] = byP[r.p] || { p: r.p, views: 0, ses: {} }; o.views++; o.ses[r.s] = 1; });
       var list = Object.keys(byP).map(function (k) { var o = byP[k]; o.visits = Object.keys(o.ses).length; return o; }).sort(function (a, b) { return b.views - a.views; }).slice(0, 30);
       pg.innerHTML = list.length ? list.map(function (o, i) {
-        return '<div class="adm-site-page"><span class="adm-an-rank">' + (i + 1) + '</span><a class="adm-site-path" href="' + esc(o.p) + '" target="_blank" rel="noopener" title="' + esc(o.p) + '">' + esc(o.p) + '</a>' +
+        return '<div class="adm-site-page"><span class="adm-an-rank">' + (i + 1) + '</span><a class="adm-site-path" href="' + esc(safeHref(o.p)) + '" target="_blank" rel="noopener" title="' + esc(o.p) + '">' + esc(o.p) + '</a>' +
           '<span class="adm-site-num">' + num(o.views) + '<small>' + plural(o.visits, 'visit') + '</small></span></div>';
       }).join('') : anEmpty('No page views in this range.');
     }
@@ -6066,7 +6081,7 @@
     else {
       var pid = top.key.indexOf('p:') === 0 ? top.key.slice(2) : '', img = top.image || bbbCoverFor(top.title);
       cells.push('<div class="adm-kpi-cell adm-pr-best"' + (pid ? ' data-pid="' + esc(pid) + '" role="button" tabindex="0" aria-label="Edit ' + esc(top.title) + '"' : '') + '><span class="adm-kpi-label">' + best + '</span>' +
-        '<span class="adm-pr-best-row"><span class="adm-pr-best-img"' + (img ? ' style="background-image:url(\'' + esc(img) + '\')"' : '') + '></span>' +
+        '<span class="adm-pr-best-row"><span class="adm-pr-best-img"' + (img ? ' style="background-image:url(\'' + esc(cssUrl(img)) + '\')"' : '') + '></span>' +
         '<span class="adm-pr-best-txt"><b>' + esc(top.title) + '</b><small>' + fmtA(top.v) + ' from ' + plural(top.n, 'sale') + '</small></span></span></div>');
     }
     grid.innerHTML = cells.join('');
@@ -6090,7 +6105,7 @@
     var ICON_VIEW = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
     body.innerHTML = rows.map(function (p) {
       var s = ps[p.id] || { units: 0, aud: 0, robux: 0 };
-      var img = p.image ? ' style="background-image:url(\'' + esc(p.image) + '\')"' : '';
+      var img = p.image ? ' style="background-image:url(\'' + esc(cssUrl(p.image)) + '\')"' : '';
       return '<div class="adm-pr-row' + (p.visible ? '' : ' is-hidden') + '" data-id="' + esc(p.id) + '" tabindex="0" role="button" aria-label="Edit ' + esc(p.title) + '">' +
         '<span class="adm-pr-img' + (p.image ? '' : ' is-empty') + '"' + img + '>' + (p.image ? '' : esc(String(p.title || '?').charAt(0).toUpperCase())) + (p.visible ? '' : '<em>Hidden</em>') + '</span>' +
         '<span class="adm-pr-main"><b title="' + esc(p.title) + '">' + esc(p.title) + '</b><small>' + esc(p.cat || 'Uncategorised') + '</small></span>' +
@@ -7856,7 +7871,7 @@
     var matches = allProducts().filter(function (p) { return p.title.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
     results.innerHTML = matches.map(function (p) {
       return '<button type="button" class="adm-upd-result" data-id="' + esc(p.id) + '">' +
-        '<span class="dr-thumb" style="width:36px;height:26px;border-radius:6px;flex:0 0 auto;background-image:url(\'' + p.image + '\')"></span>' +
+        '<span class="dr-thumb" style="width:36px;height:26px;border-radius:6px;flex:0 0 auto;background-image:url(\'' + esc(cssUrl(p.image)) + '\')"></span>' +
         '<span>' + esc(p.title) + '</span></button>';
     }).join('') || '<p class="adm-empty" style="padding:8px 0;">No products match.</p>';
   }
@@ -7895,7 +7910,7 @@
   function selectUpdateProduct(id) {
     var p = findProduct(id); if (!p) return;
     updSelectedId = id; updPendingPath = null; updPendingTech = null;
-    $('admUpdThumb').style.backgroundImage = "url('" + p.image + "')";
+    $('admUpdThumb').style.backgroundImage = "url('" + cssUrl(p.image) + "')";
     $('admUpdSelectedName').textContent = p.title;
     $('admUpdVersion').value = '';
     $('admUpdChangelog').value = '';
@@ -8828,7 +8843,7 @@
     var list = shown.map(function (i) {
       return '<li class="adm-bbb-issue"><span class="dt-badge warn">' + esc(label[i.kind] || 'Check') + '</span>' +
         '<span class="adm-bbb-issue-text"><strong>' + esc(i.title) + '</strong> <span class="adm-sub">' + esc(i.text) + '</span></span>' +
-        (i.url ? '<a class="adm-mp-done" href="' + esc(i.url) + '" target="_blank" rel="noopener">Open listing</a>' : '') +
+        (i.url ? '<a class="adm-mp-done" href="' + esc(safeHref(i.url)) + '" target="_blank" rel="noopener">Open listing</a>' : '') +
         '<button type="button" class="adm-mp-del" data-bbb-dismiss="' + esc(i.key) + '" title="Dismiss" aria-label="Dismiss this issue">' + ADM_ICON_X + '</button></li>';
     }).join('');
     return '<details class="adm-collapse adm-bbb-issues"><summary class="adm-bbb-issues-sum"><span>Listing checks <strong>' + shown.length + '</strong>' + (hidden ? ' <span class="adm-sub">' + hidden + ' dismissed</span>' : '') +
@@ -9231,7 +9246,7 @@
       });
       rowOrder.sort(function (a, b) { return KIND_ORDER[rows[a].kind] - KIND_ORDER[rows[b].kind]; });
       var mks = {}; g.rows.forEach(function (r) { mks[r.mk] = 1; });
-      var thumb = '<span class="adm-mp-thumb"' + (p.image ? ' style="background-image:url(\'' + esc(p.image) + '\')"' : '') + '></span>';
+      var thumb = '<span class="adm-mp-thumb"' + (p.image ? ' style="background-image:url(\'' + esc(cssUrl(p.image)) + '\')"' : '') + '></span>';
       return rowOrder.map(function (k) {
           var row = rows[k];
           // The same task more than once on a marketplace is one chip with a count.
@@ -9653,7 +9668,7 @@
       var lk = orderProdLink(r, bbbUrls);
       var label = (HOME_PLATFORMS.filter(function (p) { return p.key === r.pf; })[0] || {}).label || r.pf;
       var thumb = r.thumb
-        ? '<span class="adm-or-thumb" style="background-image:url(\'' + esc(r.thumb) + '\')"></span>'
+        ? '<span class="adm-or-thumb" style="background-image:url(\'' + esc(cssUrl(r.thumb)) + '\')"></span>'
         : '<span class="adm-or-thumb is-logo">' + pfMark(r.pf) + '</span>';
       var d = new Date(r.t);
       var prod = thumb + '<span class="adm-or-title" title="' + esc(r.title) + '">' + esc(r.title) + '</span>';
@@ -9821,7 +9836,7 @@
       if (!o.isTest && o.status === 'completed' && can('support')) actions += '<button type="button" class="btn btn-ghost adm-btn-sm" data-oi-action="refund">Refund</button><button type="button" class="btn btn-ghost adm-btn-sm is-danger" data-oi-action="revoke">Revoke licence</button>';
     } else if (r.kind === 'bbb') {
       var p = r.src, res = (BBB.resources || []).filter(function (x) { return String(x.resource_id) === String(p.resource_id); })[0];
-      rows += oiRow('Listing', res && res.url ? '<a href="' + esc(res.url) + '" target="_blank" rel="noopener">' + esc(r.title) + '</a>' : esc(r.title)) +
+      rows += oiRow('Listing', res && res.url ? '<a href="' + esc(safeHref(res.url)) + '" target="_blank" rel="noopener">' + esc(r.title) + '</a>' : esc(r.title)) +
         oiRow('Buyer', p.buyer_name ? (p.buyer_id ? '<a href="https://builtbybit.com/members/' + encodeURIComponent(p.buyer_id) + '/" target="_blank" rel="noopener">' + esc(p.buyer_name) + '</a>' : esc(p.buyer_name)) : '<span class="adm-sub">Not synced yet</span>') +
         oiRow('Bought', esc(fmtDateTime(new Date(p.purchased_at)))) +
         oiRow('Payment', esc(bbbMethodName(p.gateway))) +
@@ -9843,7 +9858,7 @@
         oiRow('Platform fee', !rb && s.net != null && s.usd - s.net > 0.004 ? oiUsd(s.usd - s.net) : '') +
         oiRow('Recorded from', esc(PS_SOURCE[s.source] || s.source || ''));
     }
-    var thumb = r.thumb ? '<span class="adm-or-thumb" style="background-image:url(\'' + esc(r.thumb) + '\')"></span>' : '<span class="adm-or-thumb is-logo">' + pfMark(r.pf) + '</span>';
+    var thumb = r.thumb ? '<span class="adm-or-thumb" style="background-image:url(\'' + esc(cssUrl(r.thumb)) + '\')"></span>' : '<span class="adm-or-thumb is-logo">' + pfMark(r.pf) + '</span>';
     OI_EL.firstChild.innerHTML = '<div class="adm-oi-head">' + thumb +
       '<div class="adm-oi-titles"><h3 id="admOiTitle">' + esc(r.title) + '</h3><p>' + esc(label) + ' · ' + esc(r.amount.replace(/<[^>]+>/g, '')) + '</p></div>' +
       '<button type="button" class="adm-oi-close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>' +
@@ -10155,7 +10170,7 @@
     var prize = detailRow('Prize', esc(GW_PRIZE[c.prize_type] || c.prize_type));
     if (c.prize_type === 'robux') {
       var gi = c.gamepass_info || {};
-      prize += detailRow('Gamepass', c.gamepass_url ? '<a href="' + esc(c.gamepass_url) + '" target="_blank" rel="noopener">' + esc(c.gamepass_url) + ADM_ICON_EXT + '</a>' + gwCopyBtn(c.gamepass_url) : '-');
+      prize += detailRow('Gamepass', c.gamepass_url ? '<a href="' + esc(safeHref(c.gamepass_url)) + '" target="_blank" rel="noopener">' + esc(c.gamepass_url) + ADM_ICON_EXT + '</a>' + gwCopyBtn(c.gamepass_url) : '-');
       if (gi.name) prize += detailRow('Gamepass name', esc(gi.name));
       if (gi.price != null) prize += detailRow('Gamepass price', 'R$ ' + esc(Number(gi.price).toLocaleString('en-US')) + (gi.forSale === false ? ' <span class="dt-badge err">Not on sale</span>' : ''));
       if (gi.creatorName) prize += detailRow('Gamepass owner', esc(gi.creatorName) + (gi.creatorType ? ' <span class="adm-sub">' + esc(gi.creatorType) + '</span>' : ''));
@@ -10179,7 +10194,7 @@
 
     // Proof
     var proof = c.proof_url
-      ? '<a class="adm-gw-proof" href="' + esc(c.proof_url) + '" target="_blank" rel="noopener"><img src="' + esc(c.proof_url) + '" alt="Proof screenshot for ' + esc(c.ref) + '" loading="lazy" /></a><p class="adm-note">Click the image to open it full size. The link expires after an hour; reload the panel for a fresh one.</p>'
+      ? '<a class="adm-gw-proof" href="' + esc(safeHref(c.proof_url)) + '" target="_blank" rel="noopener"><img src="' + esc(c.proof_url) + '" alt="Proof screenshot for ' + esc(c.ref) + '" loading="lazy" /></a><p class="adm-note">Click the image to open it full size. The link expires after an hour; reload the panel for a fresh one.</p>'
       : '<p class="adm-note">The screenshot couldn\'t be loaded. Refresh the list to try again.</p>';
 
     // Review
@@ -10365,7 +10380,7 @@
       if (r.sellingLocations.length) {
         locsHtml = '<div class="adm-reseller-locs">' + r.sellingLocations.map(function (l) {
           var label = l.platform || String(l.url || '').replace(/^https?:\/\//, '').split('/')[0] || 'Link';
-          return '<a class="adm-reseller-loc" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(label) + ADM_ICON_EXT + '</a>';
+          return '<a class="adm-reseller-loc" href="' + esc(safeHref(l.url)) + '" target="_blank" rel="noopener">' + esc(label) + ADM_ICON_EXT + '</a>';
         }).join('') + '</div>';
       } else if (r.onboarded && r.sellingWhere) {
         locsHtml = '<div class="adm-reseller-locs"><span class="adm-reseller-loc as-text">' + esc(r.sellingWhere) + '</span></div>';
@@ -10616,7 +10631,7 @@
       var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n || (b.rn ? b.sum / b.rn : 0) - (a.rn ? a.sum / a.rn : 0); }).slice(0, 6);
       top.innerHTML = list.length ? '<div class="adm-cust-list">' + list.map(function (b, i) {
         var p = findProduct(b.id);
-        return '<div class="adm-cust-row adm-rv-top"><span class="adm-an-rank">' + (i + 1) + '</span><span class="adm-or-thumb"' + (p && p.image ? ' style="background-image:url(\'' + esc(p.image) + '\')"' : '') + '></span>' +
+        return '<div class="adm-cust-row adm-rv-top"><span class="adm-an-rank">' + (i + 1) + '</span><span class="adm-or-thumb"' + (p && p.image ? ' style="background-image:url(\'' + esc(cssUrl(p.image)) + '\')"' : '') + '></span>' +
           '<span class="adm-cust-name"><b title="' + esc(b.title) + '">' + esc(b.title) + '</b><small>' + plural(b.n, 'review') + '</small></span>' +
           '<span class="adm-an-pval adm-rv-avg">' + (b.rn ? (b.sum / b.rn).toFixed(1) + '<span class="adm-star">★</span>' : homeIcon('thumb_up', 13) + num(b.up)) + '</span></div>';
       }).join('') + '</div>' : anEmpty('No product reviews yet.');
@@ -11267,7 +11282,7 @@
         var cover = bundleProd(b.cover_slug) || bundlePopular(prods);
         var pr = bundlePrices(b.slugs || [], Number(b.bundle_pct) || 0);
         return '<tr data-token="' + esc(b.token) + '">' +
-          '<td><div class="adm-bundle-cell"><span class="adm-bundle-thumb" style="background-image:url(\'' + esc(cover ? cover.image : '') + '\')"></span>' +
+          '<td><div class="adm-bundle-cell"><span class="adm-bundle-thumb" style="background-image:url(\'' + esc(cssUrl(cover ? cover.image : '')) + '\')"></span>' +
             '<div><div class="adm-bundle-name">' + esc(b.title || '') + '</div>' + (b.description ? '<div class="adm-bundle-sub">' + esc(b.description) + '</div>' : '') + '</div></div></td>' +
           '<td>' + esc((b.slugs || []).map(function (sl) { var p = bundleProd(sl); return p ? p.title : sl; }).join(', ')) + '</td>' +
           '<td>-' + esc(Math.round(b.bundle_pct)) + '%</td>' +
@@ -11358,8 +11373,8 @@
       box.hidden = false;
       box.innerHTML = '<div class="adm-bundle-preview-label">Preview</div>' +
         '<div class="pd-bundle-card"><div class="pd-bundle-art">' +
-        behind.map(function (x, k) { return '<span class="pd-bundle-back pd-bundle-back-' + (k + 1) + '" style="background-image:url(\'' + esc(x.image) + '\')"></span>'; }).join('') +
-        '<span class="pd-bundle-cover" style="background-image:url(\'' + esc(cover.image) + '\')">' +
+        behind.map(function (x, k) { return '<span class="pd-bundle-back pd-bundle-back-' + (k + 1) + '" style="background-image:url(\'' + esc(cssUrl(x.image)) + '\')"></span>'; }).join('') +
+        '<span class="pd-bundle-cover" style="background-image:url(\'' + esc(cssUrl(cover.image)) + '\')">' +
           '<span class="p-off">' + (pct > 0 ? '-' + Math.round(pct) + '%' : 'Bundle') + '</span>' +
           '<span class="pd-bundle-price"><b>' + usd(pr.sale) + '</b><s>' + usd(pr.list) + '</s></span></span></div>' +
         '<h3 class="pd-bundle-name">' + esc($('admBundleTitle').value || 'Bundle title') + '</h3>' +
@@ -11468,7 +11483,7 @@
         box.innerHTML = bundleSuggestions.map(function (sg, k) {
           var prods = sg.slugs.map(bundleProd).filter(Boolean);
           return '<div class="adm-sugg" data-k="' + k + '">' +
-            '<div class="adm-sugg-thumbs">' + prods.slice(0, 4).map(function (p) { return '<span class="adm-bundle-thumb" title="' + esc(p.title) + '" style="background-image:url(\'' + esc(p.image) + '\')"></span>'; }).join('') + '</div>' +
+            '<div class="adm-sugg-thumbs">' + prods.slice(0, 4).map(function (p) { return '<span class="adm-bundle-thumb" title="' + esc(p.title) + '" style="background-image:url(\'' + esc(cssUrl(p.image)) + '\')"></span>'; }).join('') + '</div>' +
             '<div class="adm-sugg-body"><div class="adm-bundle-name">' + esc(sg.titleOptions[0] || 'Bundle') + '</div>' +
               '<div class="adm-bundle-sub">' + esc(prods.map(function (p) { return p.title; }).join(' + ')) + '</div>' +
               '<div class="adm-sugg-meta"><span>' + esc(sg.reason) + '</span><span><span class="adm-bundle-was">' + usd(sg.listUsd) + '</span> ' + usd(sg.bundleUsd) + ' at ' + sg.suggestedPct + '% (up to ' + sg.maxPct + '%)</span></div></div>' +
@@ -11534,7 +11549,7 @@
     var deals = products.filter(function (p) { return p.weeklyDeal; });
     $('admWeeklyDealsBody').innerHTML = deals.length ? deals.map(function (p) {
       var pct = p.weeklyDealPct != null ? p.weeklyDealPct : Math.round((1 - p.price / p.wasPrice) * 100);
-      var thumb = p.image ? '<span class="adm-wd-thumb" style="background-image:url(&quot;' + esc(p.image) + '&quot;)"></span>' : '<span class="adm-wd-thumb"></span>';
+      var thumb = p.image ? '<span class="adm-wd-thumb" style="background-image:url(&quot;' + esc(cssUrl(p.image)) + '&quot;)"></span>' : '<span class="adm-wd-thumb"></span>';
       return '<tr data-id="' + esc(p.id) + '"><td><div class="adm-wd-prod">' + thumb + '<span class="adm-wd-name">' + esc(p.title) + '</span></div></td>' +
         '<td class="adm-wd-was">' + usd(p.wasPrice) + '</td><td class="adm-wd-now">' + usd(p.price) + '</td>' +
         '<td><span class="adm-wd-off">-' + pct + '%</span></td>' +
@@ -13747,7 +13762,7 @@
           fetch(url).then(function (x) { return x.text(); }).then(function (html) {
             if (box.__i !== i) return;
             body.innerHTML = '<iframe sandbox="" class="adm-fin-mailframe" title="' + esc(r.name || 'Email') + '"></iframe>';
-            body.querySelector('iframe').srcdoc = html;
+            body.querySelector('iframe').srcdoc = RCPT_CSP + html;
           }).catch(function () { body.innerHTML = '<p class="adm-empty">Could not open this email.</p>'; });
           return;
         }
@@ -13769,7 +13784,7 @@
         return fetch(url).then(function (x) { return x.text(); }).then(function (html) {
           if (el.__tok !== tok) return;
           el.innerHTML = '<iframe sandbox="" title="' + esc(r.name || 'Email') + '"></iframe>';
-          el.querySelector('iframe').srcdoc = html;
+          el.querySelector('iframe').srcdoc = RCPT_CSP + html;
         });
       }
       el.innerHTML = window.ADM_RCPT.media(r, url);

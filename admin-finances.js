@@ -16,6 +16,8 @@
 (function () {
   'use strict';
   var SALES_FROM = '2026-06-01', DAY = 86400000, RCPT = 'finance-receipts';
+  // Emailed receipts are shown with no remote images, fonts or scripts.
+  var RCPT_CSP = '<meta http-equiv="Content-Security-Policy" content="default-src ' + "'none'" + '; style-src ' + "'unsafe-inline'" + '; img-src data:">';
   var F = { access: null, loading: null, D: null, err: '', built: false, view: 'main', range: 'month', sheet: 'weeks', gstQ: null,
     inc: { kind: 'payout' }, incFilter: { type: '', from: '', to: '', q: '' }, editId: null, form: null, formHome: null, panel: null,
     expPrefill: null, filter: { cats: [], from: '', to: '', q: '' }, bankView: 'unsorted', importMsg: '', busy: false, warm: {}, memo: {} };
@@ -1182,7 +1184,7 @@
           fetch(url).then(function (x) { return x.text(); }).then(function (html) {
             if (box.__i !== i) return;
             body.innerHTML = '<iframe sandbox="" class="adm-fin-mailframe" title="' + esc(r.name || 'Email') + '"></iframe>';
-            body.querySelector('iframe').srcdoc = html;
+            body.querySelector('iframe').srcdoc = RCPT_CSP + html;
           }).catch(function () { body.innerHTML = '<p class="adm-empty">Could not open this email.</p>'; });
           return;
         }
@@ -1204,7 +1206,7 @@
         return fetch(url).then(function (x) { return x.text(); }).then(function (html) {
           if (el.__tok !== tok) return;
           el.innerHTML = '<iframe sandbox="" title="' + esc(r.name || 'Email') + '"></iframe>';
-          el.querySelector('iframe').srcdoc = html;
+          el.querySelector('iframe').srcdoc = RCPT_CSP + html;
         });
       }
       el.innerHTML = RC.media(r, url);
