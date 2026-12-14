@@ -2900,6 +2900,41 @@
         }
         return money(subtotal() + addonsUsd());
       }
+      function saleOffUsd() {
+        var s = window.__saleEvent && window.__saleEvent();
+        if (!s || !window.__saleCovers) return 0;
+        var scoped = cart.reduce(function (t, i) {
+          var base = String(i.id).replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
+          var p = (window.__CATALOG || []).filter(function (c) { return c.id === base; })[0] || null;
+          return window.__saleCovers(p, s) ? t + i.price * i.qty : t;
+        }, 0);
+        return Math.round(scoped * (s.pct / 100) * 100) / 100;
+      }
+      function orderOffUsd() {
+        var sub = subtotal(), d = saleOffUsd(), tier = null;
+        for (var k = 0; k < SPEND_TIERS.length; k++) { if (sub >= SPEND_TIERS[k].minSubtotal) { tier = SPEND_TIERS[k]; break; } }
+        if (tier) {
+          var tierBase = cart.reduce(function (t, i) { return i.licence === 'resell' || /--resell$/.test(i.id) ? t : t + i.price * i.qty; }, 0);
+          d += Math.round(tierBase * (tier.pct / 100) * 100) / 100;
+        }
+        return Math.min(d, sub);
+      }
+      function orderRobuxTotal() {
+        var rbxSub = 0, sub = subtotal(), saleUsd = saleOffUsd();
+        cart.forEach(function (i) {
+          var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
+          if (rbx == null) rbx = Math.round(i.price * ROBUX_PER_USD_FALLBACK);
+          rbxSub += rbx * i.qty;
+        });
+        var after = saleUsd > 0 && sub > 0 ? Math.round(rbxSub * (1 - saleUsd / sub)) : rbxSub;
+        var pct = 0, desc = SPEND_TIERS.slice().sort(function (a, b) { return b.minRobux - a.minRobux; });
+        for (var k = 0; k < desc.length; k++) { if (after >= desc[k].minRobux) { pct = desc[k].pct; break; } }
+        return Math.max(0, after - Math.round(after * (pct / 100))) + addonsRobux();
+      }
+      function orderTotalMoney() {
+        if (window.__currencyMode && window.__currencyMode() === 'robux') return 'R$ ' + Math.round(orderRobuxTotal()).toLocaleString('en-US');
+        return money(Math.max(0, subtotal() - orderOffUsd()) + addonsUsd());
+      }
 
       var SPEND_TIERS = [
         { minSubtotal: 200, minRobux: 50000, pct: 50 },
@@ -3005,7 +3040,10 @@
           countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump');
         }
         if (headCount) headCount.textContent = c + (c === 1 ? ' item' : ' items');
-        if (fabTotal) fabTotal.textContent = subtotalMoney();
+        if (fabTotal) {
+          fabTotal.textContent = orderTotalMoney();
+          try { localStorage.setItem('coldd_cart_pill_v1', JSON.stringify({ k: localStorage.getItem(KEY) || '[]', m: localStorage.getItem('coldd_currency') || '', t: fabTotal.textContent })); } catch (_) {}
+        }
         if (fab) fab.classList.toggle('has-items', c > 0);
       }
       window.addEventListener('currencychange', function () { updateBadge(); renderCart(); });
@@ -3091,7 +3129,11 @@
           row.querySelector('.ci-info').addEventListener('click', openProductPage);
           itemsEl.appendChild(row);
         });
-        if (subEl) subEl.textContent = subtotalMoney();
+        if (subEl) {
+          var subTxt = subtotalMoney(), totTxt = orderTotalMoney(), subLab = subEl.previousElementSibling;
+          if (totTxt !== subTxt) { subEl.innerHTML = '<s class="ci-was">' + esc(subTxt) + '</s> ' + esc(totTxt); if (subLab) subLab.textContent = 'Total'; }
+          else { subEl.textContent = subTxt; if (subLab) subLab.textContent = 'Subtotal'; }
+        }
         renderTierProgress();
       }
       function openCart() { renderCart(); if (overlay) overlay.hidden = false;
