@@ -146,8 +146,18 @@ Deno.serve(async (req: Request) => {
       }
       const { data: userId } = await admin.rpc("auth_user_id_by_email", { p_email: email });
       if (!userId) return json({ ok: false, error: "Incorrect or expired code." }, 400);
+      const { data: wasProven } = await admin.rpc("email_proven", { p_user: userId, p_email: email });
+      const { data: target } = await admin.auth.admin.getUserById(userId as string);
+      const providers = (target?.user?.app_metadata?.providers as string[] | undefined) || [String(target?.user?.app_metadata?.provider || "")];
       const { error: updErr } = await admin.auth.admin.updateUserById(userId as string, { password: newPassword });
       if (updErr) return json({ ok: false, error: "Could not update the password. Try a different one." }, 400);
+      // Until now nobody had proven this inbox, so a Roblox link on the account
+      // may belong to whoever registered the address first. The inbox owner can
+      // link their own Roblox account again.
+      if (wasProven !== true && providers.includes("email")) {
+        const { error: unlinkErr } = await admin.from("roblox_accounts").delete().eq("user_id", userId);
+        if (unlinkErr) console.error("[password-reset-code] roblox unlink failed:", unlinkErr.message);
+      }
       await admin.from("password_reset_codes").delete().eq("email", email);
       // Whoever was signed in to this account before the reset is signed out.
       const { error: revokeErr } = await admin.rpc("revoke_user_sessions", { p_user: userId });

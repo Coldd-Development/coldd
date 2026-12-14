@@ -102,6 +102,16 @@ Deno.serve(async (req: Request) => {
     const action = body.action;
 
     if (action === "send") {
+      if (/@roblox\.coldd\.internal$/i.test(email)) return json({ ok: false, error: "Add an email address to your account first." }, 400);
+      // Per account, per IP and overall caps: every code is a real email from
+      // our SMTP account, whose quota sign-up codes and password resets share.
+      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
+      const limits = await Promise.all([
+        admin.rpc("check_rate_limit", { p_key: "otp:" + user.id, p_max: 6, p_window_seconds: 3600 }),
+        admin.rpc("check_rate_limit", { p_key: "otp-ip:" + ip.slice(0, 64), p_max: 20, p_window_seconds: 3600 }),
+        admin.rpc("check_rate_limit", { p_key: "otp:all", p_max: 500, p_window_seconds: 3600 }),
+      ]);
+      if (limits.some((r) => r.data === false)) return json({ ok: false, error: "Too many codes requested. Please try again later." }, 429);
       const { data: existing } = await admin.from("email_otps").select("expires_at").eq("email", email).maybeSingle();
       if (existing) {
         const lastSentAt = new Date(existing.expires_at).getTime() - EXPIRY_MINUTES * 60_000;
@@ -171,6 +181,13 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, error: "Incorrect code." });
       }
 
+      // A Roblox link added before anyone proved this inbox may be a squatter's.
+      const { data: wasProven } = await admin.rpc("email_proven", { p_user: user.id, p_email: email });
+      const providers = (user.app_metadata?.providers as string[] | undefined) || [String(user.app_metadata?.provider || "")];
+      if (wasProven !== true && providers.includes("email")) {
+        const { error: unlinkErr } = await admin.from("roblox_accounts").delete().eq("user_id", user.id);
+        if (unlinkErr) console.error("[email-otp] roblox unlink failed:", unlinkErr.message);
+      }
       await admin.from("profiles").update({ email, email_verified: true }).eq("id", user.id);
       await admin.from("email_otps").delete().eq("email", email);
       return json({ ok: true });

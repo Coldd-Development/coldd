@@ -114,11 +114,16 @@ Deno.serve(async (req: Request) => {
 
     if (!validEmail(email)) return json({ ok: false, error: "Enter a valid email address." }, 400);
 
-    // Not already used by another account.
-    const { data: taken } = await admin.from("profiles").select("id").eq("email", email).maybeSingle();
-    if (taken && taken.id !== user.id) return json({ ok: false, error: "That email is already in use." }, 409);
-
     if (action === "send") {
+      // Whether the address already has an account is only said after the code
+      // matches (verify), so this step can't be used to look addresses up.
+      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
+      const limits = await Promise.all([
+        admin.rpc("check_rate_limit", { p_key: "claim:" + user.id, p_max: 6, p_window_seconds: 3600 }),
+        admin.rpc("check_rate_limit", { p_key: "otp-ip:" + ip.slice(0, 64), p_max: 20, p_window_seconds: 3600 }),
+        admin.rpc("check_rate_limit", { p_key: "otp:all", p_max: 500, p_window_seconds: 3600 }),
+      ]);
+      if (limits.some((r) => r.data === false)) return json({ ok: false, error: "Too many codes requested. Please try again later." }, 429);
       const { data: existing } = await admin.from("email_otps").select("expires_at").eq("email", email).maybeSingle();
       if (existing) {
         const lastSent = new Date(existing.expires_at).getTime() - EXPIRY_MIN * 60_000;
@@ -148,6 +153,8 @@ Deno.serve(async (req: Request) => {
       if ((await hash(code)) !== row.code_hash) {
         return json({ ok: false, error: "Incorrect code." }, 400);
       }
+      const { data: taken } = await admin.from("profiles").select("id").eq("email", email).maybeSingle();
+      if (taken && taken.id !== user.id) return json({ ok: false, error: "That email is already in use." }, 409);
 
       // We verified they control this inbox, so no second Supabase confirm.
       const { error: updErr } = await admin.auth.admin.updateUserById(user.id, { email, password, email_confirm: true });

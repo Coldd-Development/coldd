@@ -55,6 +55,17 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, linked: false });
     }
 
+    // A Roblox link signs in as this account later (roblox-signin), so an
+    // email sign-up may only add one once its email is proven: those are
+    // confirmed automatically, and a squatter could otherwise keep a way back
+    // in after the real owner resets the password.
+    const accountEmail = userData.user.email || "";
+    const providers = (userData.user.app_metadata?.providers as string[] | undefined) || [String(userData.user.app_metadata?.provider || "")];
+    if (providers.includes("email") && !/@roblox\.coldd\.internal$/i.test(accountEmail)) {
+      const { data: proven } = await admin.rpc("email_proven", { p_user: userData.user.id, p_email: accountEmail });
+      if (proven !== true) return json({ ok: false, code: "EMAIL_UNVERIFIED", error: "Verify your email before linking Roblox: sign out, sign back in and enter the code we email you." }, 403);
+    }
+
     const code = String(body.code || "");
     const redirectUri = String(body.redirectUri || "");
     if (!code || !redirectUri) return json({ ok: false, error: "Missing authorization code." }, 400);
