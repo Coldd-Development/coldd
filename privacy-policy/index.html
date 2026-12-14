@@ -451,9 +451,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261213prf"></script>
+  <script src="/supabase-init.js?v=20261214sec"></script>
   <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261213pdo" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261214sec" data-then="/app.js?v=20261026-credit"></script>
   <script>
     // Cart badge/total sync from localStorage, ahead of app.js. The fab
     // markup above ships hardcoded at "0"/"$0", and the cart module that
@@ -484,7 +484,7 @@
             if (i.rbx == null) rbxKnown = false; else rbx += Number(i.rbx) || 0;
             (i.addons || []).forEach(function (a) { subtotal += Number(a.usd) || 0; rbx += a.robux != null ? Number(a.robux) : Math.round((Number(a.usd) || 0) * 80); });
           });
-          totalEl.textContent = !robux ? window.__money(subtotal) : (rbxKnown ? 'R$ ' + Math.round(rbx).toLocaleString('en-US') : '');
+          var pill = JSON.parse(localStorage.getItem('coldd_cart_pill_v1') || 'null'); totalEl.textContent = pill && pill.k === (localStorage.getItem('coldd_cart_v1') || '[]') && pill.m === (localStorage.getItem('coldd_currency') || '') ? String(pill.t || '') : (!robux ? window.__money(subtotal) : (rbxKnown ? 'R$ ' + Math.round(rbx).toLocaleString('en-US') : ''));
         }
       } catch (e) {}
     })();
