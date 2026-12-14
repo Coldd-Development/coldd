@@ -33,9 +33,6 @@ verify_jwt = true
 [functions.admin-delete-coupon]
 verify_jwt = true
 
-[functions.lock-check]
-verify_jwt = false
-
 [functions.admin-manage-order]
 verify_jwt = true
 
@@ -242,9 +239,6 @@ verify_jwt = true
 
 [functions.get-set-deal]
 verify_jwt = true
-
-[functions.mint-bypass-cookie]
-verify_jwt = false
 
 [functions.admin-builtbybit-sync]
 verify_jwt = false
