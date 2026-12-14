@@ -278,3 +278,24 @@ verify_jwt = false
 
 [functions.payhip-webhook]
 verify_jwt = false
+
+[functions.admin-bbb-import]
+verify_jwt = false
+
+[functions.mailbox-poll]
+verify_jwt = false
+
+[functions.sale-alerts]
+verify_jwt = false
+
+[functions.cron-file-audit]
+verify_jwt = false
+
+[functions.cancel-credit-checkout]
+verify_jwt = true
+
+[functions.get-store-credit]
+verify_jwt = true
+
+[functions.update-referral-payout]
+verify_jwt = true
