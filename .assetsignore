@@ -1,0 +1,19 @@
+# Files a `wrangler deploy` from this folder must never publish (wrangler.jsonc
+# points its assets at the repo root). The live site is deployed by git push,
+# which never copies dotfiles, so this file only matters for wrangler.
+.*
+scratchpad/
+audits/
+supabase/
+scripts/
+node_modules/
+_concept/
+*.md
+*.rbxm
+*.rbxl
+*.py
+*.cjs
+*.mjs
+wrangler.jsonc
+package.json
+package-lock.json
