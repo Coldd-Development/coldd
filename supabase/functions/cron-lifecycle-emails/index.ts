@@ -35,6 +35,7 @@ import { queueEmail, drainEmailQueue } from "../_shared/email_delivery.ts";
 
 import { dispatchReferralEmails } from "../_shared/referral_emails.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { secretMatches } from "../_shared/cron.ts";
 import { ctaButtonHtml, emailConfigured, itemsTableHtml, productHeroHtml, renderAutomationEmail, unsubscribeHeaders } from "../_shared/email.ts";
 import { mintOneTimeCoupon, mintBundleDeal } from "../_shared/discount_codes.ts";
 
@@ -51,7 +52,7 @@ type Config = { key: string; enabled: boolean; delay_hours: number; subject: str
 Deno.serve(async (req: Request) => {
   try {
     const cronSecret = Deno.env.get("LIFECYCLE_CRON_SECRET");
-    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+    if (!(await secretMatches(req.headers.get("x-cron-secret"), cronSecret))) {
       return json({ ok: false, error: "Unauthorized." }, 401);
     }
 

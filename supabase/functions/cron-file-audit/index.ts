@@ -10,6 +10,7 @@
 // notification, so a broken download is noticed the same day instead of by a customer.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { secretMatches } from "../_shared/cron.ts";
 import { auditStoredFiles, relinkLegalFile } from "../_shared/files.ts";
 import { notifyUser } from "../_shared/notify.ts";
 
@@ -20,7 +21,7 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (req: Request) => {
   try {
     const cronSecret = Deno.env.get("FILE_AUDIT_CRON_SECRET");
-    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+    if (!(await secretMatches(req.headers.get("x-cron-secret"), cronSecret))) {
       return json({ ok: false, error: "Unauthorized." }, 401);
     }
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);

@@ -24,6 +24,7 @@
 //   ROBLOX_ALERT_WEBHOOK_URL  - optional Discord webhook for alerts
 
 import { groupSessions, reportFallbackCookie, robloxFetch } from "../_shared/roblox.ts";
+import { isCronCall } from "../_shared/cron.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -31,11 +32,8 @@ function json(body: unknown, status = 200) {
 
 Deno.serve(async (req: Request) => {
   try {
-    // The cron job sends the shared CRON_SECRET (vault cron_secret) like every other
-    // job; ROBLOX_CRON_SECRET is still accepted from the original setup.
-    const sent = req.headers.get("x-cron-secret") || "";
-    const allowed = [Deno.env.get("CRON_SECRET"), Deno.env.get("ROBLOX_CRON_SECRET")].filter((s): s is string => !!s);
-    if (!sent || !allowed.includes(sent)) {
+    // The cron job sends the shared CRON_SECRET (vault cron_secret) like every other job.
+    if (!(await isCronCall(req))) {
       return json({ ok: false, error: "Unauthorized." }, 401);
     }
 

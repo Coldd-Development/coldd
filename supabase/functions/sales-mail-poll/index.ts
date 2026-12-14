@@ -24,6 +24,7 @@
 // "dash" runs that step on its own straight away.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCronCall } from "../_shared/cron.ts";
 import PostalMime from "npm:postal-mime@2";
 import { forwardedSentAt, parseClearlyDevOrder, type ParsedOrder } from "../_shared/clearlydev_email.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
@@ -128,8 +129,9 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || "sync");
 
-  const cronSecret = Deno.env.get("CRON_SECRET") || "";
-  if (!(cronSecret && req.headers.get("x-cron-secret") === cronSecret)) {
+  const isCron = await isCronCall(req);
+  if (isCron && action !== "sync") return json({ ok: false, error: "Not permitted." }, 403);
+  if (!isCron) {
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await userClient.auth.getUser();
     if (!u?.user) return json({ ok: false, error: "Please sign in." }, 401);

@@ -35,7 +35,7 @@
 //          Adds the images a product is missing (see the action below).
 //   drop_staged { urls } - removes staged image copies that no product uses.
 //
-// Auth: an admin's session, or the shared x-cron-secret. Secret: BUILTBYBIT_API_TOKEN.
+// Auth: an admin's session (no cron path: nothing schedules this function). Secret: BUILTBYBIT_API_TOKEN.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cdnDownloadUrl, cdnEnabled, cdnPublicUrl, cdnSignedUrl } from "../_shared/cdn.ts";
@@ -411,14 +411,12 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "");
 
     let userId: string | null = null;
-    const cronSecret = Deno.env.get("CRON_SECRET") || "";
-    const isCron = cronSecret.length > 0 && req.headers.get("x-cron-secret") === cronSecret;
-    if (!isCron) {
+    {
       const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
       const { data: userData, error: userErr } = await userClient.auth.getUser();
       if (userErr || !userData?.user) return json({ ok: false, error: "Please sign in." }, 401);
-      const { data: profile } = await admin.from("profiles").select("is_admin").eq("id", userData.user.id).single();
-      if (!profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+      const { data: profile } = await admin.from("profiles").select("is_admin, role").eq("id", userData.user.id).single();
+      if (!profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
       userId = userData.user.id;
     }
 

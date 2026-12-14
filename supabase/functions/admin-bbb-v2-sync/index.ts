@@ -36,6 +36,7 @@
 // saved in bbb2_state.cooldown_until so the next run waits it out too.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCronCall } from "../_shared/cron.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { buildMatcher, savePlatformReviews, sweepUnmatched, type PlatformReview } from "../_shared/platform_reviews.ts";
 import { readAll } from "../_shared/read_all.ts";
@@ -178,8 +179,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "sync");
 
-    const cronSecret = Deno.env.get("CRON_SECRET") || "";
-    const isCron = cronSecret.length > 0 && req.headers.get("x-cron-secret") === cronSecret;
+    const isCron = await isCronCall(req);
+    if (isCron && action !== "sync") return json({ ok: false, error: "Not permitted." }, 403);
     if (!isCron) {
       const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
       const { data: userData, error: userErr } = await userClient.auth.getUser();

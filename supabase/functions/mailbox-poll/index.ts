@@ -25,6 +25,7 @@
 // scripts/set-mailbox-secrets.cjs; optional MAILBOX_HOST (default imap.migadu.com).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCronCall } from "../_shared/cron.ts";
 import PostalMime from "npm:postal-mime@2";
 import { Imap, imapQuote, searchUids } from "../_shared/imap.ts";
 import { htmlToText } from "../_shared/clearlydev_email.ts";
@@ -98,8 +99,8 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
 
-  const cronSecret = Deno.env.get("CRON_SECRET") || "";
-  const fromCron = !!cronSecret && req.headers.get("x-cron-secret") === cronSecret;
+  const fromCron = await isCronCall(req);
+  if (fromCron && !["sync", "kraken_sweep", "fin_sync"].includes(String(body.action || "sync"))) return json({ ok: false, error: "Not permitted." }, 403);
 
   // Crypto payouts (Kraken USDC -> AUD -> bank) ride on this function: the project is at its
   // edge function limit. kraken_sweep is the every-minute cron; kraken_check is the owner's

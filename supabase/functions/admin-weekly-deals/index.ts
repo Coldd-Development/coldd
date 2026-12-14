@@ -19,6 +19,7 @@
 // (catalog cards, checkout, cart) needs to know this ran at all.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCronCall } from "../_shared/cron.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -324,9 +325,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
 
-    const cronSecret = Deno.env.get("CRON_SECRET") || "";
-    const providedSecret = req.headers.get("x-cron-secret") || "";
-    const isCron = cronSecret.length > 0 && providedSecret === cronSecret;
+    const isCron = await isCronCall(req);
+    if (isCron && action !== "run") return json({ ok: false, error: "Not permitted." }, 403);
 
     let actorName = "system (weekly deals cron)";
     if (!isCron) {

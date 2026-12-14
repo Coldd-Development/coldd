@@ -18,6 +18,7 @@
 // signature check is what gates it.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { secretMatches } from "../_shared/cron.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -50,10 +51,11 @@ async function verify(secret: string, id: string, timestamp: string, payload: st
   const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(signed));
   const expected = bytesToB64(mac);
 
-  return header.split(" ").some((part) => {
+  for (const part of header.split(" ")) {
     const [, sig] = part.split(",");
-    return sig === expected;
-  });
+    if (await secretMatches(sig, expected)) return true;
+  }
+  return false;
 }
 
 Deno.serve(async (req: Request) => {

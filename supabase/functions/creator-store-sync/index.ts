@@ -25,6 +25,7 @@
 // day for edits and replies). Saved through _shared/platform_reviews.ts.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCronCall } from "../_shared/cron.ts";
 import { notifyRobloxCookieBroken, robloxFetch, robloxSession } from "../_shared/roblox.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { buildMatcher, savePlatformReviews, sweepUnmatched, type PlatformReview } from "../_shared/platform_reviews.ts";
@@ -302,8 +303,9 @@ Deno.serve(async (req) => {
   const action = String(body.action || "sync");
   if (action !== "sync" && action !== "payouts" && action !== "audit") return json({ ok: false, error: "Unknown action." }, 400);
 
-  const cronSecret = Deno.env.get("CRON_SECRET") || "";
-  if (!(cronSecret && req.headers.get("x-cron-secret") === cronSecret)) {
+  const isCron = await isCronCall(req);
+  if (isCron && action !== "sync") return json({ ok: false, error: "Not permitted." }, 403);
+  if (!isCron) {
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await userClient.auth.getUser();
     if (!u?.user) return json({ ok: false, error: "Please sign in." }, 401);

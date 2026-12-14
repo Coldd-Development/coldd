@@ -29,6 +29,7 @@
 // seen are returned as `seen`. Admin only, like the other admin-* functions.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCronCall } from "../_shared/cron.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const API = "https://api.builtbybit.com/v1";
@@ -200,8 +201,7 @@ Deno.serve(async (req: Request) => {
 
     // The scheduled sync (pg_cron, every 15 minutes) authenticates with the shared
     // x-cron-secret. It can only ever run a sync, never reply to a review.
-    const cronSecret = Deno.env.get("CRON_SECRET") || "";
-    const isCron = cronSecret.length > 0 && req.headers.get("x-cron-secret") === cronSecret;
+    const isCron = await isCronCall(req);
     if (isCron && action !== "sync") return json({ ok: false, error: "Not permitted." }, 403);
 
     if (!isCron) {

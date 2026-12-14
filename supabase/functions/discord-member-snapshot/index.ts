@@ -19,6 +19,7 @@
 // value the cron job sends.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { secretMatches } from "../_shared/cron.ts";
 
 const INVITE_CODE = "coldd";
 
@@ -29,7 +30,7 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (req: Request) => {
   try {
     const cronSecret = Deno.env.get("DISCORD_SNAPSHOT_CRON_SECRET");
-    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+    if (!(await secretMatches(req.headers.get("x-cron-secret"), cronSecret))) {
       return json({ ok: false, error: "Unauthorized." }, 401);
     }
 

@@ -12,6 +12,7 @@
 //   supabase functions deploy sale-alerts --no-verify-jwt
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isCronCall } from "../_shared/cron.ts";
 import { alertText, audRates, flushSaleAlerts, inAud, pushTo } from "../_shared/sale_alerts.ts";
 
 const CORS = {
@@ -30,8 +31,8 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || "flush");
 
-  const cronSecret = Deno.env.get("CRON_SECRET") || "";
-  const isCron = !!cronSecret && req.headers.get("x-cron-secret") === cronSecret;
+  const isCron = await isCronCall(req);
+  if (isCron && action !== "sync" && action !== "flush") return json({ ok: false, error: "Not permitted." }, 403);
   if (!isCron) {
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await userClient.auth.getUser();
