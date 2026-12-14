@@ -21,6 +21,7 @@ import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
 import { activeProvider, cryptoIsTest, npCoins, npCreatePayment, npGetPayment, npMinUsd } from "../_shared/crypto.ts";
 import { isSiteInMaintenance, testPaymentsBlocked } from "../_shared/maintenance.ts";
+import { clientIp, orderCreateLimited, tooMany } from "../_shared/rate_limit.ts";
 import { genClaimToken, sha256Hex, verifyOrderAccess } from "../_shared/order_access.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
@@ -210,7 +211,11 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     // The payment screen's calls for an order that already exists (no country, no repricing).
     if (PAY_ACTIONS.has(String(body.action || ""))) {
-      return await payAction(createClient(supabaseUrl, serviceKey), body, user, supabaseUrl);
+      const payAdmin = createClient(supabaseUrl, serviceKey);
+      if (String(body.action) === "pay" && await tooMany(payAdmin, "crypto-pay:" + clientIp(req), 30, 600)) {
+        return json({ ok: false, error: "Too many attempts. Please wait a few minutes and try again." }, 429);
+      }
+      return await payAction(payAdmin, body, user, supabaseUrl);
     }
     // The buyer's country, picked at checkout (no prefill, no IP guess): GST needs it.
     // Saved as declared_country; the gateway's own country is checked after payment.
@@ -230,6 +235,9 @@ Deno.serve(async (req: Request) => {
     }
     if (cryptoIsTest() && await testPaymentsBlocked(admin, user?.id)) {
       return json({ ok: false, error: "Crypto checkout is not open yet." }, 503);
+    }
+    if (await orderCreateLimited(admin, req, user?.id)) {
+      return json({ ok: false, error: "Too many checkout attempts. Please wait a few minutes and try again." }, 429);
     }
 
     // Items flagged addonOnly are add-ons for a product the buyer already owns: no product line to price.

@@ -18,6 +18,7 @@ import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
 import { paypalToken, paypalFetch, money, approveLink, paypalEnv } from "../_shared/paypal.ts";
 import { isSiteInMaintenance, testPaymentsBlocked } from "../_shared/maintenance.ts";
+import { orderCreateLimited } from "../_shared/rate_limit.ts";
 import { genClaimToken, sha256Hex } from "../_shared/order_access.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
@@ -80,6 +81,9 @@ Deno.serve(async (req: Request) => {
     }
     if (paypalEnv() !== "live" && await testPaymentsBlocked(admin, user?.id)) {
       return json({ ok: false, error: "PayPal checkout is not open yet." }, 503);
+    }
+    if (await orderCreateLimited(admin, req, user?.id)) {
+      return json({ ok: false, error: "Too many checkout attempts. Please wait a few minutes and try again." }, 429);
     }
 
     // Items flagged addonOnly are add-ons for a product the buyer already owns: no product line to price.

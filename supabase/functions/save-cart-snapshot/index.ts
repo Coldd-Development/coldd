@@ -12,6 +12,7 @@
 // Body: { sessionId, items, valueUsd }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { clientIp, tooMany } from "../_shared/rate_limit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -42,6 +43,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const sessionId = String(body.sessionId || "").slice(0, 64);
     if (!sessionId) return json({ ok: true });
+    if (await tooMany(admin, "cart-snap:" + clientIp(req), 60, 600)) return json({ ok: true });
 
     // Keep only the small known shape of each cart line so this endpoint cannot be used to store arbitrary blobs.
     const rawItems = Array.isArray(body.items) ? body.items.slice(0, 50).map((i: Record<string, unknown>) => ({
