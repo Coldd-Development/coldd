@@ -1,3 +1,12 @@
+    window.__cssUrl = function (u) {
+      var v = String(u == null ? '' : u).trim();
+      if (!/^(https:\/\/|\/(?![\/\\]))/i.test(v)) return '';
+      return v.replace(/["'()\\<>\s]/g, function (c) { var h = c.charCodeAt(0); return h < 128 ? '%' + (h < 16 ? '0' : '') + h.toString(16).toUpperCase() : encodeURIComponent(c); }).replace(/&/g, '&amp;');
+    };
+    window.__safeHref = function (u) {
+      var v = String(u == null ? '' : u).trim();
+      return /^\/(?![\/\\])\S*$/.test(v) || /^https:\/\/coldd\.dev(\/\S*)?$/i.test(v) ? v : '';
+    };
     window.MSYM = {
       thumb_up: 'M720-120H280v-520l280-280 50 50q7 7 11.5 19t4.5 23v14l-44 174h258q32 0 56 24t24 56v80q0 7-2 15t-4 15L794-168q-9 20-30 34t-44 14Zm-360-80h360l120-280v-80H480l54-220-174 174v406Zm0-406v406-406Zm-80-34v80H160v360h120v80H80v-520h200Z',
       thumb_down: 'M240-840h440v520L400-40l-50-50q-7-7-11.5-19t-4.5-23v-14l44-174H120q-32 0-56-24t-24-56v-80q0-7 2-15t4-15l120-282q9-20 30-34t44-14Zm360 80H240L120-480v80h360l-54 220 174-174v-406Zm0 406v-406 406Zm80 34v-80h120v-360H680v-80h200v520H680Z',
@@ -2678,6 +2687,7 @@
         list.forEach(function (i) { present[slugOf(i)] = true; });
         list.forEach(function (i) {
           var id = String(i.id), slug = slugOf(i), p = byId[slug];
+          if (p && p.image) i.image = p.image;
           delete i.bundlePct;
           if (p && id.indexOf('--') === -1 && pcts[slug] > 0) {
             var bp = Math.round(p.priceNum * (1 - pcts[slug] / 100) * 100) / 100;
@@ -3100,7 +3110,7 @@
           var row = document.createElement('div');
           row.className = 'cart-item';
           row.innerHTML =
-            '<span class="ci-thumb" style="background-image:url(\'' + i.image + '\')"></span>' +
+            '<span class="ci-thumb" style="background-image:url(\'' + window.__cssUrl(i.image) + '\')"></span>' +
             '<div class="ci-info"><div class="ci-title">' + esc(i.title) + (i.licence === 'resell' ? ' <span style="color:var(--accent);font-size:11px;font-weight:700;">· RESELL</span>' : '') + (i.bundlePct ? ' <span class="ci-bundle">Bundle −' + Math.round(i.bundlePct) + '%</span>' : '') + '</div>' +
             (i.addonOnly ? '' : '<div class="ci-price">' + itemUnitMoney(i) + itemWasMoney(i) + '</div>') +
             (i.addons || []).map(function (a) {
@@ -4375,8 +4385,9 @@
       function renderList() {
         if (!NOTIFS.length) { list.innerHTML = '<p class="notif-empty">No notifications yet.</p>'; return; }
         list.innerHTML = NOTIFS.map(function (n) {
-          var tag = n.url ? 'a' : 'div';
-          var href = n.url ? ' href="' + esc(n.url) + '"' : '';
+          var safeUrl = window.__safeHref(n.url);
+          var tag = safeUrl ? 'a' : 'div';
+          var href = safeUrl ? ' href="' + esc(safeUrl) + '"' : '';
           return '<' + tag + ' class="notif-item' + (n.read_at ? '' : ' unread') + '" data-id="' + esc(n.id) + '"' + href + '>' +
             notifMediaHtml(n) +
             '<div class="notif-item-main">' +
@@ -6211,7 +6222,7 @@
             return '<button class="co-addon-offer" type="button" data-act="add-addon" data-addon="' + esc(a.id) + '" title="' + esc(a.desc) + '">' +
               '<span class="co-addon-plus">+</span><span class="co-addon-offer-t">' + esc(a.title) + '</span><span class="co-addon-p">' + addonMoney(a) + '</span></button>';
           }).join('');
-          row.innerHTML = '<span class="co-item-thumb" style="background-image:url(\'' + i.image + '\')"></span>' +
+          row.innerHTML = '<span class="co-item-thumb" style="background-image:url(\'' + window.__cssUrl(i.image) + '\')"></span>' +
             '<div class="co-item-info"><div class="co-item-title">' + esc(i.title) + '</div>' + lic + '</div>' +
             '<span class="co-item-price">' + (i.addonOnly ? '' : lineWasMoney(i) + lineMoney(i)) + '</span>' +
             '<button class="co-item-x" type="button" aria-label="Remove ' + esc(i.title) + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
