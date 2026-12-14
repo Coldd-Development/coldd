@@ -94,7 +94,15 @@ Deno.serve(async (req: Request) => {
     if (!best) return json({ ok: true, deal: null });
 
     const slugs = best.missing.map((p) => p.slug);
-    const token = await mintBundleDeal(admin, {
+    // Hand back this buyer's unused deal for the same set while it has a day
+    // left, instead of saving a new row on every call.
+    const { data: prior } = await admin.from("bundle_deals").select("token, slugs")
+      .eq("user_id", userData.user.id).eq("source", "set_completion").is("used_order_id", null).or("active.is.null,active.eq.true")
+      .gt("expires_at", new Date(Date.now() + 86400000).toISOString())
+      .order("created_at", { ascending: false }).limit(10);
+    const same = (prior ?? []).find((d: { slugs: string[] | null }) =>
+      Array.isArray(d.slugs) && d.slugs.length === slugs.length && slugs.every((s) => d.slugs!.includes(s)));
+    const token = same ? String((same as { token: string }).token) : await mintBundleDeal(admin, {
       slugs,
       itemPct: ITEM_PCT,
       bundlePct: BUNDLE_PCT,
