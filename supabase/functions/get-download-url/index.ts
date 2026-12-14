@@ -69,6 +69,23 @@ Deno.serve(async (req: Request) => {
     if (!slug && !orderAddonId) return json({ ok: false, error: "Missing product." }, 400);
 
     const admin = createClient(supabaseUrl, serviceKey);
+    let callerId: string | null | undefined;
+    const getCallerId = async (): Promise<string | null> => {
+      if (callerId !== undefined) return callerId;
+      callerId = null;
+      if (authHeader) {
+        const c = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+        const { data } = await c.auth.getUser();
+        callerId = data?.user?.id ?? null;
+      }
+      return callerId;
+    };
+    const callerIsStaff = async (): Promise<boolean> => {
+      const uid = await getCallerId();
+      if (!uid) return false;
+      const { data } = await admin.from("profiles").select("is_admin").eq("id", uid).maybeSingle();
+      return data?.is_admin === true;
+    };
 
     // An add-on's deliverable (e.g. the unwatermarked thumbnail). Same access
     // model as a product file - account order needs the buyer's JWT, guest
@@ -76,19 +93,13 @@ Deno.serve(async (req: Request) => {
     if (orderAddonId) {
       const { data: oa, error: oaErr } = await admin
         .from("order_addons")
-        .select("storage_path, file_name, title, orders!inner(status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash)")
+        .select("storage_path, file_name, title, orders!inner(status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test)")
         .eq("id", orderAddonId)
         .maybeSingle();
       if (oaErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
       if (!oa || !oa.storage_path) return json({ ok: false, error: "This add-on has no file to download." }, 404);
       const addonOrder = Array.isArray(oa.orders) ? oa.orders[0] : oa.orders;
-      const getAddonUserId = async (): Promise<string | null> => {
-        if (!authHeader) return null;
-        const c = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
-        const { data } = await c.auth.getUser();
-        return data?.user?.id ?? null;
-      };
-      const addonVerdict = await verifyOrderAccess(addonOrder, getAddonUserId, token, { requirePaid: true });
+      const addonVerdict = await verifyOrderAccess(addonOrder, getCallerId, token, { requirePaid: true, allowTest: addonOrder?.is_test ? await callerIsStaff() : false });
       if (!addonVerdict.ok) return json({ ok: false, code: addonVerdict.code, error: addonVerdict.error }, addonVerdict.status);
       const addonName = oa.file_name || downloadName(oa.storage_path, oa.title);
       const addonUrl = await signPrivateDownload(admin, oa.storage_path, addonName, SIGNED_URL_TTL_SECONDS);
@@ -103,19 +114,13 @@ Deno.serve(async (req: Request) => {
       // (see _shared/order_access.ts)
       const q = admin
         .from("orders")
-        .select("status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, order_items(product_slug)");
+        .select("status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test, order_items(product_slug)");
       const { data: order, error: orderErr } = await (
         sessionId ? q.eq("stripe_checkout_session_id", sessionId) : q.eq("id", orderId)
       ).maybeSingle();
       if (orderErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
 
-      const getUserId = async (): Promise<string | null> => {
-        if (!authHeader) return null;
-        const sessionUserClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
-        const { data } = await sessionUserClient.auth.getUser();
-        return data?.user?.id ?? null;
-      };
-      const verdict = await verifyOrderAccess(order, getUserId, token, { requirePaid: true });
+      const verdict = await verifyOrderAccess(order, getCallerId, token, { requirePaid: true, allowTest: order?.is_test ? await callerIsStaff() : false });
       if (!verdict.ok) return json({ ok: false, code: verdict.code, error: verdict.error }, verdict.status);
 
       owned = (order!.order_items || []).some((i: { product_slug: string }) => i.product_slug === slug);
@@ -129,13 +134,17 @@ Deno.serve(async (req: Request) => {
       if (userErr || !userData?.user) return json({ ok: false, error: "Please sign in." }, 401);
 
       // Ownership check: does this user have a PAID order containing this slug?
-      const { data: rows, error: ownedErr } = await admin
+      // Test-mode orders count for staff only.
+      callerId = userData.user.id;
+      const staff = await callerIsStaff();
+      let ownQ = admin
         .from("order_items")
-        .select("id, orders!inner(user_id, status)")
+        .select("id, orders!inner(user_id, status, is_test)")
         .eq("product_slug", slug)
         .eq("orders.user_id", userData.user.id)
-        .eq("orders.status", "paid")
-        .limit(1);
+        .eq("orders.status", "paid");
+      if (!staff) ownQ = ownQ.eq("orders.is_test", false);
+      const { data: rows, error: ownedErr } = await ownQ.limit(1);
       if (ownedErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
       owned = !!rows && rows.length > 0;
     }

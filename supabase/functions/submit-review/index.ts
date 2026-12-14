@@ -59,10 +59,11 @@ Deno.serve(async (req: Request) => {
 
     const { data: rows, error: ownedErr } = await admin
       .from("order_items")
-      .select("id, orders!inner(user_id, status)")
+      .select("id, orders!inner(user_id, status, is_test)")
       .eq("product_slug", slug)
       .eq("orders.user_id", userData.user.id)
       .eq("orders.status", "paid")
+      .eq("orders.is_test", false)
       .limit(1);
     if (ownedErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
     if (!rows || !rows.length) return json({ ok: false, error: "You can only review products you've purchased." }, 403);

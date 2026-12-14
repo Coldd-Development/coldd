@@ -48,6 +48,7 @@ type OrderRow = {
   paid_at?: string | null;
   created_at?: string | null;
   claim_token_hash?: string | null;
+  is_test?: boolean | null;
 };
 
 type Verdict =
@@ -66,11 +67,16 @@ export async function verifyOrderAccess(
   order: OrderRow | null,
   getUserId: () => Promise<string | null>,
   token: string,
-  opts: { requirePaid?: boolean; windowMs?: number } = {},
+  opts: { requirePaid?: boolean; windowMs?: number; allowTest?: boolean } = {},
 ): Promise<Verdict> {
   if (!order) return { ok: false, status: 404, error: "Order not found." };
   if (opts.requirePaid && order.status !== "paid") {
     return { ok: false, status: 404, error: "Order not found." };
+  }
+  // A test-mode payment (Stripe test card, PayPal sandbox) never unlocks files or
+  // licences, except for staff checking the flow.
+  if (opts.requirePaid && order.is_test && !opts.allowTest) {
+    return { ok: false, status: 403, code: "TEST_ORDER", error: "This order was paid in test mode, so it doesn't unlock downloads." };
   }
 
   if (order.user_id) {

@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    const query = admin.from("orders").select("id, user_id, purchased_by_user_id, status, paid_at, created_at, claim_token_hash, order_items(id, product_id, licence)");
+    const query = admin.from("orders").select("id, user_id, purchased_by_user_id, status, paid_at, created_at, claim_token_hash, is_test, order_items(id, product_id, licence)");
     const { data: order, error: orderErr } = await (orderId ? query.eq("id", orderId) : query.eq("stripe_checkout_session_id", sessionId)).maybeSingle();
     if (orderErr) return json({ ok: false, error: "Could not look up order." }, 500);
     if (!order) return json({ ok: false, error: "Order not found." }, 404);

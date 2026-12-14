@@ -110,19 +110,21 @@ export async function priceAddons(admin: any, items: any[], opts: { userId?: str
     for (const slug of new Set(onlyWanted.map((w) => w.slug))) {
       const { data: own } = await admin
         .from("order_items")
-        .select("id, orders!inner(user_id, status)")
+        .select("id, orders!inner(user_id, status, is_test)")
         .eq("product_slug", slug)
         .eq("orders.user_id", opts.userId)
         .eq("orders.status", "paid")
+        .eq("orders.is_test", false)
         .limit(1);
       if (!own || !own.length) return { ok: false, error: "You can only buy add-ons for products you own." };
     }
     const { data: had } = await admin
       .from("order_addons")
-      .select("addon_id, orders!inner(user_id, status)")
+      .select("addon_id, orders!inner(user_id, status, is_test)")
       .in("addon_id", onlyWanted.map((w) => w.id))
       .eq("orders.user_id", opts.userId)
-      .eq("orders.status", "paid");
+      .eq("orders.status", "paid")
+      .eq("orders.is_test", false);
     if (had && had.length) return { ok: false, error: "You already own one of those add-ons." };
   }
 

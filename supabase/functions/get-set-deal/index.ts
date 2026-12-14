@@ -52,9 +52,10 @@ Deno.serve(async (req: Request) => {
     // Products this buyer already owns (any paid order).
     const { data: ownedRows } = await admin
       .from("order_items")
-      .select("product_id, orders!inner(user_id, status)")
+      .select("product_id, orders!inner(user_id, status, is_test)")
       .eq("orders.user_id", userData.user.id)
-      .eq("orders.status", "paid");
+      .eq("orders.status", "paid")
+      .eq("orders.is_test", false);
     const ownedIds = new Set((ownedRows ?? []).map((r: { product_id: string }) => r.product_id));
     if (ownedIds.size < MIN_OWNED) return json({ ok: true, deal: null });
 

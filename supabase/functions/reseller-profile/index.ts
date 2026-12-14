@@ -70,10 +70,11 @@ Deno.serve(async (req: Request) => {
     // seller profile covers.
     const { data: itemRows } = await admin
       .from("order_items")
-      .select("id, product_id, product_slug, title, orders!inner(id, created_at, user_id, status)")
+      .select("id, product_id, product_slug, title, orders!inner(id, created_at, user_id, status, is_test)")
       .eq("licence", "resell")
       .eq("orders.user_id", uid)
-      .eq("orders.status", "paid");
+      .eq("orders.status", "paid")
+      .eq("orders.is_test", false);
     const items = (itemRows || []) as unknown as ResellItem[];
     if (!items.length) return json({ ok: false, error: "You don't hold a resell licence." }, 403);
 
