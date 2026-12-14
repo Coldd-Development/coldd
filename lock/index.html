@@ -123,7 +123,7 @@
         if (dest) {
           try {
             var decoded = decodeURIComponent(dest);
-            if (/^\/(?![\/\\])/.test(decoded)) safeDest = decoded;
+            if (/^\/(?![\/\\])\S*$/.test(decoded)) safeDest = decoded;
           } catch (e2) {}
         }
         location.replace(safeDest);

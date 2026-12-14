@@ -183,7 +183,7 @@ def ld_block(p, url, desc, img):
             for i, it in enumerate(trail)
         ],
     }
-    dump = lambda d: json.dumps(d, ensure_ascii=False, separators=(',', ':'))
+    dump = lambda d: json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     # ids match coldSeo.jsonLd() in app.js so hydration REPLACES these rather
     # than appending a second copy.
     return ('  <!-- ld:start -->\n'
