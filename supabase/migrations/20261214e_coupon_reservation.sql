@@ -97,7 +97,7 @@ select cron.schedule(
   $$
   update public.orders set status = 'canceled'
    where status = 'pending'
-     and ((payment_provider in ('stripe', 'robux') and created_at < now() - interval '2 days')
+     and (((payment_provider = 'stripe' or (payment_provider is null and lower(coalesce(currency, '')) = 'robux')) and created_at < now() - interval '2 days')
        or (payment_provider = 'paypal' and created_at < now() - interval '1 day')
        or (payment_provider = 'crypto' and created_at < now() - interval '7 days'));
   $$
