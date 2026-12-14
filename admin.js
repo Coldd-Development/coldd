@@ -2586,8 +2586,17 @@
   // admin-tiktok-stats reads (follower_count, likes_count, video_count).
   var TIKTOK_CLIENT_KEY = 'sbawte4ixv4nx3rgkb';
   var TIKTOK_REDIRECT_URI = 'https://coldd.dev/tiktok-callback';
+  // OAuth state: a random value kept in this tab's sessionStorage and checked by
+  // the callback page before it exchanges the code, so a crafted callback link
+  // cannot connect someone else's account (same pattern as roblox-callback).
+  function admOauthState(key) {
+    var b = new Uint8Array(16); crypto.getRandomValues(b);
+    var s = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    try { sessionStorage.setItem(key, s); } catch (e) {}
+    return s;
+  }
   function tiktokAuthorizeUrl() {
-    var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    var state = admOauthState('coldd_tiktok_oauth_state');
     var params = new URLSearchParams({
       client_key: TIKTOK_CLIENT_KEY,
       // video.list is what lets admin-tiktok-stats read per-video
@@ -2623,7 +2632,7 @@
   function connectYoutubeAnalytics(btn) {
     if (btn) { btn.disabled = true; btn.textContent = 'Opening Google…'; }
     invokeAdminFn('youtube-oauth-url', { redirectUri: 'https://coldd.dev/youtube-callback' }, 'Could not start the YouTube connect flow.')
-      .then(function (d) { if (d && d.url) location.href = d.url; else throw new Error('No URL returned.'); })
+      .then(function (d) { if (d && d.url) location.href = d.url + (d.url.indexOf('?') < 0 ? '?' : '&') + 'state=' + admOauthState('coldd_youtube_oauth_state'); else throw new Error('No URL returned.'); })
       .catch(function (err) { if (btn) { btn.disabled = false; btn.textContent = 'Connect YouTube Analytics'; } alert(err.message); });
   }
   document.addEventListener('click', function (e) {

@@ -52,6 +52,9 @@
         if (error) throw new Error('Google denied the request: ' + (params.get('error_description') || error));
         var code = params.get('code');
         if (!code) throw new Error('No authorization code in the URL.');
+        var expectedState = null;
+        try { expectedState = sessionStorage.getItem('coldd_youtube_oauth_state'); sessionStorage.removeItem('coldd_youtube_oauth_state'); } catch (e) {}
+        if (!expectedState || params.get('state') !== expectedState) throw new Error('This link has expired. Please start again from the admin.');
 
         var who = await window.coldAuth.checkIsAdmin();
         if (!who.isAdmin) throw new Error('Admin access required to connect YouTube.');
