@@ -102,28 +102,25 @@ Deno.serve(async (req: Request) => {
         ...(feeUsd != null ? { processor_fee: feeUsd, processor_fee_currency: "USD" } : {}),
       })
       .eq("id", order.id)
-      .neq("status", "paid")
+      .eq("status", "pending")
       .select()
       .maybeSingle();
 
-    // Null means another delivery of the same callback won the race and already
-    // settled it. Not an error, and specifically not a reason to increment the
-    // coupon a second time.
-    if (!updated) return json({ ok: true, alreadyPaid: true });
+    // Null means another delivery of the same callback already settled it, or
+    // the order was canceled before the money arrived: that one needs a refund
+    // or a hand restore, so it goes on the owner's task list.
+    if (!updated) {
+      const { data: nowRow } = await admin.from("orders").select("status").eq("id", order.id).maybeSingle();
+      if (nowRow?.status === "paid") return json({ ok: true, alreadyPaid: true });
+      console.error("[crypto-webhook] payment arrived for an order that is not pending:", order.id, nowRow?.status);
+      await admin.from("admin_todos").insert({ title: `Crypto payment arrived for order ${order.id}, which is ${nowRow?.status ?? "missing"}. Refund it or restore the order.`.slice(0, 300), kind: "payment_check", message_id: "crypto-late:" + order.id });
+      return json({ ok: true, notPending: true });
+    }
 
     // GST: crypto has no second source, so the country picked at checkout stands; the
     // USD paid is converted to AUD at the day's rate.
     await applyOrderGst(admin, order.id, {}, null);
 
-    if (updated.coupon_code) {
-      const { data: coupon } = await admin
-        .from("coupons").select("code, usage_count").eq("code", updated.coupon_code).maybeSingle();
-      if (coupon) {
-        await admin.from("coupons")
-          .update({ usage_count: (coupon.usage_count ?? 0) + 1 })
-          .eq("code", updated.coupon_code);
-      }
-    }
 
     // No guest email: nothing in the crypto checkout flow captures one
     // today (create-crypto-charge takes no email field). Signed-in buyers

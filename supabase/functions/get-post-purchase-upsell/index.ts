@@ -23,6 +23,7 @@
 // Body: { sessionId | orderId, action?: "offer" | "ping" | "leave" | "claim" }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verifyOrderAccess } from "../_shared/order_access.ts";
 import { mintBundleDeal } from "../_shared/discount_codes.ts";
 import { allocateCents } from "../_shared/coupon.ts";
 
@@ -72,9 +73,22 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "offer");
     if (!sessionId && !orderId) return json({ ok: false, error: "Missing order reference." }, 400);
 
-    const query = admin.from("orders").select("id, user_id, status, paid_at, created_at, order_items(product_slug)");
+    const query = admin.from("orders").select("id, user_id, purchased_by_user_id, claim_token_hash, is_test, status, paid_at, created_at, order_items(product_slug)");
     const { data: order } = await (orderId ? query.eq("id", orderId) : query.eq("stripe_checkout_session_id", sessionId)).maybeSingle();
     if (!order || order.status !== "paid") return json({ ok: true, items: [] });
+    // Offers and the "Buy all" token are only for the buyer (their account, or
+    // the guest link's token). Keeping an offer alive or ending it needs no proof.
+    if (action !== "ping" && action !== "leave") {
+      const authHeader = req.headers.get("Authorization") || "";
+      const getUserId = async (): Promise<string | null> => {
+        if (!authHeader) return null;
+        const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+        const { data } = await userClient.auth.getUser();
+        return data?.user?.id ?? null;
+      };
+      const access = await verifyOrderAccess(order, getUserId, String(body.token ?? body.t ?? ""), { requirePaid: true, windowMs: OFFER_WINDOW_MS });
+      if (!access.ok) return json({ ok: true, items: [] });
+    }
     // The offer belongs to the success page right after paying. Without a limit an
     // old order id minted a fresh discount token for anyone, again and again.
     const paidMs = new Date(order.paid_at || order.created_at).getTime();

@@ -56,16 +56,29 @@ Deno.serve(async (req: Request) => {
   try {
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data.object as Stripe.Checkout.Session;
-      if(event.type==="checkout.session.completed"&&session.payment_status==="unpaid")return new Response(JSON.stringify({received:true,pending:true}),{status:200});
+      if(session.payment_status!=="paid")return new Response(JSON.stringify({received:true,pending:true}),{status:200});
       const orderId = session.metadata?.order_id;
       const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 
       if (orderId) {
-        // Idempotent: only rows still not 'paid' get flipped, so a replayed
+        // The session must be the one this order made, for the amount and
+        // currency it was made for. Anything else is held for the owner.
+        const { data: expect } = await admin.from("orders").select("stripe_checkout_session_id, stripe_charge_amount, stripe_charge_currency").eq("id", orderId).maybeSingle();
+        const wantCents = Math.round(Number(expect?.stripe_charge_amount ?? NaN) * 100);
+        const gotCents = Number(session.amount_total ?? NaN);
+        const sameSession = !!expect && expect.stripe_checkout_session_id === session.id;
+        const sameMoney = String(expect?.stripe_charge_currency || "").toLowerCase() === String(session.currency || "").toLowerCase()
+          && Number.isFinite(wantCents) && Number.isFinite(gotCents) && Math.abs(gotCents - wantCents) <= Math.max(5, Math.round(wantCents * 0.01));
+        if (!sameSession || !sameMoney) {
+          console.error("[stripe-webhook] session does not match its order:", orderId, session.id);
+          await admin.from("admin_todos").insert({ title: `Stripe payment ${session.id} does not match order ${orderId} (session or amount). Check it in Stripe before giving access.`.slice(0, 300), kind: "payment_check", message_id: "stripe-mismatch:" + session.id });
+          return new Response(JSON.stringify({ received: true, held: true }), { status: 200 });
+        }
+        // Idempotent: only rows still 'pending' get flipped, so a replayed
         // webhook delivery (Stripe retries on anything but a 2xx) is a no-op -
         // .select() lets us tell whether this delivery was the one that
-        // actually transitioned the order, so the coupon usage bump below
-        // only ever fires once per order.
+        // actually transitioned the order, so the receipt below only goes out
+        // once per order. The coupon use was taken when the order was created.
         const { data: updated, error } = await admin
           .from("orders")
           .update({ status: "paid", stripe_payment_intent_id: paymentIntentId, receipt_email: session.customer_details?.email || session.customer_email || null, paid_at: new Date().toISOString() })
@@ -111,12 +124,6 @@ Deno.serve(async (req: Request) => {
         }
 
         if (updated) {
-          if (updated.coupon_code) {
-            const { data: coupon } = await admin.from("coupons").select("usage_count").eq("code", updated.coupon_code).single();
-            if (coupon) {
-              await admin.from("coupons").update({ usage_count: coupon.usage_count + 1 }).eq("code", updated.coupon_code);
-            }
-          }
           // Awaited, not fire-and-forget: a Deno Edge Function's isolate can
           // be torn down as soon as the response below is sent, which would
           // silently drop an un-awaited send before Resend ever received it.
@@ -149,6 +156,23 @@ Deno.serve(async (req: Request) => {
             const refundAud = rbt && typeof rbt === "object" && String(rbt.currency).toLowerCase() === "aud" ? Math.abs(rbt.amount) / 100 : null;
             await recordGstRefund(admin, { orderId: o.id, externalId: "stripe:" + r.id, source: "stripe", refundAud, refundedAt: new Date(r.created * 1000) });
           }
+          // A full refund made in the Stripe dashboard closes the order too, so its downloads stop.
+          if (charge.refunded) {
+            await admin.from("orders").update({ status: "refunded", refund_reason: "Refunded in Stripe" }).eq("id", o.id).eq("status", "paid");
+          }
+        }
+      }
+    } else if (event.type === "charge.dispute.created") {
+      // A chargeback: the buyer asked their bank for the money back, so the
+      // order stops unlocking files until the dispute is settled.
+      const dispute = event.data.object as Stripe.Dispute;
+      const pi = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id ?? null;
+      if (pi) {
+        const { data: hit } = await admin.from("orders")
+          .update({ status: "revoked", refund_reason: "Card dispute " + dispute.id })
+          .eq("stripe_payment_intent_id", pi).eq("status", "paid").select("id");
+        for (const r of hit ?? []) {
+          await admin.from("admin_todos").insert({ title: `Card dispute ${dispute.id} opened on order ${r.id}. Its downloads are off; answer the dispute in Stripe.`.slice(0, 300), kind: "payment_check", message_id: "dispute:" + dispute.id + ":" + r.id });
         }
       }
     } else if (event.type === "checkout.session.async_payment_failed" || event.type === "checkout.session.expired") {

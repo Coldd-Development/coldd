@@ -18,6 +18,7 @@ import { sendOrderReceipt } from "../_shared/email.ts";
 // linked a Roblox account, before an order can even be created.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { reserveOrderDeals } from "../_shared/deal_reserve.ts";
 import { priceRobuxItems, getValidRobloxToken, type RobuxPricedLine } from "../_shared/roblox.ts";
 import { leasePassForOrder } from "../_shared/roblox_pool.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
@@ -224,6 +225,11 @@ Deno.serve(async (req: Request) => {
       .select()
       .single();
     if (orderErr || !order) return json({ ok: false, error: "Could not create order." }, 500);
+    // Takes one use of a limited code now, so it cannot be spread over several unpaid orders.
+    if (appliedCouponCode) {
+      const reserved = await reserveOrderDeals(admin, order.id, userData.user.id);
+      if (!reserved.ok) return json({ ok: false, error: reserved.error }, 409);
+    }
 
     const { error: itemsErr } = lines.length === 0 ? { error: null } : await admin.from("order_items").insert(
       lines.map((li) => ({

@@ -11,6 +11,14 @@
 // file only handles ISSUING the code, never the discount math itself.
 
 // deno-lint-ignore no-explicit-any
+// Codes and deal tokens are bearer secrets: draw them from the system's secure random source.
+function randomIndex(n: number): number {
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
 export async function mintOneTimeCoupon(
   // deno-lint-ignore no-explicit-any
   admin: any,
@@ -23,7 +31,7 @@ export async function mintOneTimeCoupon(
 
   for (let attempt = 0; attempt < 5; attempt++) {
     let suffix = "";
-    for (let i = 0; i < 6; i++) suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+    for (let i = 0; i < 6; i++) suffix += alphabet[randomIndex(alphabet.length)];
     const code = `${opts.prefix}-${suffix}`;
 
     const { error } = await admin.from("coupons").insert({
@@ -63,7 +71,7 @@ export async function mintBundleDeal(
   if (!opts.slugs.length) return null;
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   let token = "";
-  for (let i = 0; i < 20; i++) token += alphabet[Math.floor(Math.random() * alphabet.length)];
+  for (let i = 0; i < 20; i++) token += alphabet[randomIndex(alphabet.length)];
   const expiresAt = opts.expiresInSeconds
     ? new Date(Date.now() + opts.expiresInSeconds * 1000).toISOString()
     : opts.expiresInDays ? new Date(Date.now() + opts.expiresInDays * 86_400_000).toISOString() : null;

@@ -29,6 +29,8 @@ export async function resolveProductReferral(
   if (!lines.some((l) => l.slug === slug)) return null;
   const { data } = await admin.from("profiles").select("id").eq("referral_code", code).maybeSingle();
   if (!data) return null;
-  if (buyerId && data.id === buyerId) return null; // no self-referrals
+  // No self-referrals, and no guest orders: a guest cannot be told apart from
+  // the referrer buying through their own link.
+  if (!buyerId || data.id === buyerId) return null;
   return { referrerId: data.id, slug };
 }

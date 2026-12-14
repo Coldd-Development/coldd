@@ -18,6 +18,7 @@
 //      caller cannot point this at an unrelated order.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { verifyOrderAccess } from "../_shared/order_access.ts";
 import { paypalToken, paypalFetch } from "../_shared/paypal.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { resolveGiftReceipt } from "../_shared/gift.ts";
@@ -56,10 +57,21 @@ Deno.serve(async (req: Request) => {
 
     const { data: order, error: orderErr } = await admin
       .from("orders")
-      .select("id, status, total_usd, store_credit_applied, coupon_code, paypal_order_id")
+      .select("id, status, total_usd, store_credit_applied, coupon_code, paypal_order_id, user_id, purchased_by_user_id, claim_token_hash, paid_at, created_at")
       .eq("id", orderId)
       .maybeSingle();
     if (orderErr || !order) return json({ ok: false, error: "Order not found." }, 404);
+
+    // Only the buyer (their account, or the guest link's token) may capture or read the order.
+    const authHeader = req.headers.get("Authorization") || "";
+    const getUserId = async (): Promise<string | null> => {
+      if (!authHeader) return null;
+      const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+      const { data } = await userClient.auth.getUser();
+      return data?.user?.id ?? null;
+    };
+    const access = await verifyOrderAccess(order, getUserId, String(body.token ?? body.t ?? ""), { windowMs: 24 * 60 * 60 * 1000 });
+    if (!access.ok) return json({ ok: false, code: access.code, error: access.error }, access.status);
 
     // Already settled - return success without touching PayPal again. This is
     // the idempotency guard for refreshes and repeat polls.
@@ -168,15 +180,6 @@ Deno.serve(async (req: Request) => {
       }
       await applyOrderGst(admin, order.id, { paypal: paypalOrder?.payer?.address?.country_code ?? null }, money);
 
-      if (updated.coupon_code) {
-        const { data: coupon } = await admin
-          .from("coupons").select("code, usage_count").eq("code", updated.coupon_code).maybeSingle();
-        if (coupon) {
-          await admin.from("coupons")
-            .update({ usage_count: (coupon.usage_count ?? 0) + 1 })
-            .eq("code", updated.coupon_code);
-        }
-      }
       // PayPal's own order resource carries the payer's email regardless of
       // whether the buyer has a coldd account, so a guest checkout still
       // gets a receipt here (unlike crypto/Robux, which capture no email).

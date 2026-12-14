@@ -32,6 +32,7 @@ import { sendOrderReceipt } from "../_shared/email.ts";
 // our coupons can be scoped to only some of the cart's line items.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { reserveOrderDeals } from "../_shared/deal_reserve.ts";
 import Stripe from "https://esm.sh/stripe@17?target=deno";
 import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount } from "../_shared/coupon.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
@@ -159,10 +160,11 @@ Deno.serve(async (req: Request) => {
     const allItems = Array.isArray(body.items) ? body.items : [];
     const productItems = allItems.filter((i: { addonOnly?: boolean }) => !i?.addonOnly);
     const priced = productItems.length
-      ? await priceItems(admin, productItems, { bundleToken: body.bundleToken ? String(body.bundleToken) : undefined })
+      ? await priceItems(admin, productItems, { bundleToken: body.bundleToken ? String(body.bundleToken) : undefined, userId: user?.id ?? null })
       : { ok: true as const, lines: [] as PricedLine[], subtotal: 0 };
     if (!priced.ok) return json({ ok: false, error: priced.error }, 400);
     const { lines, subtotal } = priced;
+    const bundleTokenUsed = (priced as { bundleToken?: string | null }).bundleToken ?? null;
     // Resell licences need an account: the licence is tied to the buyer, so guests are sent to sign up first.
     if (!user && lines.some((l) => l.licence === "resell")) return json({ ok: false, error: "Create a free account or sign in to buy a resell licence." }, 401);
 
@@ -202,6 +204,7 @@ Deno.serve(async (req: Request) => {
     // marketing discount did.
     discount = clampCombinedDiscount(lines, discount + saleDisc + spendTierDiscount(lines).discount);
     const productsTotal = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+    if (productsTotal <= 0 && addonsUsd <= 0) return json({ ok: false, error: "Order total must be greater than zero." }, 400);
     const total = Math.round((productsTotal + addonsUsd) * 100) / 100;
     const campaignCode = await resolveCampaignCode(admin, body.campaignCode);
     const productReferral = await resolveProductReferral(admin, body.refCode, body.refSlug, lines, user?.id ?? null);
@@ -234,6 +237,7 @@ Deno.serve(async (req: Request) => {
         discount_usd: discount,
         total_usd: total,
         coupon_code: appliedCouponCode,
+        bundle_token: bundleTokenUsed,
         campaign_code: campaignCode,
         sale_event_slug: saleEvent && saleDisc > 0 ? saleEvent.slug : null,
         marketing_opt_in: marketingOptIn,
@@ -243,6 +247,12 @@ Deno.serve(async (req: Request) => {
       .select()
       .single();
     if (orderErr || !order) return json({ ok: false, error: "Could not create order." }, 500);
+    // Takes one use of a limited code and spends a one-time deal now, so
+    // neither can be spread over several unpaid orders.
+    if (appliedCouponCode || bundleTokenUsed) {
+      const reserved = await reserveOrderDeals(admin, order.id, user?.id ?? null);
+      if (!reserved.ok) return json({ ok: false, error: reserved.error }, 409);
+    }
 
     const { error: itemsErr } = lines.length === 0 ? { error: null } : await admin.from("order_items").insert(
       lines.map((li) => ({
@@ -325,9 +335,17 @@ Deno.serve(async (req: Request) => {
         ? stripeMethodType === "link" ? ["card", "link"] : [stripeMethodType]
         : undefined;
 
+      // A limited code or one-time deal is held by this order until it pays or
+      // ends, so an abandoned card checkout gives it back after 31 minutes
+      // (Stripe's shortest session) instead of a day.
+      let holdsDeal = !!bundleTokenUsed;
+      if (!holdsDeal && appliedCouponCode) {
+        const { data: c } = await admin.from("coupons").select("usage_limit").eq("code", appliedCouponCode).maybeSingle();
+        holdsDeal = c?.usage_limit != null;
+      }
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
-        ...(creditApplied>0?{expires_at:Math.floor(Date.now()/1000)+1860}:{}),
+        ...(creditApplied>0||holdsDeal?{expires_at:Math.floor(Date.now()/1000)+1860}:{}),
         ...(user?.email ? { customer_email: user.email } : {}),
         ...(user ? { client_reference_id: user.id } : {}),
         ...(paymentMethodTypes ? { payment_method_types: paymentMethodTypes } : {}),
@@ -362,9 +380,8 @@ Deno.serve(async (req: Request) => {
 
       if(saveError){await stripe.checkout.sessions.expire(session.id);throw saveError;}
 
-      // usage_count is incremented by stripe-webhook once the order actually
-      // pays, not here - incrementing at session-creation time would count
-      // abandoned/expired/failed checkouts against the coupon's usage_limit.
+      // The coupon use was taken when the order was created (reserveOrderDeals)
+      // and goes back if this session expires or fails.
 
       return json({ ok: true, url: session.url });
     } catch (stripeErr) {

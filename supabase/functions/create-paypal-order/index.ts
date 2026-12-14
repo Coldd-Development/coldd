@@ -12,6 +12,7 @@
 // controlled price.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { reserveOrderDeals } from "../_shared/deal_reserve.ts";
 import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount } from "../_shared/coupon.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
@@ -85,10 +86,11 @@ Deno.serve(async (req: Request) => {
     const allItems = Array.isArray(body.items) ? body.items : [];
     const productItems = allItems.filter((i: { addonOnly?: boolean }) => !i?.addonOnly);
     const priced = productItems.length
-      ? await priceItems(admin, productItems, { bundleToken: body.bundleToken ? String(body.bundleToken) : undefined })
+      ? await priceItems(admin, productItems, { bundleToken: body.bundleToken ? String(body.bundleToken) : undefined, userId: user?.id ?? null })
       : { ok: true as const, lines: [] as PricedLine[], subtotal: 0 };
     if (!priced.ok) return json({ ok: false, error: priced.error }, 400);
     const { lines, subtotal } = priced;
+    const bundleTokenUsed = (priced as { bundleToken?: string | null }).bundleToken ?? null;
     // Resell licences need an account: the licence is tied to the buyer, so guests are sent to sign up first.
     if (!user && lines.some((l) => l.licence === "resell")) return json({ ok: false, error: "Create a free account or sign in to buy a resell licence." }, 401);
 
@@ -144,6 +146,7 @@ Deno.serve(async (req: Request) => {
         discount_usd: discount,
         total_usd: total,
         coupon_code: appliedCouponCode,
+        bundle_token: bundleTokenUsed,
         sale_event_slug: saleEvent && saleDisc > 0 ? saleEvent.slug : null,
         payment_provider: "paypal",
         declared_country: declaredCountry,
@@ -155,6 +158,12 @@ Deno.serve(async (req: Request) => {
       .select()
       .single();
     if (orderErr || !order) return json({ ok: false, error: "Could not create order." }, 500);
+    // Takes one use of a limited code and spends a one-time deal now, so
+    // neither can be spread over several unpaid orders.
+    if (appliedCouponCode || bundleTokenUsed) {
+      const reserved = await reserveOrderDeals(admin, order.id, user?.id ?? null);
+      if (!reserved.ok) return json({ ok: false, error: reserved.error }, 409);
+    }
 
     const { error: itemsErr } = lines.length === 0 ? { error: null } : await admin.from("order_items").insert(
       lines.map((li) => ({

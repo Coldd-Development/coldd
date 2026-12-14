@@ -62,8 +62,8 @@ export type PricedLine = {
 export async function priceItems(
   admin: any,
   items: CartItem[],
-  opts?: { bundleToken?: string },
-): Promise<{ ok: true; lines: PricedLine[]; subtotal: number } | { ok: false; error: string }> {
+  opts?: { bundleToken?: string; userId?: string | null },
+): Promise<{ ok: true; lines: PricedLine[]; subtotal: number; bundleToken?: string | null } | { ok: false; error: string }> {
   if (!items.length) return { ok: false, error: "Your cart is empty." };
   if (items.length > 50) return { ok: false, error: "Too many items in one order." };
 
@@ -85,10 +85,19 @@ export async function priceItems(
   if (opts?.bundleToken) {
     const { data: row } = await admin
       .from("bundle_deals")
-      .select("slugs, item_pct, bundle_pct, expires_at, source, active")
+      .select("slugs, item_pct, bundle_pct, expires_at, source, active, user_id, used_order_id")
       .eq("token", opts.bundleToken)
       .maybeSingle();
-    if (row && row.active !== false && row.source !== "curated" && (!row.expires_at || new Date(row.expires_at) > new Date())) {
+    // A deal made for one account only works for that account, and a deal an
+    // order has already been paid with is spent (reserve_order_deals takes it
+    // when the order is created).
+    let spent = false;
+    if (row?.used_order_id) {
+      const { data: used } = await admin.from("orders").select("status").eq("id", row.used_order_id).maybeSingle();
+      spent = !!used && !["pending", "canceled", "failed"].includes(used.status);
+    }
+    if (row && row.active !== false && row.source !== "curated" && (!row.expires_at || new Date(row.expires_at) > new Date())
+      && (!row.user_id || row.user_id === (opts?.userId ?? null)) && !spent) {
       bundle = row;
     }
   }
@@ -224,7 +233,7 @@ export async function priceItems(
   }
 
   const subtotal = lines.reduce((sum, li) => sum + li.unitPrice * li.qty, 0);
-  return { ok: true, lines, subtotal };
+  return { ok: true, lines, subtotal, bundleToken: bundle && opts?.bundleToken ? opts.bundleToken : null };
 }
 
 // Rounds a set of prices to cents so their sum is the rounded sum of the exact prices:
