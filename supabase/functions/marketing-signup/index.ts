@@ -151,10 +151,9 @@ Deno.serve(async (req: Request) => {
     // The discount is a POPUP-only incentive. The signup checkbox and the
     // checkout box are consent-only now - they record the opt-in (and
     // resurrect it if the address had unsubscribed) but mint no code.
-    // Anyone can call this with any address, so only the signed-in owner of the
-    // address may bring back one that unsubscribed, and only they learn whether it
-    // was already on the list. A stranger's address that is not on the list yet is
-    // added as before (the first email carries the unsubscribe link).
+    // Anyone can call this with any address, so only the signed-in owner of a
+    // proven address is added (consent must come from the address holder), and
+    // only they learn whether it was already on the list.
     if (source !== "popup") {
       // Email sign-ups are confirmed automatically, so the account's address
       // only counts as theirs once email_proven() says so.
@@ -163,16 +162,16 @@ Deno.serve(async (req: Request) => {
         const { data: proven } = await admin.rpc("email_proven", { p_user: userId, p_email: email });
         ownsEmail = proven === true;
       }
-      if (existing && !ownsEmail) return json({ ok: true, code: null });
+      if (!ownsEmail) return json({ ok: true, code: null });
       await admin.from("marketing_optins").upsert({
         email,
-        user_id: ownsEmail ? userId : null,
+        user_id: userId,
         source,
         subscribed_at: new Date().toISOString(),
         unsubscribed_at: null,
       });
-      if (ownsEmail) await syncPromotions();
-      return json({ ok: true, code: null, alreadySubscribed: ownsEmail ? !!existing : false });
+      await syncPromotions();
+      return json({ ok: true, code: null, alreadySubscribed: !!existing });
     }
 
     // Popup path. First: does this visitor own the email?
