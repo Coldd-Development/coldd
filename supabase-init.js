@@ -11,9 +11,23 @@
     console.error('[coldd] Supabase SDK failed to load.');
     return;
   }
+  var OAUTH_KEY = 'coldd_oauth_at';
+  var urlHasSession = /(^#|&)(access_token|refresh_token)=/.test(location.hash || '');
+  var oauthAt = 0;
+  try { oauthAt = Number(localStorage.getItem(OAUTH_KEY)) || 0; } catch (e) {}
+  var takeUrlSession = urlHasSession && Date.now() - oauthAt < 900000 && oauthAt - Date.now() < 60000;
+  if (urlHasSession) {
+    try { localStorage.removeItem(OAUTH_KEY); } catch (e) {}
+    if (!takeUrlSession) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  }
+  function markOAuth() { try { localStorage.setItem(OAUTH_KEY, String(Date.now())); } catch (e) {} }
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { storage: window.localStorage }
+    auth: { storage: window.localStorage, detectSessionInUrl: takeUrlSession }
   });
+  if (client.auth && typeof client.auth.linkIdentity === 'function') {
+    var linkIdentity = client.auth.linkIdentity.bind(client.auth);
+    client.auth.linkIdentity = function (p) { markOAuth(); return linkIdentity(p); };
+  }
   window.coldSupabase = client;
 
   function startOAuth(params) {
@@ -24,6 +38,7 @@
         console.error('[coldd] OAuth start failed:', err);
         return { error: err };
       }
+      markOAuth();
       location.assign(res.data.url);
       return {};
     }).catch(function (e) {
