@@ -7712,7 +7712,7 @@
         var section = document.getElementById('upsellSection');
         var grid = document.getElementById('upsellGrid');
         if (!section || !grid || !window.coldSupabase) return;
-        var ref = sessionId ? { sessionId: sessionId } : { orderId: robuxOrderIdParam };
+        var ref = sessionId ? { sessionId: sessionId, token: claimToken } : { orderId: robuxOrderIdParam, token: claimToken };
         function call(action) {
           return window.coldSupabase.functions.invoke('get-post-purchase-upsell', { body: Object.assign({ action: action }, ref) })
             .then(function (res) { return (res && res.data) || {}; });
@@ -8017,7 +8017,7 @@
         if (titleEl) titleEl.textContent = 'Completing your payment…';
         if (subEl) subEl.textContent = 'Confirming with PayPal. Please do not close this page.';
         window.coldSupabase.functions
-          .invoke('capture-paypal-order', { body: { orderId: paypalOrderIdParam } })
+          .invoke('capture-paypal-order', { body: { orderId: paypalOrderIdParam, token: claimToken } })
           .then(function (res) {
             var data = res && res.data, error = res && res.error;
             if (error || (data && data.ok === false)) {
