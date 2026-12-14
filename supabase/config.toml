@@ -273,6 +273,9 @@ verify_jwt = false
 [functions.payhip-webhook]
 verify_jwt = false
 
+[functions.paypal-webhook]
+verify_jwt = false
+
 [functions.admin-bbb-import]
 verify_jwt = false
 
