@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
-  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|lock|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Admin - coldd Development</title>
@@ -14,13 +14,10 @@
   <!-- meta:end -->
 
 
-  <link rel="stylesheet" href="/styles.css?v=adm20261215a" />
-  <link rel="stylesheet" href="/gate.php?asset=admin-agency.css&amp;v=adm20261215a" />
-  <link rel="stylesheet" href="/gate.php?asset=admin-finances.css&amp;v=adm20261215a" />
+  <link rel="stylesheet" href="/styles.css?v=adm20261215b" />
+  <link rel="stylesheet" href="/gate.php?asset=admin-agency.css&amp;v=adm20261215b" />
+  <link rel="stylesheet" href="/gate.php?asset=admin-finances.css&amp;v=adm20261215b" />
   <style id="adm-row-dd">
-    /* Table rows keep their fade-in (fill-mode both), so each row is its own layer and an open
-       dropdown went under the rows after it. Lift the row with the open menu, and let the table
-       wrapper show a menu that drops below the last row instead of cutting it off. */
     .dash-table tbody tr:has(.adm-dd.open) { position: relative; z-index: 6; }
     .dash-tablewrap:has(.adm-dd.open) { overflow: visible; }
   </style>
@@ -914,9 +911,6 @@
                   <input type="hidden" id="admEditTechFileName" />
                 </div>
 
-                <!-- Per-product add-ons: optional extras sold alongside this product (a setup service, an
-                     unwatermarked thumbnail, ...). Each row has its own price; the file is what the buyer
-                     receives after purchase. Rows are built by admin.js. -->
                 <div class="adm-field adm-addons" id="admAddons" style="margin-top:20px;">
                   <span>Add-ons</span>
                   <div class="adm-addon-cols" aria-hidden="true"><span>Title</span><span>Description</span><span>USD price</span><span>Robux price</span><span>File (optional)</span><span></span></div>
@@ -927,9 +921,6 @@
                 </div>
               </div>
 
-              <!-- Format/size are read automatically off the uploaded file (see
-                   admEditTechFormat/admEditTechSize below) - no separate card to
-                   look at or fill in, just the hidden fields the save payload reads. -->
               <input maxlength="200" type="text" id="admEditTechFormat" hidden />
               <input maxlength="200" type="text" id="admEditTechSize" hidden />
 
@@ -1142,7 +1133,6 @@
             <div id="admOrderDetailBody"></div>
           </section>
 
-          <!-- ============ Agency (admin-agency.js renders these) ============ -->
           <section class="dash-panel ag" id="adm-panel-commissions" hidden>
             <div class="dash-head adm-home-head">
               <div class="ag-h1"><h1>Commissions</h1></div>
@@ -2059,9 +2049,6 @@
             </div>
 
             <div id="admSiteMgmtAuditView" hidden>
-              <!-- Shown only when writes are failing, i.e. the table from
-                   supabase/admin_audit_log.sql has not been created. Without it
-                   the log silently degrades to this browser tab. -->
               <div class="adm-audit-warn" id="admAuditWarn" hidden></div>
 
               <div class="adm-toolbar">
@@ -2235,11 +2222,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/gate.php?asset=admin-finances.js&amp;v=adm20261215a"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
+  <script src="/gate.php?asset=admin-finances.js&amp;v=adm20261215b"></script>
   <script src="/gate.php?asset=admin-crypto-payouts.js&amp;v=20261204a"></script>
-  <script src="/gate.php?asset=admin-agency.js&amp;v=adm20261215a"></script>
-  <script src="/catalog.js?v=adm20261215a" data-then="/app.js?v=20261026-credit,/reviews.js?v=20260729a,/gate.php?asset=admin.js&amp;v=adm20261215a"></script>
+  <script src="/gate.php?asset=admin-agency.js&amp;v=adm20261215b"></script>
+  <script src="/catalog.js?v=adm20261215b" data-then="/app.js?v=20261026-credit,/reviews.js?v=20260729a,/gate.php?asset=admin.js&amp;v=adm20261215b"></script>
 </body>
 </html>

@@ -2,18 +2,14 @@
 <html lang="en">
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
-  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|lock|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
 <title>Connecting YouTube - coldd</title>
-<!-- Admin-only utility page, same hand-rolled OAuth-code exchange pattern
-     as /tiktok-callback.html - the YouTube Analytics API is OAuth-only and
-     isn't a Supabase Auth provider, so this trades ?code via
-     youtube-oauth-exchange rather than coldSupabase.auth. -->
 <link rel="icon" type="image/png" href="/logo.png" />
 <meta name="theme-color" content="#15161b" />
-<link rel="stylesheet" href="/styles.css?v=20261205csel" />
+<link rel="stylesheet" href="/styles.css?v=20261215dev" />
 </head>
 <body>
   <div class="backdrop"></div>
@@ -38,8 +34,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
   <script>
     (async function () {
       var msg = document.getElementById('cbMsg');

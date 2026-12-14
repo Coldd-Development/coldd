@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
-  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|lock|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Checkout - coldd Development</title>
@@ -14,9 +14,8 @@
   <!-- meta:end -->
 
 
-  <link rel="stylesheet" href="/styles.css?v=20261205csel" />
+  <link rel="stylesheet" href="/styles.css?v=20261215dev" />
   <style id="co-settle-under-total">
-    /* The USD note sits under the order total now (it was spaced for the payment list). */
     .co-totals .co-pay-settle { margin: 6px 0 2px; text-align: right; }
     .co-totals .co-pay-settle[hidden] { display: none; }
     .co-country { margin: 0 0 18px; }
@@ -134,22 +133,13 @@
 
         <section class="co-sec glass">
           <h2>Payment</h2>
-          <!-- Where the buyer lives: required, with no prefill and no guess from the IP. GST
-               needs it (an Australian buyer's price includes GST); it never changes the price.
-               Paying stays disabled until one is picked. Options are filled by app.js. -->
           <div class="auth-field co-country">
             <label for="coCountry">Country</label>
             <select id="coCountry" required><option value="" selected disabled>Choose your country</option></select>
             <p class="auth-err" id="coCountryErr" role="alert"></p>
           </div>
-          <!-- One row per method, each carrying the total in that method's own
-               unit. The old tiles were centred icon+label with nowhere for a
-               number to live, which is why the amount never appeared. -->
           <div class="co-pay-methods" id="coPayMethods" role="radiogroup" aria-label="Payment method">
             <button type="button" class="co-pay-btn co-pay-btn--stripe active" data-key="stripe" data-method="stripe" role="radio" aria-checked="true">
-              <!-- Google's Material Symbols credit_card glyph (24dp, filled) -
-                   see window.MSYM in app.js for the same "lift the path
-                   verbatim from Google's own SVG" approach used sitewide. -->
               <span class="co-pay-ic"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor"><path d="M880-720v480q0 33-23.5 56.5T800-160H160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720Zm-720 80h640v-80H160v80Zm0 160v240h640v-240H160Zm0 240v-480 480Z"/></svg></span>
               <span class="co-pay-tx">
                 <span class="co-pay-name">Card</span>
@@ -157,14 +147,7 @@
               </span>
               <span class="co-pay-amt" data-pay-amt="stripe"></span>
             </button>
-            <!-- Direct PayPal Orders API, not routed through Stripe. The Place
-                 order handler sends this to create-paypal-order; success.html
-                 then captures. Which PayPal environment it hits is decided by
-                 the PAYPAL_ENV secret, defaulting to sandbox. -->
             <button type="button" class="co-pay-btn co-pay-btn--paypal" data-key="paypal" data-method="paypal" role="radio" aria-checked="false">
-              <!-- PayPal's own monogram - path lifted from Simple Icons
-                   (simpleicons.org), the same standard, accurate reference
-                   used for brand marks like this. -->
               <span class="co-pay-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M15.607 4.653H8.941L6.645 19.251H1.82L4.862 0h7.995c3.754 0 6.375 2.294 6.473 5.513-.648-.478-2.105-.86-3.722-.86m6.57 5.546c0 3.41-3.01 6.853-6.958 6.853h-2.493L11.595 24H6.74l1.845-11.538h3.592c4.208 0 7.346-3.634 7.153-6.949a5.24 5.24 0 0 1 2.848 4.686M9.653 5.546h6.408c.907 0 1.942.222 2.363.541-.195 2.741-2.655 5.483-6.441 5.483H8.714Z"/></svg></span>
               <span class="co-pay-tx">
                 <span class="co-pay-name">PayPal</span>
@@ -173,9 +156,6 @@
               <span class="co-pay-amt" data-pay-amt="paypal"></span>
             </button>
             <button type="button" class="co-pay-btn co-pay-btn--crypto" data-key="crypto" data-method="crypto" role="radio" aria-checked="false">
-              <!-- Bitcoin's own mark - path lifted from Simple Icons, the
-                   most universally recognized shorthand for "crypto" even
-                   though this method also accepts ETH/USDC/etc. -->
               <span class="co-pay-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M23.638 14.904c-1.602 6.43-8.113 10.34-14.542 8.736C2.67 22.05-1.244 15.525.362 9.105 1.962 2.67 8.475-1.243 14.9.358c6.43 1.605 10.342 8.115 8.738 14.548v-.002zm-6.35-4.613c.24-1.59-.974-2.45-2.64-3.03l.54-2.153-1.315-.33-.525 2.107c-.345-.087-.705-.167-1.064-.25l.526-2.127-1.32-.33-.54 2.165c-.285-.067-.565-.132-.84-.2l-1.815-.45-.35 1.407s.975.225.955.236c.535.136.63.486.615.766l-1.477 5.92c-.075.166-.24.406-.614.314.015.02-.96-.24-.96-.24l-.66 1.51 1.71.426.93.242-.54 2.19 1.32.327.54-2.17c.36.1.705.19 1.05.273l-.51 2.154 1.32.33.545-2.19c2.24.427 3.93.257 4.64-1.774.57-1.637-.03-2.58-1.217-3.196.854-.193 1.5-.76 1.68-1.93h.01zm-3.01 4.22c-.404 1.64-3.157.75-4.05.53l.72-2.9c.896.23 3.757.67 3.33 2.37zm.41-4.24c-.37 1.49-2.662.735-3.405.55l.654-2.64c.744.18 3.137.524 2.75 2.084v.006z"/></svg></span>
               <span class="co-pay-tx">
                 <span class="co-pay-name">Crypto</span>
@@ -184,10 +164,6 @@
               <span class="co-pay-amt" data-pay-amt="crypto"></span>
             </button>
             <button type="button" class="co-pay-btn co-pay-btn--robux" data-key="robux" data-method="robux" role="radio" aria-checked="false">
-              <!-- Roblox's own Robux icon, lifted directly from their live
-                   economy_small_light.svg sprite (icon-robux-16x16, the
-                   glyph their catalog pages render next to every Robux
-                   price) - the real official asset, not a redraw. -->
               <span class="co-pay-ic co-pay-robux-ic"><svg viewBox="0 0 20 20" width="20" height="20" fill="currentColor"><g transform="translate(0,-20)"><path d="M15.6,25.1c0.9,0.5,1.4,1.5,1.4,2.5v4.8c0,1-0.5,2-1.4,2.5l-4.1,2.4c-0.9,0.5-2,0.5-2.9,0l-4.1-2.4c-1-0.5-1.5-1.5-1.5-2.5v-4.8c0-1,0.6-2,1.4-2.5l4.1-2.4c0.9-0.5,2-0.5,2.9,0L15.6,25.1z M9,23.6L5,26c-0.6,0.3-1,1-1,1.6v4.7C4,33,4.4,33.7,5,34l4,2.4c0.6,0.3,1.3,0.3,1.9,0L15,34c0.6-0.3,1-1,1-1.7v-4.7c0-0.6-0.4-1.3-1-1.6l-4-2.4C10.4,23.3,9.6,23.3,9,23.6L9,23.6z M11,24.8l3,1.7c0.6,0.4,1,1.1,1,1.8v3.3c0,0.8-0.4,1.4-1,1.8l-3,1.8c-0.6,0.4-1.4,0.4-2.1,0L6,33.5c-0.6-0.4-1-1.1-1-1.8v-3.4c0-0.7,0.4-1.4,1-1.8l3-1.7C9.6,24.5,10.4,24.5,11,24.8L11,24.8z M8,32h4v-4H8V32z"/></g></svg></span>
               <span class="co-pay-tx">
                 <span class="co-pay-name">Robux</span>
@@ -197,13 +173,6 @@
             </button>
           </div>
           <div class="co-check" id="coCreditWrap"><label hidden><input type="checkbox" id="coUseCredit" /> Put store credit toward this purchase</label><p class="ref-detail-note" id="coCreditAvailable" role="status" hidden>Sign in to check your store credit.</p><div class="auth-field" id="coCreditAmountWrap" hidden><label for="coCreditAmount">Credit to use</label><input type="number" id="coCreditAmount" min="0.01" step="0.01" placeholder="Use as much as available" /><small>Leave blank to use as much as possible. Pay the remainder by Card for USD credit or gamepass for Robux credit. We do not convert credit currencies.</small></div><p class="ref-detail-note" id="coCreditMinimumNotice" hidden>We reduced the credit applied to leave the minimum card payment. The unused credit stays in your balance.</p></div>
-          <!-- Local Stripe payment methods, beyond the four tiles above.
-               Visible regardless of which method is currently selected -
-               picking a tile switches to Stripe and restricts that session
-               to that one method, repriced into whatever currency it
-               actually accepts (see LOCAL_METHOD_CURRENCY in
-               create-checkout-session) since most of these are region-locked
-               and can't take USD at all. -->
           <button type="button" class="co-more-methods-bar" id="coMoreMethodsBtn">More payment methods</button>
           <div id="payCard" class="co-pay-panel" data-method-panel="stripe">
             <p class="co-hint">You'll complete your purchase in a secure checkout via Stripe</p>
@@ -246,11 +215,6 @@
           <div class="co-sec-head"><h2>Before you pay</h2></div>
           <label class="co-check"><input id="coTos" type="checkbox" /> <span>I agree to the <a href="/terms-of-service">Terms of Service</a>.</span></label>
           <label class="co-check" id="coResellWrap" hidden><input id="coResell" type="checkbox" /> <span>I agree to the <a href="/resell-license">Resell Licence Terms</a>, and that my reselling license may be revoked if the terms are broken.</span></label>
-          <!-- NOT pre-checked. A pre-ticked marketing box is not consent under
-               GDPR (it requires a clear affirmative act) and is the opposite of
-               the privacy-preserving default the cookie banner already commits
-               to. Opting in stays one click; it just has to be the buyer's
-               click. -->
           <label class="co-check"><input id="coMkt" type="checkbox" /> <span>Email me deals and drops (optional).</span></label>
           <span class="auth-err" id="coAgreeErr"></span>
         </section>
@@ -273,37 +237,21 @@
           </div>
           <div class="co-coupon-msg" id="coCouponMsg"></div>
           <div class="co-totals">
-            <!-- Subtotal is the full price before any saving; "You save" (sale and
-                 bundle prices plus the order discount, named in its label) comes off it. -->
             <div class="co-line"><span>Subtotal</span><span id="coSubtotal">$0</span></div>
             <div class="co-line co-disc co-save" id="coSaveLine" hidden><span class="co-save-l"><span>You save</span><small id="coSaveDetail" hidden></small></span><span id="coSaveAmt">-$0</span></div>
             <div class="co-line" id="coAddonsLine" hidden><span>Add-ons</span><span id="coAddonsAmt">$0</span></div>
             <div class="co-line co-disc" id="coDiscLine" hidden><span id="coDiscLabel">Discount</span><span id="coDiscAmt">-$0</span></div>
-            <!-- Hidden unless tax is actually charged. A permanent "Tax (est.)
-                 $0" row implies tax might apply and then always says it does
-                 not, which is a question raised and never answered. -->
             <div class="co-line" id="coTaxLine" hidden><span>Tax</span><span id="coTax">$0</span></div>
             <div class="co-line co-grand"><span>Order total</span><span id="coTotal">$0</span></div>
-            <!-- Australian buyers only, while GST is being charged: the GST inside the total. -->
             <div class="co-line co-gst" id="coGstLine" hidden><span>Includes GST</span><span id="coGstAmt">A$0.00</span></div>
-            <!-- What actually leaves the account: every method settles the same USD amount.
-                 Shown only with card or PayPal while a non-USD currency is on screen. -->
             <p class="co-pay-settle" id="coPaySettle" hidden></p>
             <div class="co-line co-disc" id="coCreditLine" hidden><span>Store credit</span><span id="coCreditApplied">$0</span></div>
             <div class="co-line co-grand" id="coDueLine" hidden><span>Remaining to pay</span><span id="coAmountDue">$0</span></div>
           </div>
-          <!-- Shown only while the cart holds a setup add-on (any add-on with "setup"
-               in its title): the work starts with a support ticket, not the payment. -->
           <div class="co-setup-note" id="coSetupNote" hidden>
             <strong>Setup service</strong>
             <p>After you pay, create a support ticket in our <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a> so we can get started. We aim to respond within 48 hours.</p>
           </div>
-          <!-- Mirrors #coPlace (disabled state, label, visibility) via a
-               MutationObserver in app.js and forwards clicks to it - the
-               real button lives at the bottom of a long left column (past
-               payment method details), while this sits in the sticky
-               summary card that's already on screen no matter how far
-               down that column the buyer has scrolled. -->
           <button class="btn btn-primary co-place" id="coPlaceSide" type="button">Place order</button>
         </div>
       </aside>
@@ -329,11 +277,6 @@
     </div>
   </div>
 
-  <!-- Local Stripe payment methods, beyond the default automatic card flow.
-       Each tile's data-method-type is looked up server-side in
-       LOCAL_METHOD_CURRENCY/STRIPE_PAYMENT_METHOD_TYPE (create-checkout-session)
-       to reprice the order into whatever currency that method actually
-       accepts before Stripe ever sees the session. -->
   <div class="confirm-overlay" id="coMoreMethodsModal" hidden>
     <div class="confirm-modal co-methods" role="dialog" aria-modal="true" aria-labelledby="coMethodsTitle">
       <button class="mkt-popup-x" type="button" id="coMethodsClose" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
@@ -565,20 +508,10 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261215sec" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
+  <script src="/catalog.js?v=20261215dev" data-then="/app.js?v=20261026-credit"></script>
   <script>
-    // Cart badge/total sync from localStorage, ahead of app.js. The fab
-    // markup above ships hardcoded at "0"/"$0", and the cart module that
-    // reads the real localStorage cart lives in app.js, which only loads
-    // once catalog.js's Supabase fetch resolves (see catalog.js's
-    // loadDependents/data-then) - a couple seconds on a cold load. A
-    // signed-in visitor with items already in their cart saw 0/$0 flash for
-    // that whole stretch, then snap to the real count/total. The cart itself
-    // is pure localStorage (see app.js's cart module), so it doesn't need to
-    // wait on that fetch at all - just on catalog.js (loaded just above,
-    // synchronously) having already defined window.__money.
     (function () {
       try {
         var cart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || [];
@@ -589,8 +522,6 @@
         if (fab) fab.classList.toggle('has-items', count > 0);
         var totalEl = document.getElementById('cartFabTotal');
         if (totalEl && window.__money) {
-          // Robux: each line's own Robux price (app.js saves it as rbx), never the
-          // USD total converted at 80:1; left blank for app.js when a line has none.
           var robux = window.__currencyMode && window.__currencyMode() === 'robux';
           var subtotal = 0, rbx = 0, rbxKnown = true;
           cart.forEach(function (i) {

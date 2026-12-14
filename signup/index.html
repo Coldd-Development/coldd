@@ -11,7 +11,7 @@
   <meta name="robots" content="noindex, follow" />
   <meta name="theme-color" content="#15161b" />
   <!-- meta:end -->
-  <link rel="stylesheet" href="/styles.css?v=20261205csel" />
+  <link rel="stylesheet" href="/styles.css?v=20261215dev" />
 </head>
 <body class="auth-page">
   <div class="backdrop"></div>
@@ -121,14 +121,11 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
   <script src="/auth.js?v=20261208sec"></script>
   <script src="/csel.js?v=20261204b"></script>
   <script>
-    /* Date of birth: the day list follows the month and year, so 30 and 31 February (or 31 April)
-       can't be picked. 29 February stays until a non-leap year is chosen. A day that no longer
-       fits goes back to "Day" rather than quietly becoming another date. */
     (function () {
       var m = document.getElementById('su-dob-m'), d = document.getElementById('su-dob-d'), y = document.getElementById('su-dob-y');
       if (!m || !d || !y) return;

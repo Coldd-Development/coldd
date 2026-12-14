@@ -2,16 +2,14 @@
 <html lang="en">
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
-  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|lock|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
 <title>Connecting your Roblox account - coldd</title>
 <link rel="icon" type="image/png" href="/logo.png" />
 <meta name="theme-color" content="#15161b" />
-<!-- Same treatment as /callback.html; the .cb-* rules live in styles.css so
-     the two interstitials cannot drift apart. -->
-<link rel="stylesheet" href="/styles.css?v=20261205csel" />
+<link rel="stylesheet" href="/styles.css?v=20261215dev" />
 </head>
 <body>
   <div class="backdrop"></div>
@@ -31,8 +29,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
   <script>
     (async function () {
       var msg = document.getElementById('cbMsg');
@@ -42,8 +40,6 @@
       function fail(text, target) {
         card.setAttribute('data-state', 'error');
         msg.textContent = text;
-        // The card links wherever the redirect was heading, so a visitor whose
-        // automatic redirect never fires is not stranded here.
         out.href = target || '/signin';
         out.textContent = (target && target.indexOf('/dashboard') === 0) ? 'Go to dashboard' : 'Back to sign in';
         setTimeout(function () { location.href = out.href; }, 2600);
@@ -66,8 +62,6 @@
 
         var redirectUri = location.origin + '/roblox-callback.html';
 
-        // Where the page that started this wants us to land. Re-validated
-        // here rather than trusted, since it becomes a redirect target.
         var returnTo = null;
         try {
           returnTo = sessionStorage.getItem('coldd_roblox_return');
@@ -75,9 +69,6 @@
         } catch (e) {}
         if (!returnTo || !/^\/(?![\/\\])/.test(returnTo)) returnTo = null;
 
-        // If we're already signed into coldd, this is linking an existing
-        // account (started from the dashboard). Otherwise it's a primary
-        // sign-in/sign-up (started from /signin or /signup).
         var sessionRes = await window.coldSupabase.auth.getSession();
         var session = sessionRes && sessionRes.data ? sessionRes.data.session : null;
 
@@ -88,8 +79,6 @@
             var dest = returnTo || '/dashboard?panel=account';
             setTimeout(function () { location.href = dest; }, 700);
           } catch (linkErr) {
-            // Already signed in, so the useful exit is the dashboard, not
-            // the sign-in page they do not need.
             fail((linkErr && linkErr.message) || 'Could not link that Roblox account.', returnTo || '/dashboard?panel=account');
           }
           return;

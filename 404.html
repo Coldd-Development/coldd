@@ -3,12 +3,6 @@
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
   <script>
-    // Active products have a pre-rendered file at /product/<slug>/index.html
-    // (see gen-product-pages.py), so a request for one 200s and never reaches
-    // here. This is the fallback for a slug with no shell yet - a just-added
-    // product before the generator was re-run, or a renamed/retired one:
-    // forward to the /product shell with the slug as a query param, which it
-    // resolves client-side (and 404s cleanly if the product is really gone).
     (function () {
       var m = location.pathname.match(/^\/product\/([^\/?#]+)\/?$/);
       if (m) {
@@ -16,13 +10,6 @@
         location.replace('/product/?id=' + m[1] + extra + location.hash);
         return;
       }
-      // Static hosting serves this file's content for ANY unmatched path
-      // without changing the address bar - a visitor who lands here from a
-      // stale/broken link sees "Page Not Found" but the URL still reads
-      // whatever bad path got them here. Rewrites it to the canonical /404
-      // once the content has already loaded (replaceState, not a real
-      // navigation, so there's no reload/flash) - the browser's Back button
-      // still returns to wherever they actually came from.
       if (location.pathname !== '/404') {
         history.replaceState(null, '', '/404' + location.search);
       }
@@ -39,17 +26,12 @@
   <!-- meta:end -->
 
 
-  <link rel="stylesheet" href="/styles.css?v=20261205csel" />
+  <link rel="stylesheet" href="/styles.css?v=20261215dev" />
 </head>
 <body>
   <div class="backdrop"></div>
   <div class="scrim"></div>
 
-  <!-- Deliberately not the full site chrome. The mega-menu, search panel, cart
-       and auth overlays all need app.js, and app.js is chained behind
-       catalog.js's Supabase fetch - so on a 404 caused by a broken deploy or a
-       blocked CDN, that whole header would render as dead controls. A logo that
-       links home always works. -->
   <header class="nf-top">
     <a class="brand" href="/" aria-label="coldd home">
       <img class="logo" src="/logo.png" alt="coldd" />
@@ -76,8 +58,6 @@
   </main>
 
   <style>
-    /* Scoped to this page only. It ships no shared chrome, so these few rules
-       live here rather than adding weight to every other page's stylesheet. */
     .nf-top { padding: 26px 24px; }
     .nf-top .logo { height: 30px; width: auto; display: block; }
     .nf-main { min-height: calc(100vh - 82px); display: flex; align-items: center; padding: 40px 0 80px; }

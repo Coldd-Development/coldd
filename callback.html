@@ -2,18 +2,14 @@
 <html lang="en">
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
-  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|lock|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
 <title>Signing in - coldd</title>
-<!-- This screen had its own hardcoded palette - a #0a0a0a ground, a monospace
-     face, a #b23a3a spinner - so the moment right after signing in looked like
-     a terminal rather than coldd. The .cb-* rules are in styles.css, shared
-     with /roblox-callback.html so the two cannot drift apart. -->
 <link rel="icon" type="image/png" href="/logo.png" />
 <meta name="theme-color" content="#15161b" />
-<link rel="stylesheet" href="/styles.css?v=20261205csel" />
+<link rel="stylesheet" href="/styles.css?v=20261215dev" />
 </head>
 <body>
   <div class="backdrop"></div>
@@ -33,14 +29,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
   <script>
     (async function () {
       var msg = document.getElementById('cbMsg');
-      // Same return-path rule as auth.js: a page that started the sign-in
-      // (e.g. /claim) can ask to be sent back to; same-origin paths under an
-      // hour old only, otherwise the dashboard.
       function afterAuthUrl() {
         try {
           var raw = sessionStorage.getItem('coldd_auth_return');
@@ -80,17 +73,9 @@
         var email = user.email || identity.email || '';
 
         if (provider !== 'discord') {
-          // Email/password account confirming for the first time (or any
-          // other non-Discord provider) - simple profile, no guild lookups.
           var basicName = meta.full_name || meta.name || (email ? email.split('@')[0] : 'Member');
           var finalBasicName = basicName;
-          // Profile enrichment is best-effort - the auth session is already
-          // valid at this point, so a network/DB hiccup here must not bounce
-          // an authenticated user back to /signin.
           try {
-            // Only set username if the profile doesn't already have one - a
-            // user who customized their display name via Account Settings
-            // must not have it silently reverted on every future sign-in.
             var existingBasic = await window.coldSupabase.from('profiles').select('username').eq('id', user.id).maybeSingle();
             basicName = String(basicName).trim().slice(0, 32) || 'Member';
             finalBasicName = (existingBasic.data && existingBasic.data.username) || basicName;
@@ -111,8 +96,6 @@
                     identity.full_name || identity.name || meta.full_name || meta.name || 'Discord User';
         var avatar = identity.avatar_url || meta.avatar_url || '';
 
-        // provider_token is Discord's own access token, only present on the
-        // session object returned right after OAuth completes.
         var providerToken = session.provider_token || '';
         var guilds = [];
         var memberInfo = null;
@@ -139,14 +122,7 @@
         }
 
         var finalName = name;
-        // Profile enrichment is best-effort - the auth session is already
-        // valid at this point, so a network/DB hiccup here must not bounce
-        // an authenticated user back to /signin.
         try {
-          // Only set username if the profile doesn't already have one - a
-          // user who customized their display name via Account Settings
-          // must not have it silently reverted to their Discord name on
-          // every future sign-in.
           var existingDiscord = await window.coldSupabase.from('profiles').select('username').eq('id', user.id).maybeSingle();
           var discordName = String(name).trim().slice(0, 32) || 'Discord User';
           finalName = (existingDiscord.data && existingDiscord.data.username) || discordName;

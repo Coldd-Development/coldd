@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
-  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|lock|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Northern Ireland Police Pack - coldd</title>
@@ -28,7 +28,7 @@
   <!-- meta:end -->
 
 
-  <link rel="stylesheet" href="/styles.css?v=20261205csel" />
+  <link rel="stylesheet" href="/styles.css?v=20261215dev" />
   <style id="pdZoomCss">
     .pd-main { cursor: zoom-in; }
     .pd-zoom-btn { position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 38px; height: 38px; padding: 0;
@@ -677,20 +677,10 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261215sec" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
+  <script src="/catalog.js?v=20261215dev" data-then="/reviews.js?v=20260729a,/app.js?v=20261026-credit"></script>
   <script>
-    // Cart badge/total sync from localStorage, ahead of app.js. The fab
-    // markup above ships hardcoded at "0"/"$0", and the cart module that
-    // reads the real localStorage cart lives in app.js, which only loads
-    // once catalog.js's Supabase fetch resolves (see catalog.js's
-    // loadDependents/data-then) - a couple seconds on a cold load. A
-    // signed-in visitor with items already in their cart saw 0/$0 flash for
-    // that whole stretch, then snap to the real count/total. The cart itself
-    // is pure localStorage (see app.js's cart module), so it doesn't need to
-    // wait on that fetch at all - just on catalog.js (loaded just above,
-    // synchronously) having already defined window.__money.
     (function () {
       try {
         var cart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || [];
@@ -701,8 +691,6 @@
         if (fab) fab.classList.toggle('has-items', count > 0);
         var totalEl = document.getElementById('cartFabTotal');
         if (totalEl && window.__money) {
-          // Robux: each line's own Robux price (app.js saves it as rbx), never the
-          // USD total converted at 80:1; left blank for app.js when a line has none.
           var robux = window.__currencyMode && window.__currencyMode() === 'robux';
           var subtotal = 0, rbx = 0, rbxKnown = true;
           cart.forEach(function (i) {

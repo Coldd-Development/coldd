@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
-  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|lock|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Frequently Asked Questions - coldd Development</title>
@@ -30,7 +30,7 @@
   <!-- meta:end -->
 
 
-  <link rel="stylesheet" href="/styles.css?v=20261205csel" />
+  <link rel="stylesheet" href="/styles.css?v=20261215dev" />
   <!-- ld:start -->
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://coldd.dev/"}, {"@type": "ListItem", "position": 2, "name": "FAQ", "item": "https://coldd.dev/faq"}]}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I get my files after I buy?","acceptedAnswer":{"@type":"Answer","text":"Instantly. Your files are ready to download on the order page right after checkout, and you can download them again from your customer dashboard while your licence is active. You can check out as a guest, but re-downloading from the dashboard needs an account. For a guest order, use the link in your confirmation email or contact support with your order number."}},{"@type":"Question","name":"Which payment methods do you accept?","acceptedAnswer":{"@type":"Answer","text":"We accept card payments through Stripe, PayPal, Robux, Afterpay and regional payment methods such as Klarna, Zip, Apple Pay, Google Pay, Link, Bancontact, BLIK, EPS, Przelewy24, MB WAY, Satispay, Bizum and Pix. Available methods depend on your country. Every product is a one time payment with no subscriptions, and payments go through our trusted payment providers, so we never have access to your card information. Paying in real currency (USD) is up to 50% cheaper than paying with Robux."}},{"@type":"Question","name":"How do I add a product to my game?","acceptedAnswer":{"@type":"Answer","text":"If you received an .rbxl file, open it directly in Roblox Studio via File then Open. If you received an .rbxm file, drag it directly into your workspace."}},{"@type":"Question","name":"What can I do with a product I buy?","acceptedAnswer":{"@type":"Answer","text":"Use it in as many of your own games and projects as you like, edit it to fit, and release it in public and commercial games. You can make money from those games, for example through game passes, developer products and ads. Credit is not required, although it is always appreciated."}},{"@type":"Question","name":"Can I share a product with my development team?","acceptedAnswer":{"@type":"Answer","text":"Yes, teammates working on your game can use the product inside that game. Team members cannot take the files and use them in their own separate projects, each person needs their own purchase for that."}},{"@type":"Question","name":"Can I resell, redistribute or leak coldd products?","acceptedAnswer":{"@type":"Answer","text":"No. You cannot sell, share or distribute our products or their files unless you have purchased a specific resell licence for that product, and doing so without one is a violation of our terms. See our Resell Licence Terms for the rules that apply to licence holders."}},{"@type":"Question","name":"Are updates and support free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Support is always free, and every update we publish for a product is free for existing buyers, bug fixes included. We do not offer custom changes, edits or commissions."}},{"@type":"Question","name":"A product is not working. How do I get help?","acceptedAnswer":{"@type":"Answer","text":"Open a ticket in our Discord at discord.gg/coldd, which is the fastest way, or email support@coldd.dev or use our Contact Form. Include your order number and a short description or screenshot of the problem. Our target is to respond within 2 business days."}},{"@type":"Question","name":"What are add-ons and the Setup Service?","acceptedAnswer":{"@type":"Answer","text":"Add-ons are optional extras, like a Setup Service or access to our unwatermarked thumbnail. They are priced separately, in USD or Robux, and you choose them on the product page or at checkout. They aren't reduced by discount codes, sales or bundle discounts. With the Setup Service we set the product up in your game for you, including its gamepasses and configuration, but we don't add features or change it beyond what its page advertises. To start it, open a ticket in our Discord after you buy."}},{"@type":"Question","name":"How do bundles work?","acceptedAnswer":{"@type":"Answer","text":"A bundle is a set of products sold together at a discount. The discount applies automatically to every product in it once all of them are in your cart. It applies to standard licences, and a resell licence in your cart counts toward the bundle without being discounted."}},{"@type":"Question","name":"What is your refund policy?","acceptedAnswer":{"@type":"Answer","text":"Because files are delivered instantly, we do not offer refunds for change of mind. If a product is broken or does not work as described we will fix it first, and if we cannot, you are entitled to a refund or other remedy. Your legal consumer rights are never affected. Read the full Refund Policy."}}]}</script>
@@ -364,20 +364,10 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261215sec"></script>
-  <script src="/site-gate.js?v=20261008c"></script>
-  <script src="/catalog.js?v=20261215sec" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/supabase-init.js?v=20261215dev"></script>
+  <script src="/site-gate.js?v=20261215dev"></script>
+  <script src="/catalog.js?v=20261215dev" data-then="/app.js?v=20261026-credit"></script>
   <script>
-    // Cart badge/total sync from localStorage, ahead of app.js. The fab
-    // markup above ships hardcoded at "0"/"$0", and the cart module that
-    // reads the real localStorage cart lives in app.js, which only loads
-    // once catalog.js's Supabase fetch resolves (see catalog.js's
-    // loadDependents/data-then) - a couple seconds on a cold load. A
-    // signed-in visitor with items already in their cart saw 0/$0 flash for
-    // that whole stretch, then snap to the real count/total. The cart itself
-    // is pure localStorage (see app.js's cart module), so it doesn't need to
-    // wait on that fetch at all - just on catalog.js (loaded just above,
-    // synchronously) having already defined window.__money.
     (function () {
       try {
         var cart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || [];
@@ -388,8 +378,6 @@
         if (fab) fab.classList.toggle('has-items', count > 0);
         var totalEl = document.getElementById('cartFabTotal');
         if (totalEl && window.__money) {
-          // Robux: each line's own Robux price (app.js saves it as rbx), never the
-          // USD total converted at 80:1; left blank for app.js when a line has none.
           var robux = window.__currencyMode && window.__currencyMode() === 'robux';
           var subtotal = 0, rbx = 0, rbxKnown = true;
           cart.forEach(function (i) {
