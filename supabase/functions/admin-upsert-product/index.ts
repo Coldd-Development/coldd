@@ -13,6 +13,7 @@
 // supabase-init.js can't provide on its own.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { staffAudit } from "../_shared/staff_audit.ts";
 import { notifyUser } from "../_shared/notify.ts";
 import { storedFileExists } from "../_shared/files.ts";
 
@@ -215,10 +216,10 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, role")
       .eq("id", userData.user.id)
       .single();
-    if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    if (profileErr || !profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const id: string | undefined = body.id || undefined;
@@ -275,6 +276,7 @@ Deno.serve(async (req: Request) => {
     // Every file this save newly points at must really be in storage, so a product can never
     // be saved pointing at a file that isn't there (an interrupted upload, a stale tab).
     // Paths already on file are not re-checked; the daily file check covers those.
+    let prevStoragePath: string | null = null;
     {
       const onFile = new Set<string>();
       if (id) {
@@ -284,21 +286,30 @@ Deno.serve(async (req: Request) => {
           admin.from("product_addons").select("storage_path").eq("product_id", id),
         ]);
         if (pp?.storage_path) onFile.add(pp.storage_path);
+        prevStoragePath = pp?.storage_path ?? null;
         for (const f of [...(Array.isArray(pl?.proof_files) ? pl.proof_files : []), ...(Array.isArray(pl?.dev_proof_files) ? pl.dev_proof_files : [])]) {
           if (f && typeof f === "object" && f.path) onFile.add(String(f.path));
         }
         for (const a of pa ?? []) if (a.storage_path) onFile.add(a.storage_path);
       }
-      const incoming: { label: string; path: string }[] = [];
+      const incoming: { label: string; path: string; download?: boolean }[] = [];
       if (typeof body.storagePath === "string" && body.storagePath && body.storagePath !== "_shared/placeholder.zip") {
-        incoming.push({ label: "The product file", path: body.storagePath });
+        incoming.push({ label: "The product file", path: body.storagePath, download: true });
       }
       for (const f of [...(Array.isArray(legalIn.proofFiles) ? legalIn.proofFiles : []), ...(Array.isArray(legalIn.devProofFiles) ? legalIn.devProofFiles : [])]) {
         const p = f && typeof f === "object" ? (f as { path?: unknown }).path : null;
         if (typeof p === "string" && p) incoming.push({ label: String((f as { name?: unknown }).name || "A legal file"), path: p });
       }
       for (const a of addonsParsed.addons) {
-        if (a.storagePath && !a.removeFile) incoming.push({ label: `The "${a.title}" add-on file`, path: a.storagePath });
+        if (a.storagePath && !a.removeFile) incoming.push({ label: `The "${a.title}" add-on file`, path: a.storagePath, download: true });
+      }
+      // A buyer's download may only be a product upload (<folder>/files|addons/<id>-<name>,
+      // or an unreleased build), never a receipt, a legal paper or any other stored file.
+      const DOWNLOAD_PATH_RE = /^(cdn:)?(?:[a-z0-9][a-z0-9._-]*\/(?:files|addons)|unreleased)\/[0-9a-f]{8}-[^/\\]+$/;
+      for (const f of incoming) {
+        if (f.download && !onFile.has(f.path) && !DOWNLOAD_PATH_RE.test(f.path)) {
+          return json({ ok: false, error: `${f.label} is not a product upload. Upload it from the editor, then save.` }, 400);
+        }
       }
       for (const f of incoming.filter((x) => !onFile.has(x.path))) {
         const ok = await storedFileExists(admin, f.path);
@@ -534,6 +545,9 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if (typeof body.storagePath === "string" && body.storagePath && body.storagePath !== prevStoragePath) {
+      await staffAudit(admin, userData.user.id, `product ${productId} download set to ${body.storagePath}`);
+    }
     return json({ ok: true, id: productId });
   } catch (err) {
     console.error("[admin-upsert-product] error:", err);

@@ -11,6 +11,7 @@
 // orders, only by the plain-text coupon_code column).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -48,10 +49,10 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, role")
       .eq("id", userData.user.id)
       .single();
-    if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    if (profileErr || !profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const editingCode: string | undefined = body.editingCode ? String(body.editingCode).trim().toUpperCase() : undefined;
@@ -97,6 +98,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, error: "Could not save the code." }, 500);
     }
 
+    await staffAudit(admin, userData.user.id, `saved coupon ${code} (${type} ${val}, ${scope})`);
     return json({ ok: true, code });
   } catch (err) {
     console.error("[admin-upsert-coupon] error:", err);

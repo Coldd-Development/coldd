@@ -338,10 +338,10 @@ Deno.serve(async (req: Request) => {
       if (userErr || !userData?.user) return json({ ok: false, error: "Please sign in." }, 401);
       const { data: profile, error: profileErr } = await admin
         .from("profiles")
-        .select("is_admin, username")
+        .select("is_admin, role, username")
         .eq("id", userData.user.id)
         .single();
-      if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+      if (profileErr || !profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
       actorName = profile.username || "admin";
     }
 

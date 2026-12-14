@@ -11,6 +11,7 @@
 // it gone.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -48,10 +49,10 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, role")
       .eq("id", userData.user.id)
       .single();
-    if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    if (profileErr || !profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const code = String(body.code || "").trim().toUpperCase();
@@ -60,6 +61,7 @@ Deno.serve(async (req: Request) => {
     const { error: delErr } = await admin.from("coupons").delete().eq("code", code);
     if (delErr) return json({ ok: false, error: "Could not delete the code." }, 500);
 
+    await staffAudit(admin, userData.user.id, `deleted coupon ${code}`);
     return json({ ok: true });
   } catch (err) {
     console.error("[admin-delete-coupon] error:", err);

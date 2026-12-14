@@ -14,6 +14,7 @@
 //   role: null revokes admin access entirely (is_admin -> false).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const ROLES = ["owner", "admin", "support"];
@@ -92,6 +93,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", target.id);
     if (updateErr) return json({ ok: false, error: "Could not update staff access." }, 500);
 
+    await staffAudit(admin, userData.user.id, `set staff role of user ${target.id} to ${role ?? "none"}`);
     return json({ ok: true, username: target.username || target.email });
   } catch (err) {
     console.error("[admin-set-staff-role] error:", err);

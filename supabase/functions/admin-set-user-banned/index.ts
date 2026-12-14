@@ -11,6 +11,7 @@
 // Body: { userId, banned, reason? }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -48,10 +49,10 @@ Deno.serve(async (req: Request) => {
 
     const { data: callerProfile, error: callerErr } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, role")
       .eq("id", userData.user.id)
       .single();
-    if (callerErr || !callerProfile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    if (callerErr || !callerProfile?.is_admin || callerProfile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const targetId = String(body.userId || "");
@@ -85,6 +86,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", targetId);
     if (updateErr) return json({ ok: false, error: "Could not update user." }, 500);
 
+    await staffAudit(admin, userData.user.id, `${banned ? "banned" : "unbanned"} user ${targetId}`);
     return json({ ok: true });
   } catch (err) {
     console.error("[admin-set-user-banned] error:", err);

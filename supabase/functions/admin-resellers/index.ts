@@ -66,10 +66,10 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, role")
       .eq("id", userData.user.id)
       .single();
-    if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    if (profileErr || !profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");

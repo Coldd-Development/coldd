@@ -91,10 +91,10 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin, email_unsub_token, discord_id, roblox_id, username, member_info")
+      .select("is_admin, role, email_unsub_token, discord_id, roblox_id, username, member_info")
       .eq("id", userData.user.id)
       .single();
-    if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    if (profileErr || !profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
 
     const canAnnounce = callerCanAnnounce(profile);
     const unsubUrl = (token: string) => `${supabaseUrl}/functions/v1/email-unsubscribe?t=${token}`;

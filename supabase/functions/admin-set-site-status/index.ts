@@ -14,6 +14,7 @@
 // feature). Omit the key entirely to leave the list untouched.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -51,10 +52,10 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, role")
       .eq("id", userData.user.id)
       .single();
-    if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    if (profileErr || !profile?.is_admin || profile.role !== "owner") return json({ ok: false, error: "Only the owner can change site access." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const mode = ["open", "maintenance"].includes(body.mode) ? body.mode : null;
@@ -88,6 +89,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", true);
     if (updateErr) return json({ ok: false, error: "Could not update site status." }, 500);
 
+    await staffAudit(admin, userData.user.id, `site set to ${mode}` + (Array.isArray(patch.maintenance_allow_user_ids) ? `, tester list ${(patch.maintenance_allow_user_ids as string[]).length}` : ""));
     return json({ ok: true });
   } catch (err) {
     console.error("[admin-set-site-status] error:", err);

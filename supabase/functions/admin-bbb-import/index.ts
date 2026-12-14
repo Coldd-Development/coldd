@@ -785,7 +785,7 @@ Deno.serve(async (req: Request) => {
         const path = String(it.path ?? "");
         const fileName = String(it.fileName ?? "").slice(0, 200);
         const size = Math.trunc(num(it.size));
-        if (!slug || !path.startsWith("cdn:") || size <= 0 || !fileName) { results.push({ slug, ok: false, error: "Bad item" }); continue; }
+        if (!slug || !/^cdn:[a-z0-9][a-z0-9._-]*\/files\/[0-9a-f]{8}-[^/\\]+$/.test(path) || size <= 0 || !fileName) { results.push({ slug, ok: false, error: "Bad item" }); continue; }
         let stored = -1;
         try {
           const res = await fetch(await cdnDownloadUrl(path, fileName, 120), { headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(20000) });

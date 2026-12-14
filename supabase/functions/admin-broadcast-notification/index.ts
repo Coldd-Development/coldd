@@ -73,8 +73,8 @@ Deno.serve(async (req: Request) => {
     if (userErr || !userData?.user) return json({ ok: false, error: "Please sign in." }, 401);
 
     const admin = createClient(supabaseUrl, serviceKey);
-    const { data: profile } = await admin.from("profiles").select("is_admin, username, email").eq("id", userData.user.id).single();
-    if (!profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    const { data: profile } = await admin.from("profiles").select("is_admin, role, username, email").eq("id", userData.user.id).single();
+    if (!profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
     const actorName = profile.username || profile.email || "admin";
 
     const body = await req.json().catch(() => ({}));
