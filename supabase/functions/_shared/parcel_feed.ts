@@ -306,7 +306,22 @@ async function readPurchases(sb: Obj, list: Array<{ m: Msg; f: Record<string, st
   }
 }
 
+// The owner's review_ignore_rules for Parcel: a listing name alone skips every review of it,
+// a name plus external_author skips only that reviewer's review of it.
+async function ignoreRules(sb: Obj) {
+  const { data, error } = await sb.from("review_ignore_rules").select("listing_name, external_author").eq("source", "Parcel");
+  if (error) throw new Error("read review ignore rules: " + error.message);
+  const key = (s: unknown) => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const names = new Set<string>(), byAuthor = new Set<string>();
+  for (const r of (data ?? []) as Obj[]) {
+    if (r.external_author) byAuthor.add(key(r.listing_name) + "|" + r.external_author);
+    else names.add(key(r.listing_name));
+  }
+  return (product: string, author: string | null) => names.has(key(product)) || (!!author && byAuthor.has(key(product) + "|" + author));
+}
+
 async function readReviews(sb: Obj, list: Array<{ m: Msg; f: Record<string, string> }>, matcher: Matcher, results: Map<string, Result>) {
+  const ignored = await ignoreRules(sb);
   const fresh: PlatformReview[] = [], old: PlatformReview[] = [];
   const now = Date.now();
   for (const { m, f } of list) {
@@ -320,6 +335,11 @@ async function readReviews(sb: Obj, list: Array<{ m: Msg; f: Record<string, stri
     const text = /^(none|n\/a|no feedback|-)$/i.test(text0) ? "" : text0;
     const parsed = { product, roblox, discord, stars: filled || null, text };
     if (!product) { results.set(m.message_id, { status: "failed", parsed, error: "no product name" }); continue; }
+    const author = roblox.id ? "roblox:" + roblox.id : discord.id ? "discord:" + discord.id : null;
+    if (ignored(product, author)) {
+      results.set(m.message_id, { status: "ignored", parsed: { ...parsed, why: "ignored by owner" } });
+      continue;
+    }
     if (looksLikeVehicle(product) && !matcher.match({ listing_name: product })) {
       results.set(m.message_id, { status: "ignored", parsed: { ...parsed, why: "vehicle not on coldd.dev" } });
       continue;
@@ -329,7 +349,7 @@ async function readReviews(sb: Obj, list: Array<{ m: Msg; f: Record<string, stri
       external_id: "parcel:" + m.message_id, source: "Parcel", listing_name: product, listing_ref: m.message_id,
       stars: filled >= 1 && filled <= 5 ? filled : null, recommended: null, text,
       user_name: roblox.name || discord.name, avatar_url: roblox.id ? "uid:" + roblox.id : null,
-      external_author: roblox.id ? "roblox:" + roblox.id : discord.id ? "discord:" + discord.id : null,
+      external_author: author,
       reply: null, reply_at: null, created_at: new Date(at).toISOString(),
     };
     (now - new Date(m.posted_at).getTime() > REVIEW_FRESH_MS ? old : fresh).push(review);
