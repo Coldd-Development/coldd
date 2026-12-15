@@ -52,7 +52,7 @@ const VEHICLE_WORDS = [
   "car", "cars", "sedan", "coupe", "suv", "truck", "trucks", "pickup", "van", "bus", "limo", "limousine", "motorcycle", "motorbike", "dirt ?bike",
   "vehicle", "vehicles", "chassis", "helicopter", "heli", "mi-?8", "mi-?24", "uh-?60", "black ?hawk", "apache", "chinook",
   "ambulance", "firetruck", "fire truck", "golf ?cart", "go-?kart", "f1", "formula ?1", "red ?bull ?rb\\d+", "rb\\d+", "sauber", "gt3", "gt3 ?rs", "scooter", "tractor", "forklift", "bobcat", "excavator", "bulldozer",
-  "jet", "airplane", "aircraft", "boeing", "airbus", "cessna", "f-?16", "f-?35", "tank", "humvee", "apc", "boat", "rhib", "yacht",
+  "jet", "airplane", "aircraft", "boeing", "airbus", "cessna", "dassault", "falcon ?\\d+\\w*", "gulfstream", "learjet", "f-?16", "f-?35", "tank", "humvee", "apc", "boat", "rhib", "yacht",
 ];
 const VEHICLE = new RegExp("\\b(19[5-9]\\d|20[0-4]\\d)\\b|\\b(" + VEHICLE_WORDS.join("|") + ")\\b", "i");
 export function looksLikeVehicle(name: string) { return VEHICLE.test(name); }
