@@ -31,6 +31,10 @@
   var PREVIEW_KEY = 'coldd_maint_preview';
   var WHITELIST_DISMISS_KEY = 'coldd_whitelist_banner_dismissed';
 
+  var previewOn = false;
+  try { previewOn = sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch (e) {}
+  if (!previewOn) releaseGateHold();
+
   function lockBody() { document.body.style.setProperty('display', 'none', 'important'); }
   function unlockBody() { document.body.style.removeProperty('display'); }
 
