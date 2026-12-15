@@ -28,6 +28,9 @@ import { buildMatcher, savePlatformReviews, type Matcher, type PlatformReview } 
 type Obj = Record<string, any>;
 
 export const PARCEL_BOT_ID = "965646811941437520";
+// From early 2025 to February 2026 Parcel posted reviews in the old server's #reviews channel,
+// which reaches ours through a channel follow: those messages come from the follow's webhook.
+const PARCEL_REVIEW_FOLLOWS = new Set(["1365274791850020917"]);
 const DEVEX_USD_PER_ROBUX = 0.0038;
 const LEDGER_BEFORE_MS = 3 * 60_000;
 const LEDGER_AFTER_MS = 60_000;
@@ -117,7 +120,8 @@ export async function processFeed(sb: Obj, ids: string[]) {
   for (const m of msgs) {
     const embed = m.embeds?.[0];
     const title = clean(embed?.title);
-    if (m.author_id !== PARCEL_BOT_ID) { results.set(m.message_id, { status: "ignored", parsed: { why: "not Parcel", author: m.author_name } }); continue; }
+    const followed = m.kind === "review" && PARCEL_REVIEW_FOLLOWS.has(String(m.author_id));
+    if (m.author_id !== PARCEL_BOT_ID && !followed) { results.set(m.message_id, { status: "ignored", parsed: { why: "not Parcel", author: m.author_name } }); continue; }
     if (m.kind === "purchase" && /^new purchase$/i.test(title)) { purchases.push({ m, f: fieldsOf(embed) }); continue; }
     if (m.kind === "review" && /^new product review$/i.test(title)) { reviews.push({ m, f: fieldsOf(embed) }); continue; }
     results.set(m.message_id, { status: "ignored", parsed: { why: title || "no title" } });
