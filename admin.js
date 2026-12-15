@@ -5335,46 +5335,34 @@
   }
   wirePlatChart($('admRetChart'));
 
-  // Creator Store: Roblox holds each sale in a 30-day escrow, then pays it out on the 1st of the
-  // next month (create.roblox.com/docs/production/sell-on-creator-store). The forecast adds up the
-  // net Roblox reports for each sale, in AU$ at the sale day's rate, so the bank's figure can differ
-  // a little with the exchange rate. Coverage is the share of live products listed on Creator Store
-  // (the Marketplaces ticks).
-  var CS_ESCROW_MS = 30 * DAY_MS;
-  function csPayoutDay(t) { var d = new Date(t + CS_ESCROW_MS); return new Date(d.getFullYear(), d.getMonth() + 1, 1); }
+  // Creator Store: the payout figures are Roblox's own (creator-store-sync reads Creator Hub's
+  // balance and payouts hourly), never worked out from sales. Coverage is the share of live
+  // products listed on Creator Store (the Marketplaces ticks).
   function csDay(d) { return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }); }
   function renderAnCreator() {
     var facts = $('admCsFacts'); if (!facts) return;
-    var now = Date.now();
     var list = PSALES.filter(function (s) { return s.platform === 'creatorstore' && s.status !== 'refunded' && s.usd > 0; }).map(function (s) {
       return { t: s.t, aud: usdToAudAt(s.usd, s.t), net: usdToAudAt(s.net != null ? s.net : s.usd, s.t) };
     });
-    var pays = {}, escrow = 0, escrowN = 0;
-    list.forEach(function (s) {
-      var day = csPayoutDay(s.t), k = day.getTime(), p = pays[k] = pays[k] || { day: day, aud: 0, n: 0 };
-      p.aud += s.net; p.n++;
-      if (s.t + CS_ESCROW_MS > now) { escrow += s.net; escrowN++; }
-    });
-    var keys = Object.keys(pays).map(Number).sort(function (a, b) { return a - b; });
-    var ahead = keys.filter(function (k) { return k > now; });
-    var p1 = ahead.length ? pays[ahead[0]] : null, p2 = ahead.length > 1 ? pays[ahead[1]] : null;
     var prods = allProducts().filter(function (p) { return p.visible; }), cov = { live: 0, upd: 0 };
     prods.forEach(function (p) { var st = mpStatus(p.dbId, 'creatorstore'); if (st === 'live') cov.live++; else if (st === 'needs_update') cov.upd++; });
+    var cpi = PSYNC['creatorstore-payouts'] && PSYNC['creatorstore-payouts'].info;
+    var csM = function (x) { return x && x.amount != null ? (x.currency === 'AUD' ? fmtA(x.amount) : x.currency + ' ' + Number(x.amount).toFixed(2)) : '–'; };
+    var cb = (cpi && cpi.balance) || {}, cl = cpi && cpi.last, ct = (cpi && cpi.totals) || {};
+    var today = new Date(), thisMonth = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2);
+    var paidThisMonth = cl && String(cl.on).slice(0, 7) === thisMonth;
+    var payMonth = new Date(today.getFullYear(), today.getMonth() + (today.getDate() <= 5 && !paidThisMonth ? 0 : 1), 1);
     facts.innerHTML =
-      anFig('Upcoming payout', fmtA(p1 ? p1.aud : 0), '', '', p1 ? csDay(p1.day) + ', ' + plural(p1.n, 'sale') : 'Nothing waiting') +
-      anFig('Next payout', fmtA(p2 ? p2.aud : 0), '', '', p2 ? csDay(p2.day) + ', still adding sales' : 'No sales for it yet') +
-      anFig('In escrow', fmtA(escrow), '', '', plural(escrowN, 'sale') + ' from the last 30 days') +
+      anFig('Upcoming payout', csM(cb.available), '', '', cpi ? 'Cleared so far, paid early ' + payMonth.toLocaleDateString('en-AU', { month: 'long' }) : 'Not read from Roblox yet') +
+      anFig('In escrow', csM(cb.pending), '', '', 'Clears 30 days after each sale') +
+      anFig('Last payout', csM(cl), '', '', cl ? csDay(new Date(cl.on + 'T00:00:00')) + (ct.paid ? ', ' + csM(ct.paid) + ' paid in total' : '') : 'None yet') +
       anFig('Coverage', prods.length ? sharePct(cov.live / prods.length * 100) : '–', '', '',
         num(cov.live) + ' of ' + plural(prods.length, 'live product') + ' listed' + (cov.upd ? ', ' + num(cov.upd) + ' to update' : ''));
-    // What Roblox itself reports (creator-store-sync reads it hourly): cleared balance, escrow, last payout.
-    var cpi = PSYNC['creatorstore-payouts'] && PSYNC['creatorstore-payouts'].info, note = $('admCsPaid');
+    var note = $('admCsPaid');
     if (!note) { note = document.createElement('p'); note.id = 'admCsPaid'; note.className = 'adm-hint'; note.style.margin = '0 0 12px'; facts.parentNode.insertBefore(note, facts.nextSibling); }
-    var csM = function (x) { return x && x.amount != null ? (x.currency === 'AUD' ? fmtA(x.amount) : x.currency + ' ' + Number(x.amount).toFixed(2)) : ''; };
-    var cb = cpi && cpi.balance, cl = cpi && cpi.last, ct = cpi && cpi.totals && cpi.totals.paid;
-    note.textContent = cpi ? [
-      cb && cb.available ? 'Roblox now: ' + csM(cb.available) + ' cleared for the next payout' + (cb.pending ? ', ' + csM(cb.pending) + ' still in escrow.' : '.') : '',
-      cl ? 'Last payout ' + csM(cl) + ' on ' + csDay(new Date(cl.on + 'T00:00:00')) + (ct ? ', ' + csM(ct) + ' paid out in total.' : '.') : ''
-    ].filter(Boolean).join(' ') : '';
+    var inFlight = ct.pending && Number(ct.pending.amount) > 0;
+    note.textContent = cpi ? 'Figures from Roblox, read ' + relTime(cpi.read_at) + (cb.total ? '. ' + csM(cb.total) + ' owed in all.' : '.') +
+      (inFlight ? ' A payout of ' + csM(ct.pending) + ' is on its way.' : '') : '';
     note.hidden = !note.textContent;
 
     var box = $('admCsChart');
