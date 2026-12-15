@@ -22,6 +22,9 @@ export const FEED_CHANNELS: Record<string, "purchase" | "review"> = {
   "1247416021862711398": "review",
   // Parcel's purchase log in coldd's old server (Dec 2024 to Feb 2026): history only.
   "1331866660528717886": "purchase",
+  // Parcel's review log in the old server (from April 2025): most of it already reached us
+  // through the channel follow; a review read twice is merged by keepNewestPerReviewer.
+  "1365033912199548989": "review",
 };
 const MAX_MESSAGES = 200;
 const MAX_PENDING = 10;
