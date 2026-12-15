@@ -1099,11 +1099,12 @@
       rating: Number(row.rating) || 0
     };
   }
+  var PRODUCT_COLS = 'id, slug, title, description, long_description, image, gallery, video, cat, subcat, platform, page, tech, price_usd, was_price, robux_price, robux_disabled, test_url, resell_available, resell_price_usd, resell_robux_price, roblox_gamepass_id, roblox_universe_id, version, versions, changelog, last_released_version, featured, featured_order, priority, rating, reviews_count, is_active, weekly_deal, weekly_deal_auto, weekly_deal_excluded, weekly_deal_pct, created_at, updated_at, product_legal(*)';
   function refreshProducts() {
     if (!window.coldSupabase) return Promise.resolve();
     // storage_path (the internal download path) isn't readable through the public
     // API, so '*' is out; admins get the paths from an admin-only RPC and merge them.
-    var cols = 'id, slug, title, description, long_description, image, gallery, video, cat, subcat, platform, page, tech, price_usd, was_price, robux_price, robux_disabled, test_url, resell_available, resell_price_usd, resell_robux_price, roblox_gamepass_id, roblox_universe_id, version, versions, changelog, last_released_version, featured, featured_order, priority, rating, reviews_count, is_active, weekly_deal, weekly_deal_auto, weekly_deal_excluded, weekly_deal_pct, created_at, updated_at, product_legal(*)';
+    var cols = PRODUCT_COLS;
     return Promise.all([
       window.coldSupabase.from('products').select(cols).order('title'),
       window.coldSupabase.rpc('admin_product_storage_paths')
@@ -1121,11 +1122,10 @@
   function allProducts() { return PRODUCTS_CACHE; }
   function findProduct(id) { return allProducts().filter(function (p) { return p.id === id; })[0]; }
 
-  // Builds the full admin-upsert-product payload from a product's current
-  // view-model plus whatever's changing - the Edge Function replaces every
-  // field on each call (it's a full upsert, not a patch), so every call site
-  // must always send the complete current state, not just a delta.
-  function upsertPayloadFor(p, overrides) {
+  function upsertPayloadFor(p, overrides, changes) {
+    var o = overrides || {};
+    var changed = changes ? changes.changed : Object.keys(o).filter(function (k) { return k !== 'legal' && k !== 'addons' && k !== 'storagePath'; });
+    var legalChanged = changes ? changes.legalChanged : (o.legal ? Object.keys(o.legal) : []);
     return Object.assign({
       id: p.dbId,
       title: p.title,
@@ -1152,7 +1152,7 @@
       tech: p.tech,
       versions: p.versions,
       legal: p.legal
-    }, overrides || {});
+    }, o, { changed: changed, legalChanged: legalChanged });
   }
   function callUpsertProduct(payload) {
     return invokeAdminFn('admin-upsert-product', payload, 'Save failed.');
@@ -6954,6 +6954,7 @@
 
   function openProductEdit(id, opts) {
     var p = findProduct(id); if (!p) return;
+    var refill = !!(opts && opts.refill);
     pendingStoragePath = null;
     ensureGifPreviews(p.image, p.title + ' thumbnail');
     $('admEditId').value = p.id;
@@ -6979,7 +6980,7 @@
     $('admEditDeleteBtn').hidden = false;
     if ($('admLegalDownloadBtn')) $('admLegalDownloadBtn').hidden = false;
     $('admEditHeading').textContent = 'Edit: ' + p.title;
-    mpFillUploadChecks(p.dbId);
+    if (!refill) mpFillUploadChecks(p.dbId);
     $('admEditSaveBtn').textContent = 'Save changes';
     if ($('admEditStickySave')) $('admEditStickySave').querySelector('.btn-label').textContent = 'Save changes';
     $('admEditMsg').textContent = '';
@@ -7012,7 +7013,7 @@
     editProofFiles = (legal.proofFiles || []).map(function (f) { return typeof f === 'string' ? { name: f, url: null } : f; });
     editDevProofFiles = (legal.devProofFiles || []).map(function (f) { return typeof f === 'string' ? { name: f, url: null } : f; });
     renderContactList(); renderProofList(); renderDevProofList();
-    loadEditAddons(p.dbId);
+    if (!refill) loadEditAddons(p.dbId);
     $('admLegalCostAmount').value = legal.licenseCost || 0;
     setCostCurrency(legal.licenseCostCurrency || 'usd');
     $('admLegalPurchasedAt').value = legal.licensePurchasedAt || '';
@@ -7028,7 +7029,8 @@
     $('admLegalDisallowSales').checked = !!legal.disallowSales;
     setLicenseTypeFields(legal);
 
-    showPanel('product-edit', Object.assign({ extra: p.slug || p.id }, opts));
+    if (!refill) showPanel('product-edit', Object.assign({ extra: p.slug || p.id }, opts));
+    EDIT_BASE = { id: p.id, fields: editSnapshot(), sig: editSig(p) };
   }
 
   function wireDropzone(dropEl, inputEl, onFiles) {
@@ -7602,6 +7604,63 @@
     };
   }
 
+  var EDIT_BASE = null, editRefreshBusy = false, editRefreshNoted = '';
+  function editSnapshot() {
+    var f = collectEditFields();
+    delete f.addons;
+    f.title = $('admEditTitleInput').value.trim();
+    f.platform = $('admEditPlatform').value;
+    return JSON.parse(JSON.stringify(f));
+  }
+  function editSig(p) { return JSON.stringify(upsertPayloadFor(p)) + '|' + (p.storagePath || ''); }
+  function editSame(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
+  function editChanges(fields) {
+    var base = EDIT_BASE && EDIT_BASE.id === $('admEditId').value ? EDIT_BASE.fields : null;
+    if (!base) return null;
+    var legal = fields.legal || {}, baseLegal = base.legal || {};
+    return {
+      changed: Object.keys(fields).filter(function (k) { return k !== 'legal' && k !== 'addons' && k !== 'storagePath' && !editSame(fields[k], base[k]); }),
+      legalChanged: Object.keys(legal).filter(function (k) { return !editSame(legal[k], baseLegal[k]); })
+    };
+  }
+  function editIsDirty() {
+    var p = EDIT_BASE && EDIT_BASE.id === $('admEditId').value ? findProduct(EDIT_BASE.id) : null;
+    if (!p || pendingStoragePath || FILE_REMOVED.edit) return true;
+    if (mpUploadShown && mpUploadShown.dbId === p.dbId && mpUploadChanges().length) return true;
+    var c = editChanges(editSnapshot());
+    return !c || c.changed.length > 0 || c.legalChanged.length > 0;
+  }
+  function editRefreshFromServer(withPaths) {
+    if (curPanel !== 'product-edit' || document.hidden || editRefreshBusy || !window.coldSupabase || !EDIT_BASE) return;
+    var p = findProduct(EDIT_BASE.id);
+    if (!p || !p.dbId) return;
+    editRefreshBusy = true;
+    Promise.all([
+      window.coldSupabase.from('products').select(PRODUCT_COLS).eq('id', p.dbId).maybeSingle(),
+      withPaths ? window.coldSupabase.rpc('admin_product_storage_paths') : Promise.resolve(null)
+    ]).then(function (both) {
+      var row = both[0] && !both[0].error ? both[0].data : null;
+      if (!row || !EDIT_BASE || EDIT_BASE.id !== p.id || curPanel !== 'product-edit') return;
+      var paths = both[1] && !both[1].error && both[1].data ? both[1].data : null;
+      var sp = paths ? paths.filter(function (r) { return r.id === row.id; })[0] : null;
+      row.storage_path = paths ? (sp ? sp.storage_path : '') : p.storagePath;
+      var fresh = mapProductRow(row);
+      var sig = editSig(fresh);
+      if (sig === EDIT_BASE.sig) return;
+      var i = PRODUCTS_CACHE.indexOf(findProduct(p.id));
+      if (i >= 0) PRODUCTS_CACHE[i] = fresh;
+      if (editIsDirty()) {
+        if (editRefreshNoted !== sig) { editRefreshNoted = sig; admToast('This product was changed somewhere else. Fields you have not edited keep those changes when you save.', true); }
+        return;
+      }
+      openProductEdit(fresh.id, { refill: true });
+      admToast('Loaded changes made somewhere else', true);
+    }).catch(function () {}).then(function () { editRefreshBusy = false; });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) editRefreshFromServer(true); });
+  window.addEventListener('focus', function () { editRefreshFromServer(true); });
+  setInterval(function () { editRefreshFromServer(false); }, 20000);
+
   // Floating top-right save button - mirrors the form's own submit so the
   // admin doesn't have to scroll to the bottom of a long edit form.
   var editStickySave = $('admEditStickySave');
@@ -7757,7 +7816,7 @@
     if (saveBtn) saveBtn.disabled = true;
     if (msg) msg.textContent = 'Saving…';
     var mpChanges = mpUploadShown && mpUploadShown.dbId === p.dbId ? mpUploadChanges() : [];
-    callUpsertProduct(upsertPayloadFor(p, fields)).then(function () {
+    callUpsertProduct(upsertPayloadFor(p, fields, editChanges(fields))).then(function () {
       logAudit('Updated product "' + fields.title + '"');
       pendingStoragePath = null;
       if (mpChanges.length) {
@@ -7769,6 +7828,7 @@
       // The file card still said "Uploaded, saves with the product" (no Download) until a page refresh.
       FILE_REMOVED.edit = false;
       var saved = findProduct(id);
+      if (saved) openProductEdit(saved.id, { refill: true });
       setFileNote($('admEditFileNote'), saved && saved.storagePath);
       if (saveBtn) saveBtn.disabled = false;
       if (msg) msg.textContent = 'Saved.';

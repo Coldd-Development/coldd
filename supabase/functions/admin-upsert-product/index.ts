@@ -223,6 +223,44 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const id: string | undefined = body.id || undefined;
+
+    // A tab opened before someone else's change still holds the old copy, so only the
+    // fields the editor says it changed are taken from it; the rest come from the row
+    // on file. Pages that don't send `changed` keep the old full-replace behaviour.
+    if (id && Array.isArray(body.changed)) {
+      const changed = new Set(body.changed.map(String));
+      const [{ data: cur }, { data: curLegal }] = await Promise.all([
+        admin.from("products")
+          .select("title, platform, price_usd, was_price, robux_price, robux_disabled, cat, subcat, description, long_description, image, gallery, video, test_url, resell_available, resell_price_usd, resell_robux_price, priority, featured, featured_order, is_active, tech, versions")
+          .eq("id", id).maybeSingle(),
+        admin.from("product_legal").select("*").eq("product_id", id).maybeSingle(),
+      ]);
+      if (!cur) return json({ ok: false, error: "This product no longer exists." }, 404);
+      const onFile: Record<string, unknown> = {
+        title: cur.title, platform: cur.platform, price: cur.price_usd, wasPrice: cur.was_price,
+        robuxPrice: cur.robux_price, robuxDisabled: cur.robux_disabled, cat: cur.cat, subcat: cur.subcat,
+        desc: cur.description, longDesc: cur.long_description, image: cur.image, gallery: cur.gallery,
+        video: cur.video, testUrl: cur.test_url, resell: cur.resell_available, resellPrice: cur.resell_price_usd,
+        resellRobuxPrice: cur.resell_robux_price, priority: cur.priority, featured: cur.featured,
+        featuredOrder: cur.featured_order, visible: cur.is_active, tech: cur.tech, versions: cur.versions,
+      };
+      for (const k of Object.keys(onFile)) if (!changed.has(k)) body[k] = onFile[k];
+      if (curLegal && Array.isArray(body.legalChanged)) {
+        const sent = body.legal && typeof body.legal === "object" ? body.legal : {};
+        const merged: Record<string, unknown> = {
+          tos: curLegal.tos, licenseTypes: curLegal.license_types, revenueSharePct: curLegal.revenue_share_pct,
+          revenueSharePaymentPlatform: curLegal.revenue_share_payment_platform, revenueSharePaymentLink: curLegal.revenue_share_payment_link,
+          proofFiles: curLegal.proof_files, devProofFiles: curLegal.dev_proof_files, contacts: curLegal.contacts,
+          licenseCost: curLegal.license_cost, licenseCostCurrency: curLegal.license_cost_currency, licensePurchasedAt: curLegal.license_purchased_at,
+          minRegularUsd: curLegal.min_regular_usd, minRegularRobux: curLegal.min_regular_robux, minSaleUsd: curLegal.min_sale_usd,
+          minSaleRobux: curLegal.min_sale_robux, maxDiscountPct: curLegal.max_discount_pct, canBeFree: curLegal.can_be_free,
+          disallowSales: curLegal.disallow_sales,
+        };
+        for (const k of body.legalChanged.map(String)) if (k in merged && k in sent) merged[k] = sent[k];
+        body.legal = merged;
+      }
+    }
+
     const title = String(body.title || "").trim();
     if (!title) return json({ ok: false, error: "Title is required." }, 400);
 
