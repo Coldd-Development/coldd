@@ -187,7 +187,7 @@ function splitImages(coverIn: unknown, galleryIn: unknown[]): { cover: string | 
   return { cover, gallery };
 }
 
-async function v2(token: string, path: string): Promise<Obj> {
+async function v2(token: string, path: string, kind = "Private"): Promise<Obj> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     if (overBudget()) throw new Error("Ran out of time.");
     const pause = Math.max(COOLDOWN_UNTIL, NEXT_SLOT) - Date.now();
@@ -196,7 +196,7 @@ async function v2(token: string, path: string): Promise<Obj> {
     let res: Response;
     try {
       res = await fetch(V2 + path, {
-        headers: { Authorization: `Private ${token}`, Accept: "application/json" },
+        headers: { Authorization: `${kind} ${token}`, Accept: "application/json" },
         signal: AbortSignal.timeout(20000),
       });
     } catch {
@@ -771,6 +771,46 @@ Deno.serve(async (req: Request) => {
         if (stored === Math.trunc(num(it.size))) okCount++; else bad.push(`${slug}: CDN has ${stored}, expected ${it.size}`);
       }
       return json({ ok: true, checked: items.length, verified: okCount, bad });
+    }
+
+    // download_link { resource_id }: BuiltByBit's direct download (initiate, then poll the status
+    // until it gives a URL) for one of our own listings. Returns the short-lived file URL plus the
+    // name and size the file host reports.
+    if (action === "download_link") {
+      const rid = Math.trunc(num(body.resource_id));
+      if (rid <= 0) return json({ ok: false, error: "Send resource_id." }, 400);
+      let step = "initiate";
+      try {
+        const dlTok = Deno.env.get("BUILTBYBIT_DOWNLOAD_TOKEN") || token;
+        const init = await v2(dlTok, `/v2/resources/discover/download/direct/initiate?content_type=resource&content_id=${rid}`, "Token");
+        const reqTok = String(init?.data?.request?.token ?? "");
+        if (!reqTok) return json({ ok: false, step, error: "No download token came back.", keys: Object.keys(init?.data?.request ?? init?.data ?? {}) });
+        step = "status";
+        let url = "";
+        for (let i = 0; i < 15 && !url; i++) {
+          const st = await v2(dlTok, `/v2/resources/discover/download/direct/status?token=${encodeURIComponent(reqTok)}`, "Token");
+          const s = st?.data?.status ?? {};
+          if (s.url) url = String(s.url);
+          else if (s.retry === false) return json({ ok: false, step, error: "BuiltByBit said no file and no retry." });
+          else await sleep(2000);
+        }
+        if (!url) return json({ ok: false, step, error: "No file URL after 15 tries." });
+        step = "probe";
+        let size: number | null = null, fileName: string | null = null, type: string | null = null, status = 0;
+        try {
+          const r = await fetch(url, { headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(20000) });
+          status = r.status;
+          const cr = r.headers.get("content-range");
+          size = cr && /\/(\d+)$/.test(cr) ? Number(cr.match(/\/(\d+)$/)![1]) : (Number(r.headers.get("content-length")) || null);
+          const cd = r.headers.get("content-disposition") || "";
+          fileName = decodeURIComponent((cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i) || [])[1] || "") || null;
+          type = r.headers.get("content-type");
+          await r.body?.cancel();
+        } catch { /* the link is still returned */ }
+        return json({ ok: true, resource_id: rid, url, host: new URL(url).host, probe_status: status, size, file_name: fileName, content_type: type, expires_at: init?.data?.request?.expires_at ?? null });
+      } catch (e) {
+        return json({ ok: false, step, error: (e as Error).message });
+      }
     }
 
     // attach_files: items = [{ slug, path ("cdn:..." as returned by admin-get-upload-url), size, fileName }].
