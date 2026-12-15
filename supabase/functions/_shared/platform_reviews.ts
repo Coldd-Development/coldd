@@ -76,7 +76,14 @@ export async function buildMatcher(admin: Obj): Promise<Matcher> {
   const prods: Prod[] = prodRows.map((p) => ({ id: String(p.id), n: nrm(p.title), w: words(p.title) }));
   const active = new Set(prods.map((p) => p.id));
   const imported = new Map<number, string>();
-  for (const r of importRows) if (r.product_id && active.has(String(r.product_id))) imported.set(Number(r.resource_id), String(r.product_id));
+  const listingsOf = new Map<string, Set<number>>();
+  for (const r of importRows) {
+    if (!r.product_id || !active.has(String(r.product_id))) continue;
+    imported.set(Number(r.resource_id), String(r.product_id));
+    const s = listingsOf.get(String(r.product_id)) ?? new Set<number>();
+    s.add(Number(r.resource_id));
+    listingsOf.set(String(r.product_id), s);
+  }
   const alias = new Map<string, { any: string | null; priced: Array<{ price: number; name: string }> }>();
   for (const r of aliasRows) {
     if (!r.alias || !r.canonical) continue;
@@ -116,8 +123,14 @@ export async function buildMatcher(admin: Obj): Promise<Matcher> {
   };
   return {
     match(r) {
-      if (r.bbb_resource_id && imported.has(Number(r.bbb_resource_id))) return imported.get(Number(r.bbb_resource_id))!;
-      return byName(r.listing_name, r.price_usd);
+      const rid = r.bbb_resource_id ? Number(r.bbb_resource_id) : 0;
+      if (rid && imported.has(rid)) return imported.get(rid)!;
+      const hit = byName(r.listing_name, r.price_usd);
+      // A BuiltByBit review of a listing that is not in the shop never lands on a product imported
+      // from ANOTHER listing by name alone ("Steal an Egg Template" is not "Steal an Egg Map
+      // Template"); an alias is the owner saying they are the same product.
+      if (rid && hit && listingsOf.has(hit) && !listingsOf.get(hit)!.has(rid) && nrm(canon(r.listing_name, r.price_usd)) === nrm(r.listing_name)) return null;
+      return hit;
     },
   };
 }
