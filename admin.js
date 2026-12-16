@@ -4742,6 +4742,7 @@
       if (JSON.stringify(m) === JSON.stringify(BBB_LINK)) return;
       BBB_LINK = m; AN_ITEMS = null;
       if (curPanel === 'analytics') renderAnalytics(); else if (curPanel === 'site') renderSite();
+      if (curPanel === 'orders') renderOrders(); else if (curPanel === 'home') renderHome();
     });
   }
   function bbbLinkedProduct(resourceId) {
@@ -8495,17 +8496,41 @@
     if (!/\d/.test(rest)) return true;
     return rest.replace(/\d+/g, '').length >= 4;
   }
+  // BuiltByBit listing titles by normalised name: { p: the shop product the listing was
+  // imported as, many: imported as different products, free: a listing of that name is
+  // not in the shop }.
+  var PM_NONE = [];
+  function pmIndex(prods, res) {
+    var byDb = {}, imp = {}, listing = Object.create(null);
+    prods.forEach(function (p) { if (p.dbId) byDb[p.dbId] = p; });
+    Object.keys(BBB_LINK).forEach(function (rid) { if (byDb[BBB_LINK[rid]]) imp[BBB_LINK[rid]] = true; });
+    res.forEach(function (r) {
+      var n = bbbNorm(r.title); if (!n) return;
+      var p = byDb[BBB_LINK[String(r.resource_id)]] || null, e = listing[n] || (listing[n] = { p: null, many: false, free: false });
+      if (!p) e.free = true; else if (e.p && e.p !== p) e.many = true; else e.p = p;
+    });
+    return { src: prods, res: res, link: BBB_LINK, memo: {}, listing: listing,
+      list: prods.map(function (p) { return { p: p, n: bbbNorm(p.title), w: pmWords(p.title), d: pmNums(p.title), imp: !!imp[p.dbId] }; }) };
+  }
   function matchProduct(id, title) {
     if (id) { var byId = findProduct(id); if (byId) return byId; }
     title = canonName(title);
     var t = bbbNorm(title); if (!t) return null;
-    var prods = allProducts();
-    // A fresh product list (every refreshProducts) resets the cache, so a product
-    // added or renamed in the database is matched on the next render.
-    if (PM.src !== prods) PM = { src: prods, memo: {}, list: prods.map(function (p) { return { p: p, n: bbbNorm(p.title), w: pmWords(p.title), d: pmNums(p.title) }; }) };
+    var prods = allProducts(), res = BBB.resources || PM_NONE;
+    // A fresh product list (every refreshProducts), listing list or import list resets the
+    // cache, so a product added or renamed in the database is matched on the next render.
+    if (PM.src !== prods || PM.res !== res || PM.link !== BBB_LINK) PM = pmIndex(prods, res);
     if (Object.prototype.hasOwnProperty.call(PM.memo, t)) return PM.memo[t];
     var hit = null, best = 0, tw = pmWords(title), td = pmNums(title);
     PM.list.forEach(function (x) { if (!hit && x.n === t) hit = x.p; });
+    // The title of a BuiltByBit listing imported into the shop names that listing's product,
+    // whatever the shop calls it ("CUSTOM Kamino Tipoca City v2" is "Kamino Tipoca City").
+    var lst = PM.listing[t];
+    if (!hit && lst && lst.p && !lst.many && !lst.free) hit = lst.p;
+    // A BuiltByBit listing that is not in the shop is a product of its own: its name never
+    // lands on a product imported from another listing by name alone ("Steal an Egg Template"
+    // is not "Steal an Egg Map Template"). An alias is the owner saying two names are one.
+    var lone = !!(lst && !lst.p);
     // Otherwise: one name's words must all appear in the other, and the extra
     // words must be generic ones. A number among the extras only passes when
     // it is a descriptive tail ("Zombie Animation Pack - 242 Animations"), never
@@ -8513,7 +8538,7 @@
     if (!hit && tw.length) {
       var bestLen = 0;
       PM.list.forEach(function (x) {
-        if (!x.w.length) return;
+        if (!x.w.length || (lone && x.imp)) return;
         var aInB = tw.every(function (w) { return x.w.indexOf(w) >= 0; }), bInA = x.w.every(function (w) { return tw.indexOf(w) >= 0; });
         if (!aInB && !bInA) return;
         var extra = aInB ? x.w.filter(function (w) { return tw.indexOf(w) < 0; }) : tw.filter(function (w) { return x.w.indexOf(w) < 0; });
@@ -9585,9 +9610,9 @@
   var ORDER_ROWS_ALL = null;
   function allOrderRows() {
     var prods = allProducts(), C = ORDER_ROWS_ALL;
-    if (C && C.a === ORDERS && C.b === BBB.purchases && C.c === BBB.resources && C.d === PSALES && C.e === prods && C.f === NAME_ALIAS && C.g === FX_KEYS) return C.rows;
+    if (C && C.a === ORDERS && C.b === BBB.purchases && C.c === BBB.resources && C.d === PSALES && C.e === prods && C.f === NAME_ALIAS && C.g === FX_KEYS && C.h === BBB_LINK) return C.rows;
     var rows = buildOrderRows();
-    ORDER_ROWS_ALL = { a: ORDERS, b: BBB.purchases, c: BBB.resources, d: PSALES, e: prods, f: NAME_ALIAS, g: FX_KEYS, rows: rows };
+    ORDER_ROWS_ALL = { a: ORDERS, b: BBB.purchases, c: BBB.resources, d: PSALES, e: prods, f: NAME_ALIAS, g: FX_KEYS, h: BBB_LINK, rows: rows };
     return rows;
   }
   function buildOrderRows() {

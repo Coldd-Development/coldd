@@ -63,18 +63,18 @@ function extraOk(longer: string, shorter: string) {
   return rest.replace(/\d+/g, "").length >= 4;
 }
 
-type Prod = { id: string; n: string; w: string[] };
+type Prod = { id: string; n: string; w: string[]; imp: boolean };
 export type Matcher = { match: (r: { listing_name: string; bbb_resource_id?: number | null; price_usd?: number | null }) => string | null };
 
 export async function buildMatcher(admin: Obj): Promise<Matcher> {
   // Paged: PostgREST cuts every read at 1,000 rows whatever .limit() asks for.
-  const [prodRows, aliasRows, importRows] = await Promise.all([
+  const [prodRows, aliasRows, importRows, resRows] = await Promise.all([
     readAll((a, b) => admin.from("products").select("id, title").eq("is_active", true).order("id").range(a, b)),
     readAll((a, b) => admin.from("product_name_aliases").select("alias, canonical, price_usd").order("id").range(a, b)),
     readAll((a, b) => admin.from("bbb_imports").select("resource_id, product_id").order("resource_id").range(a, b)),
+    readAll((a, b) => admin.from("bbb2_resources").select("resource_id, title").order("resource_id").range(a, b)),
   ]);
-  const prods: Prod[] = prodRows.map((p) => ({ id: String(p.id), n: nrm(p.title), w: words(p.title) }));
-  const active = new Set(prods.map((p) => p.id));
+  const active = new Set(prodRows.map((p) => String(p.id)));
   const imported = new Map<number, string>();
   const listingsOf = new Map<string, Set<number>>();
   for (const r of importRows) {
@@ -83,6 +83,20 @@ export async function buildMatcher(admin: Obj): Promise<Matcher> {
     const s = listingsOf.get(String(r.product_id)) ?? new Set<number>();
     s.add(Number(r.resource_id));
     listingsOf.set(String(r.product_id), s);
+  }
+  const prods: Prod[] = prodRows.map((p) => ({ id: String(p.id), n: nrm(p.title), w: words(p.title), imp: listingsOf.has(String(p.id)) }));
+  // BuiltByBit listing titles (as admin.js pmIndex): the product a listing of that name was imported
+  // as, whether names it is imported as differ, and whether a listing of that name is not in the shop.
+  const listing = new Map<string, { p: string | null; many: boolean; free: boolean }>();
+  for (const r of resRows) {
+    const n = nrm(r.title);
+    if (!n) continue;
+    const p = imported.get(Number(r.resource_id)) ?? null;
+    const e = listing.get(n) ?? { p: null, many: false, free: false };
+    if (!p) e.free = true;
+    else if (e.p && e.p !== p) e.many = true;
+    else e.p = p;
+    listing.set(n, e);
   }
   const alias = new Map<string, { any: string | null; priced: Array<{ price: number; name: string }> }>();
   for (const r of aliasRows) {
@@ -105,11 +119,16 @@ export async function buildMatcher(admin: Obj): Promise<Matcher> {
     if (!t) return null;
     const exact = prods.find((x) => x.n === t);
     if (exact) return exact.id;
+    // An imported listing's title is that listing's product, whatever the shop calls it; a listing
+    // that is not in the shop never name-matches a product imported from another listing.
+    const lst = listing.get(t);
+    if (lst && lst.p && !lst.many && !lst.free) return lst.p;
+    const lone = !!(lst && !lst.p);
     const tw = words(title);
     if (!tw.length) return null;
     let hit: string | null = null, best = 0, bestLen = 0;
     for (const x of prods) {
-      if (!x.w.length) continue;
+      if (!x.w.length || (lone && x.imp)) continue;
       const aInB = tw.every((w) => x.w.includes(w)), bInA = x.w.every((w) => tw.includes(w));
       if (!aInB && !bInA) continue;
       const extra = aInB ? x.w.filter((w) => !tw.includes(w)) : tw.filter((w) => !x.w.includes(w));
