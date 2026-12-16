@@ -352,3 +352,37 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
   });
   return { ...summary, items: items.length, expires_at: expires, error: error || undefined };
 }
+
+// Every product on the vendor account with its status (admin "cd_products" action of
+// sales-mail-poll). Read-only: pages of 50, the same 700 ms gap as the sync. `status` narrows
+// the list to one status; without it ClearlyDev returns whatever its default list holds.
+export async function listClearlyDevProducts(opts: { status?: string } = {}): Promise<Obj> {
+  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
+  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const out: Obj[] = [];
+  let keys: string[] = [], total: unknown = null;
+  for (let page = 1; page <= 40; page++) {
+    if (page > 1) await new Promise((r) => setTimeout(r, GAP_MS));
+    const q = new URLSearchParams({ page: String(page), limit: "50" });
+    if (opts.status) q.set("status", opts.status);
+    const res = await fetch(API + "products?" + q, {
+      headers: { Cookie: cookie, Accept: "application/json", Origin: DASH, Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" },
+    });
+    const text = await res.text();
+    if (!res.ok) return { ok: false, error: `products page ${page} answered ${res.status}: ${clip(text, 120)}`, products: out };
+    let d: Obj;
+    try { d = JSON.parse(text); } catch (_) { return { ok: false, error: "products did not answer JSON", products: out }; }
+    const rows = (Array.isArray(d?.products) ? d.products : []) as Obj[];
+    if (page === 1) { keys = rows[0] ? Object.keys(rows[0]) : []; total = d?.total ?? d?.pagination ?? d?.meta ?? null; }
+    for (const p of rows) {
+      const row: Obj = {};
+      for (const [k, v] of Object.entries(p)) {
+        if (v == null || typeof v === "object" || /desc|content|body|html|readme|instructions|file|download|url/i.test(k)) continue;
+        row[k] = typeof v === "string" ? clip(v, 140) : v;
+      }
+      out.push(row);
+    }
+    if (rows.length < 50) break;
+  }
+  return { ok: true, keys, total, count: out.length, products: out };
+}

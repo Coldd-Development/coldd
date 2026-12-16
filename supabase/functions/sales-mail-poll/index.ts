@@ -29,7 +29,7 @@ import { dmarcAligned, domainIn, receivingServerAuth } from "../_shared/mail_aut
 import PostalMime from "npm:postal-mime@2";
 import { forwardedSentAt, parseClearlyDevOrder, type ParsedOrder } from "../_shared/clearlydev_email.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
-import { syncClearlyDevDashboard } from "../_shared/clearlydev_dash.ts";
+import { listClearlyDevProducts, syncClearlyDevDashboard } from "../_shared/clearlydev_dash.ts";
 
 const MAX_PER_RUN = 25;
 // deno-lint-ignore no-explicit-any
@@ -149,6 +149,10 @@ Deno.serve(async (req) => {
   }
   if (action === "dash") {
     try { const dash = await syncClearlyDevDashboard(admin, { force: true }); return json({ ok: !dash.error, dash }); }
+    catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
+  }
+  if (action === "cd_products") {
+    try { return json(await listClearlyDevProducts({ status: body.status ? String(body.status).slice(0, 40) : undefined })); }
     catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
   }
   if (action !== "sync") return json({ ok: false, error: "Unknown action." }, 400);
