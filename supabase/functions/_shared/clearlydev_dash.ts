@@ -391,7 +391,9 @@ export async function listClearlyDevProducts(opts: { status?: string } = {}): Pr
 // Lists the vendor API paths the signed-in dashboard's scripts call (download, file and asset
 // ones with a little context), so a dashboard button can be matched to its endpoint. Sends the
 // owner cookie to clearlydev.com hosts only and returns code snippets, never the cookie.
-export async function scanClearlyDevDashboard(opts: { path?: string } = {}): Promise<Obj> {
+export async function scanClearlyDevDashboard(opts: { path?: string; grep?: string; raw?: boolean } = {}): Promise<Obj> {
+  const custom = opts.grep && /^[a-z0-9_|-]{2,80}$/i.test(opts.grep) ? new RegExp(opts.grep, "gi") : null;
+  const span = custom ? 260 : 140;
   const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
   if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
   const page = DASH + "/" + String(opts.path || "products").replace(/^\/+/, "");
@@ -412,10 +414,10 @@ export async function scanClearlyDevDashboard(opts: { path?: string } = {}): Pro
     try { const r = await fetch(u, { headers: head(u) }); if (!r.ok) continue; t = await r.text(); } catch (_) { continue; }
     for (const m of t.matchAll(/["'`]((?:\.{0,2}\/)?(?:_next\/static\/[^"'`\s]+|assets\/[^"'`\s]+|static\/[^"'`\s]+)\.m?js)["'`]/g)) add(m[1].startsWith("/") || m[1].startsWith(".") ? m[1] : "/" + m[1], u);
     for (const m of t.matchAll(/["'`]([^"'`\s]{0,60}\/vendor\/[^"'`\s]{1,100})["'`]/g)) paths.add(m[1]);
-    for (const m of t.matchAll(/download|presign|signed[_-]?url|\/files?\b|\/assets?\//gi)) {
-      if (ctx.length >= 60) break;
-      const s = t.slice(Math.max(0, m.index! - 140), m.index! + 140);
-      if (/\/vendor\/|api\/v1|fetch\(|\.get\(|\.post\(|axios|\$\{/.test(s)) ctx.push(clip(s, 280));
+    for (const m of t.matchAll(custom ?? /download|presign|signed[_-]?url|\/files?\b|\/assets?\//gi)) {
+      if (ctx.length >= 80) break;
+      const s = t.slice(Math.max(0, m.index! - span), m.index! + span);
+      if (opts.raw || /\/vendor\/|api\/v1|fetch\(|\.get\(|\.post\(|\.put\(|axios|XMLHttpRequest|\$\{/.test(s)) ctx.push(clip(s, span * 2));
     }
   }
   return { ok: true, page, files, vendor_paths: [...paths].sort(), download_context: [...new Set(ctx)] };

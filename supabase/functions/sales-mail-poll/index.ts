@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
     catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
   }
   if (action === "cd_scan") {
-    try { return json(await scanClearlyDevDashboard({ path: body.path ? String(body.path).slice(0, 80) : undefined })); }
+    try { return json(await scanClearlyDevDashboard({ path: body.path ? String(body.path).slice(0, 80) : undefined, grep: body.grep ? String(body.grep).slice(0, 80) : undefined, raw: body.raw === true })); }
     catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
   }
   if (action === "cd_download") {
