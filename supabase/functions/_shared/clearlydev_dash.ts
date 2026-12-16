@@ -28,7 +28,7 @@
 // used to decide anything.
 
 import { savePlatformReviews, type PlatformReview } from "./platform_reviews.ts";
-import { cdnSignedUrl } from "./cdn.ts";
+import { cdnDownloadUrl, cdnSignedUrl } from "./cdn.ts";
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -512,4 +512,74 @@ export async function copyClearlyDevFile(productId: string, cdnPath: string, ven
   }
   if (off !== size) return { ok: false, step: "size", error: `copied ${off} bytes, expected ${size}`, path: cdnPath };
   return { ok: true, product_id: productId, file_name: fileName, size, path: cdnPath };
+}
+
+
+// Swaps the file on a ClearlyDev listing that ALREADY exists, the way the product editor's
+// Upload button does: GET vendor/products/upload_session, POST the zip to it in base64 JSON
+// chunks (file_id "main-zip"), then PUT vendor/products/<id> with product_files [session].
+// Never creates a listing. The zip comes from our private CDN. dry: true only opens a session.
+export async function replaceClearlyDevFile(productId: string, cdnPath: string, fileName: string, opts: { vendorId?: string; dry?: boolean } = {}): Promise<Obj> {
+  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
+  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const base = { Cookie: cookie, Accept: "application/json", Origin: DASH, Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" };
+  const jsonHeaders = { ...base, "Content-Type": "application/json" };
+  const before = await clearlyDevDownloadLink(productId, opts.vendorId);
+  if (before.status === 404 && !/no downloadable/i.test(String(before?.body?.message || ""))) return { ok: false, step: "listing", error: "no such listing on ClearlyDev" };
+  let vid = opts.vendorId ? String(opts.vendorId) : "";
+  if (!vid) {
+    const r = await fetch(API + "products?page=1&limit=1", { headers: base });
+    const d = await r.json().catch(() => ({}));
+    vid = String(d?.products?.[0]?.vendor_id ?? "");
+    if (!vid) return { ok: false, step: "vendor", error: `could not read our vendor id (${r.status})` };
+  }
+  await new Promise((r) => setTimeout(r, GAP_MS));
+  const sr = await fetch(API + "products/upload_session", { headers: jsonHeaders });
+  const st = await sr.text();
+  let sess: Obj = {};
+  try { sess = JSON.parse(st); } catch (_) { /* reported below */ }
+  const sessionId = String(sess?.sessionId ?? sess?.data?.sessionId ?? "");
+  const minChunk = Number(sess?.minChunkSizeBytes ?? sess?.data?.minChunkSizeBytes ?? 0);
+  if (!sr.ok || !sessionId) return { ok: false, step: "session", status: sr.status, error: clip(st, 160) };
+  if (opts.dry) return { ok: true, dry: true, product_id: productId, session_opened: true, min_chunk: minChunk, current_file: before?.body?.["data.file_name"] ?? null, current_status: before.status };
+  const res = await fetch(await cdnDownloadUrl(cdnPath, fileName, 900));
+  const size = Number(res.headers.get("content-length") || 0);
+  if (!res.ok || !res.body || !size) { try { await res.body?.cancel(); } catch (_) { /* nothing */ } return { ok: false, step: "cdn", status: res.status, error: "could not read the zip from our CDN" }; }
+  const n = Math.max(minChunk || 0, 10 * 1024 * 1024);
+  const total = Math.max(1, Math.ceil(size / n));
+  const b64 = (u: Uint8Array) => { let out = ""; for (let i = 0; i < u.length; i += 0x8000) out += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(out); };
+  const reader = res.body.getReader();
+  let buf = new Uint8Array(0), done = false, sent = 0;
+  for (let idx = 1; idx <= total; idx++) {
+    while (!done && buf.byteLength < n) {
+      const { value, done: d } = await reader.read();
+      if (d) { done = true; break; }
+      const next = new Uint8Array(buf.byteLength + value.byteLength);
+      next.set(buf); next.set(value, buf.byteLength); buf = next;
+    }
+    const part = buf.slice(0, n);
+    buf = buf.slice(part.byteLength);
+    if (!part.byteLength) return { ok: false, step: "chunk", error: `ran out of bytes at chunk ${idx} of ${total}` };
+    const body = JSON.stringify({ session_id: sessionId, file_id: "main-zip", chunk_index: idx, total_chunks: total, filename: fileName, content_type: "application/zip", data: b64(part) });
+    let err = "";
+    for (let tries = 0; tries < 3; tries++) {
+      const r = await fetch(API + "products/upload_session", { method: "POST", headers: jsonHeaders, body });
+      if (r.ok) { err = ""; await r.body?.cancel(); break; }
+      err = `${r.status} ${clip(await r.text().catch(() => ""), 160)}`;
+      if (r.status >= 400 && r.status < 500 && r.status !== 429) break;
+      await new Promise((w) => setTimeout(w, 2000 * (tries + 1)));
+    }
+    if (err) return { ok: false, step: "chunk", chunk: idx, total, error: err };
+    sent += part.byteLength;
+  }
+  if (sent !== size) return { ok: false, step: "size", error: `sent ${sent} bytes, expected ${size}` };
+  const pu = new URL(API + "products/" + encodeURIComponent(productId));
+  pu.searchParams.set("vendorId", vid);
+  const vendorValue = /^\d+$/.test(vid) ? Number(vid) : vid;
+  const pr = await fetch(pu, { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ product_files: [sessionId], vendor_id: vendorValue }) });
+  const pt = await pr.text();
+  if (!pr.ok) return { ok: false, step: "save", status: pr.status, error: clip(pt, 200), uploaded: sent };
+  await new Promise((r) => setTimeout(r, GAP_MS));
+  const after = await clearlyDevDownloadLink(productId, vid);
+  return { ok: true, product_id: productId, size, chunks: total, saved: clip(pt, 200), now_file: after?.body?.["data.file_name"] ?? null, now_size: after?.body?.["data.file_size"] ?? null, now_status: after.status };
 }

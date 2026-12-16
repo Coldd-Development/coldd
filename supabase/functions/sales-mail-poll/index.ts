@@ -29,7 +29,7 @@ import { dmarcAligned, domainIn, receivingServerAuth } from "../_shared/mail_aut
 import PostalMime from "npm:postal-mime@2";
 import { forwardedSentAt, parseClearlyDevOrder, type ParsedOrder } from "../_shared/clearlydev_email.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
-import { clearlyDevDownloadLink, copyClearlyDevFile, listClearlyDevProducts, scanClearlyDevDashboard, syncClearlyDevDashboard } from "../_shared/clearlydev_dash.ts";
+import { clearlyDevDownloadLink, copyClearlyDevFile, listClearlyDevProducts, replaceClearlyDevFile, scanClearlyDevDashboard, syncClearlyDevDashboard } from "../_shared/clearlydev_dash.ts";
 
 const MAX_PER_RUN = 25;
 // deno-lint-ignore no-explicit-any
@@ -170,6 +170,14 @@ Deno.serve(async (req) => {
     if (!/^\d{1,12}$/.test(pid)) return json({ ok: false, error: "product_id must be a ClearlyDev product number." }, 400);
     if (!/^[a-z0-9][a-z0-9-]{0,80}\/files\/[0-9a-f]{8}-[a-z0-9-]{1,80}\.(zip|rbxm|rbxl|rar|7z)$/.test(path)) return json({ ok: false, error: "path must look like <slug>/files/<8hex>-<name>.<ext>." }, 400);
     try { return json(await copyClearlyDevFile(pid, path, body.vendor_id ? String(body.vendor_id).slice(0, 40) : undefined)); }
+    catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
+  }
+  if (action === "cd_replace_file") {
+    const pid = String(body.product_id ?? "").trim(), path = String(body.path ?? "").trim(), name = String(body.file_name ?? "").trim();
+    if (!/^\d{1,12}$/.test(pid)) return json({ ok: false, error: "product_id must be a ClearlyDev product number." }, 400);
+    if (!/^[a-z0-9][a-z0-9-]{0,80}\/files\/[0-9a-f]{8}-[a-z0-9-]{1,80}\.zip$/.test(path)) return json({ ok: false, error: "path must be a zip: <slug>/files/<8hex>-<name>.zip." }, 400);
+    if (!/^[A-Za-z0-9][A-Za-z0-9 ,.'()&-]{0,118}\.zip$/.test(name)) return json({ ok: false, error: "file_name must end in .zip." }, 400);
+    try { return json(await replaceClearlyDevFile(pid, path, name, { vendorId: body.vendor_id ? String(body.vendor_id).slice(0, 40) : undefined, dry: body.dry === true })); }
     catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
   }
   if (action !== "sync") return json({ ok: false, error: "Unknown action." }, 400);
