@@ -28,6 +28,7 @@
 // used to decide anything.
 
 import { savePlatformReviews, type PlatformReview } from "./platform_reviews.ts";
+import { cdnSignedUrl } from "./cdn.ts";
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -385,4 +386,128 @@ export async function listClearlyDevProducts(opts: { status?: string } = {}): Pr
     if (rows.length < 50) break;
   }
   return { ok: true, keys, total, count: out.length, products: out };
+}
+
+// Lists the vendor API paths the signed-in dashboard's scripts call (download, file and asset
+// ones with a little context), so a dashboard button can be matched to its endpoint. Sends the
+// owner cookie to clearlydev.com hosts only and returns code snippets, never the cookie.
+export async function scanClearlyDevDashboard(opts: { path?: string } = {}): Promise<Obj> {
+  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
+  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const page = DASH + "/" + String(opts.path || "products").replace(/^\/+/, "");
+  const head = (u: string) => ({ ...(new URL(u).hostname.endsWith("clearlydev.com") ? { Cookie: cookie } : {}), Accept: "*/*", Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" });
+  const res = await fetch(page, { headers: head(page), redirect: "manual" });
+  const html = await res.text();
+  if (res.status >= 300) return { ok: false, error: `dashboard answered ${res.status}`, location: res.headers.get("location") };
+  const seen = new Set<string>(), queue: string[] = [];
+  const add = (ref: string, base: string) => {
+    try { const u = new URL(ref.replace(/^["']|["']$/g, ""), base).href; if (!seen.has(u) && /\.m?js(\?|$)/.test(u) && /clearlydev\.com$/.test(new URL(u).hostname)) { seen.add(u); queue.push(u); } } catch (_) { /* not a url */ }
+  };
+  for (const m of html.matchAll(/(?:src|href)="([^"]+\.m?js[^"]*)"/g)) add(m[1], page);
+  const paths = new Set<string>(), ctx: string[] = [];
+  let files = 0;
+  while (queue.length && files < 160) {
+    const u = queue.shift()!; files++;
+    let t = "";
+    try { const r = await fetch(u, { headers: head(u) }); if (!r.ok) continue; t = await r.text(); } catch (_) { continue; }
+    for (const m of t.matchAll(/["'`]((?:\.{0,2}\/)?(?:_next\/static\/[^"'`\s]+|assets\/[^"'`\s]+|static\/[^"'`\s]+)\.m?js)["'`]/g)) add(m[1].startsWith("/") || m[1].startsWith(".") ? m[1] : "/" + m[1], u);
+    for (const m of t.matchAll(/["'`]([^"'`\s]{0,60}\/vendor\/[^"'`\s]{1,100})["'`]/g)) paths.add(m[1]);
+    for (const m of t.matchAll(/download|presign|signed[_-]?url|\/files?\b|\/assets?\//gi)) {
+      if (ctx.length >= 60) break;
+      const s = t.slice(Math.max(0, m.index! - 140), m.index! + 140);
+      if (/\/vendor\/|api\/v1|fetch\(|\.get\(|\.post\(|axios|\$\{/.test(s)) ctx.push(clip(s, 280));
+    }
+  }
+  return { ok: true, page, files, vendor_paths: [...paths].sort(), download_context: [...new Set(ctx)] };
+}
+
+// One product's file, as the dashboard's Download button gets it:
+// GET vendor/products/<id>/download?vendorId=<our vendor id>. Returns where the file is
+// (a signed link when ClearlyDev answers JSON) plus its name, size and type, never the bytes.
+export async function clearlyDevDownloadLink(productId: string | number, vendorId?: string | number): Promise<Obj> {
+  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
+  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const headers = { Cookie: cookie, Accept: "application/json, */*", Origin: DASH, Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" };
+  let vid = vendorId ? String(vendorId) : "";
+  if (!vid) {
+    const r = await fetch(API + "products?page=1&limit=1", { headers });
+    const d = await r.json().catch(() => ({}));
+    vid = String(d?.products?.[0]?.vendor_id ?? "");
+    if (!vid) return { ok: false, step: "vendor", error: `could not read our vendor id (${r.status})` };
+    await new Promise((res) => setTimeout(res, GAP_MS));
+  }
+  const u = new URL(API + "products/" + encodeURIComponent(String(productId)) + "/download");
+  u.searchParams.set("vendorId", vid);
+  const res = await fetch(u, { headers, redirect: "manual" });
+  const type = res.headers.get("content-type") || "";
+  const out: Obj = { ok: res.ok || (res.status >= 300 && res.status < 400), status: res.status, content_type: type, disposition: res.headers.get("content-disposition"), length: res.headers.get("content-length"), location: res.headers.get("location") };
+  if (/json/i.test(type)) {
+    const d = await res.json().catch(() => null);
+    const pick = (o: unknown, depth = 0): Obj => {
+      const r: Obj = {};
+      if (!o || typeof o !== "object" || depth > 3) return r;
+      for (const [k, v] of Object.entries(o as Obj)) {
+        if (v && typeof v === "object") Object.assign(r, Object.fromEntries(Object.entries(pick(v, depth + 1)).map(([a, b]) => [k + "." + a, b])));
+        else r[k] = typeof v === "string" ? v.slice(0, 2000) : v;
+      }
+      return r;
+    };
+    out.body = pick(d);
+  } else if (!/octet|zip|rbx|application\/x-|binary/i.test(type)) {
+    out.text = clip(await res.text().catch(() => ""), 300);
+  } else {
+    try { await res.body?.cancel(); } catch (_) { /* nothing to free */ }
+  }
+  return out;
+}
+
+// Copies one product's file from ClearlyDev to a NEW private CDN path, streaming it in 4 MB
+// chunks (map files can be hundreds of MB, more than an edge function can hold). ClearlyDev's
+// file host shows a bot check to ordinary PCs, so this must run here. Attaching the file to a
+// product is a separate step; this only stores it and reports name, size and path.
+export async function copyClearlyDevFile(productId: string, cdnPath: string, vendorId?: string): Promise<Obj> {
+  const link = await clearlyDevDownloadLink(productId, vendorId);
+  const url = String(link?.body?.["data.download_url"] || "");
+  if (!url) return { ok: false, step: "link", status: link.status, error: link?.body?.message || link.error || "no download link" };
+  const fileName = String(link.body["data.file_name"] || "");
+  const res = await fetch(url, { headers: { "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" } });
+  if (!res.ok || !res.body) return { ok: false, step: "fetch", status: res.status, error: clip(await res.text().catch(() => ""), 160) };
+  const size = Number(res.headers.get("content-length") || link.body["data.file_size"] || 0);
+  if (!size) { await res.body.cancel(); return { ok: false, step: "fetch", error: "unknown file size" }; }
+  const up = await cdnSignedUrl("upload", cdnPath, { maxBytes: 2 * 1024 * 1024 * 1024, priv: true });
+  const CHUNK = 4 * 1024 * 1024;
+  const reader = res.body.getReader();
+  let buf = new Uint8Array(0), off = 0, done = false;
+  const send = async (bytes: Uint8Array, last: boolean) => {
+    let err = "";
+    for (let tries = 0; tries < 3; tries++) {
+      const fd = new FormData();
+      fd.append("file", new Blob([bytes as Uint8Array<ArrayBuffer>]), "chunk");
+      try {
+        const r = await fetch(`${up}&offset=${off}&last=${last ? 1 : 0}`, { method: "POST", body: fd });
+        const j = await r.json().catch(() => ({})) as { ok?: boolean; error?: string };
+        if (r.ok && j.ok) return;
+        err = j.error || `upload failed (${r.status})`;
+        if (r.status >= 400 && r.status < 500) break;
+      } catch (e) { err = (e as Error).message; }
+    }
+    throw new Error(`CDN upload at ${off}: ${err}`);
+  };
+  while (!done || buf.byteLength) {
+    while (!done && buf.byteLength < CHUNK) {
+      const { value, done: d } = await reader.read();
+      if (d) { done = true; break; }
+      const next = new Uint8Array(buf.byteLength + value.byteLength);
+      next.set(buf); next.set(value, buf.byteLength); buf = next;
+    }
+    const part = buf.slice(0, CHUNK);
+    buf = buf.slice(part.byteLength);
+    const last = done && buf.byteLength === 0;
+    if (!part.byteLength && !last) continue;
+    if (!part.byteLength) break;
+    await send(part, last);
+    off += part.byteLength;
+  }
+  if (off !== size) return { ok: false, step: "size", error: `copied ${off} bytes, expected ${size}`, path: cdnPath };
+  return { ok: true, product_id: productId, file_name: fileName, size, path: cdnPath };
 }
