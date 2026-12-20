@@ -6,6 +6,10 @@
     (function () {
       var m = location.pathname.match(/^\/product\/([^\/?#]+)\/?$/);
       if (m) {
+        try {
+          var r = /[?&]ref=([^&]+)/.exec(location.search), rc = r ? decodeURIComponent(r[1]).trim().toLowerCase() : '';
+          if (rc) { localStorage.setItem('coldd_ref_code', rc); localStorage.setItem('coldd_ref_slug', decodeURIComponent(m[1])); }
+        } catch (e) {}
         var extra = location.search ? '&' + location.search.slice(1) : '';
         location.replace('/product/?id=' + m[1] + extra + location.hash);
         return;

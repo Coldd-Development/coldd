@@ -73,8 +73,19 @@ Deno.serve(async (req: Request) => {
     const seed = profile.username || (profile.email ? profile.email.split("@")[0] : "user");
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = makeReferralCode(seed);
-      const { error: upErr } = await admin.from("profiles").update({ referral_code: code }).eq("id", userData.user.id);
-      if (!upErr) return json({ ok: true, code });
+      // Only fill an empty code: two first-time requests at once must not
+      // overwrite a code the other one already handed out.
+      const { data: saved, error: upErr } = await admin.from("profiles")
+        .update({ referral_code: code })
+        .eq("id", userData.user.id)
+        .is("referral_code", null)
+        .select("referral_code")
+        .maybeSingle();
+      if (!upErr && saved?.referral_code) return json({ ok: true, code: saved.referral_code });
+      if (!upErr) {
+        const { data: again } = await admin.from("profiles").select("referral_code").eq("id", userData.user.id).maybeSingle();
+        if (again?.referral_code) return json({ ok: true, code: again.referral_code });
+      }
       // Unique violation (collision) - try again with a new random suffix.
     }
     return json({ ok: false, error: "Could not generate a referral code, please try again." }, 500);
