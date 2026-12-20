@@ -5,7 +5,7 @@
 //   rename - { name, description }: sets them through develop.roblox.com, signed in as
 //            ROBLOX_CREATOR_COOKIE (the account that owns the group)
 import { isCronCall } from "../_shared/cron.ts";
-import { robloxFetch, robloxSession } from "../_shared/roblox.ts";
+import { getGamepass, robloxFetch, robloxSession, updateGamepass } from "../_shared/roblox.ts";
 
 const SHIRT_ASSET_ID = "139180297115581";
 
@@ -35,6 +35,53 @@ Deno.serve(async (req) => {
   const action = String(body.action || "info");
 
   if (action === "info") return json(await info());
+
+  if (action === "api_key") {
+    const raw = Deno.env.get("ROBLOX_API_KEY") || "";
+    const key = raw.trim();
+    const shape = { set: !!raw, length: raw.length, trimmedLength: key.length, hasWhitespace: /\s/.test(raw) };
+    if (!key) return json({ ok: false, shape });
+    const res = await fetch("https://apis.roblox.com/api-keys/v1/introspect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey: key }),
+    });
+    const text = await res.text();
+    let report: unknown = text.slice(0, 600);
+    try {
+      const d = JSON.parse(text);
+      report = {
+        name: d.name ?? null,
+        enabled: d.enabled ?? null,
+        expired: d.expired ?? null,
+        expirationTimeUtc: d.expirationTimeUtc ?? null,
+        authorizedUserId: d.authorizedUserId ?? null,
+        scopes: d.scopes ?? null,
+        errors: d.errors ?? d.message ?? null,
+      };
+    } catch { /* keep the text */ }
+    const universe = String(body.universeId || "");
+    let probe: unknown = null;
+    if (/^\d+$/.test(universe)) {
+      const p = await fetch(`https://apis.roblox.com/game-passes/v1/universes/${universe}/game-passes/creator?pageSize=1`, { headers: { "x-api-key": key } });
+      probe = { status: p.status, body: (await p.text()).slice(0, 300) };
+    }
+    return json({ ok: res.ok, status: res.status, shape, report, probe });
+  }
+
+  if (action === "pass_check") {
+    const universeId = String(body.universeId || ""), gamePassId = String(body.gamePassId || "");
+    if (!/^\d+$/.test(universeId) || !/^\d+$/.test(gamePassId)) return json({ error: "bad ids" }, 400);
+    const before = await getGamepass(universeId, gamePassId);
+    let touched: unknown = null;
+    const livePrice = before?.priceInformation?.defaultPriceInRobux;
+    if (body.touchSame && before && typeof livePrice === "number") {
+      try { await updateGamepass(universeId, gamePassId, { isForSale: before.isForSale, price: livePrice }); touched = "ok"; }
+      catch (e) { touched = e instanceof Error ? e.message : String(e); }
+    }
+    const after = touched ? await getGamepass(universeId, gamePassId) : null;
+    return json({ ok: !!before, before, touched, after });
+  }
 
   if (action === "rename") {
     const name = String(body.name || "").trim();

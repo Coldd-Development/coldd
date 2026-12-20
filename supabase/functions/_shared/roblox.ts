@@ -10,7 +10,38 @@
 const ROBLOX_API_BASE = "https://apis.roblox.com/game-passes/v1";
 
 function apiKey() {
-  return Deno.env.get("ROBLOX_API_KEY")!;
+  return (Deno.env.get("ROBLOX_API_KEY") || "").trim();
+}
+
+// Every game-pass call goes through here. The Open Cloud key is tried first;
+// when Roblox refuses it (401/403: expired, revoked, missing scope) the same
+// request is sent signed in as ROBLOX_CREATOR_COOKIE, the way Creator Hub
+// itself calls these paths, so checkout keeps working while the key is fixed.
+// Roblox expires a key nobody used for 60 days (the checkout key did around
+// 2026-11-06, two months after the last Robux lease), hence the fallback.
+let keyRefused = false;
+async function passFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const key = apiKey();
+  if (key && !keyRefused) {
+    const headers = new Headers(init.headers);
+    headers.set("x-api-key", key);
+    const res = await fetch(url, { ...init, headers });
+    if (res.status !== 401 && res.status !== 403) return res;
+    await res.body?.cancel();
+    keyRefused = true;
+    console.error(`[roblox] ROBLOX_API_KEY refused (HTTP ${res.status}), using the group cookie for game passes`);
+  }
+  const s = await robloxSession("ROBLOX_CREATOR_COOKIE");
+  if (!s) return new Response(JSON.stringify({ errorMessage: "No ROBLOX_API_KEY that works and no ROBLOX_CREATOR_COOKIE" }), { status: 401 });
+  let res = await robloxFetch(s, url, init);
+  const csrf = res.headers.get("x-csrf-token");
+  if (res.status === 403 && csrf) {
+    await res.body?.cancel();
+    const headers = new Headers(init.headers);
+    headers.set("x-csrf-token", csrf);
+    res = await robloxFetch(s, url, { ...init, headers });
+  }
+  return res;
 }
 
 export type GamePassConfig = {
@@ -32,9 +63,8 @@ export async function createGamepass(
   form.set("isForSale", "true");
   form.set("price", String(Math.max(0, Math.round(opts.price))));
 
-  const res = await fetch(`${ROBLOX_API_BASE}/universes/${universeId}/game-passes`, {
+  const res = await passFetch(`${ROBLOX_API_BASE}/universes/${universeId}/game-passes`, {
     method: "POST",
-    headers: { "x-api-key": apiKey() },
     body: form,
   });
   const data = await res.json().catch(() => ({}));
@@ -63,17 +93,16 @@ export async function updateGamepass(
   if (opts.price != null) form.set("price", String(Math.max(0, Math.round(opts.price))));
   if (opts.isForSale != null) form.set("isForSale", String(opts.isForSale));
 
-  const res = await fetch(`${ROBLOX_API_BASE}/universes/${universeId}/game-passes/${gamePassId}`, {
+  const res = await passFetch(`${ROBLOX_API_BASE}/universes/${universeId}/game-passes/${gamePassId}`, {
     method: "PATCH",
-    headers: { "x-api-key": apiKey() },
     body: form,
   });
-  if (res.status === 204) return;
+  if (res.ok) { await res.body?.cancel(); return; }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 || res.status === 403) {
     throw new Error(
       `Roblox rejected game-pass update for universe ${universeId} (HTTP ${res.status}) - ` +
-      `the ROBLOX_API_KEY is missing "game-passes" access for this experience or has expired.`,
+      `the ROBLOX_API_KEY is expired or missing "game-passes" access, and the group cookie was refused too.`,
     );
   }
   throw new Error((data && data.errorMessage) || `Roblox gamepass update failed (${res.status})`);
@@ -85,9 +114,8 @@ export async function updateGamepass(
 // whether that's fatal).
 export async function getGamepass(universeId: string, gamePassId: string): Promise<GamePassConfig | null> {
   try {
-    const res = await fetch(
+    const res = await passFetch(
       `${ROBLOX_API_BASE}/universes/${universeId}/game-passes/${gamePassId}/creator`,
-      { headers: { "x-api-key": apiKey() } },
     );
     if (!res.ok) {
       console.error("[roblox] getGamepass failed", universeId, gamePassId, res.status);
@@ -125,7 +153,7 @@ export async function listGamepassCount(universeId: string): Promise<number | nu
       const url = new URL(`${ROBLOX_API_BASE}/universes/${universeId}/game-passes/creator`);
       url.searchParams.set("pageSize", "100");
       if (pageToken) url.searchParams.set("pageToken", pageToken);
-      const res = await fetch(url.toString(), { headers: { "x-api-key": apiKey() } });
+      const res = await passFetch(url.toString());
       if (!res.ok) {
         console.error("[roblox] listGamepassCount failed", universeId, res.status);
         return null;
