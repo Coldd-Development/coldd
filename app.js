@@ -5904,6 +5904,7 @@
       var CART_KEY = 'coldd_cart_v1';
       var money = function (n) { return window.__money ? window.__money(n) : ('$' + n); };
       var fiatMoney = function (n) { return window.__fiat ? window.__fiat(n) : (window.__money ? window.__money(n) : ('$' + n)); };
+      var fiatCents = function (n) { var t = fiatMoney(n); return /\.\d\d$/.test(fiatMoney(0.01)) && !/\.\d\d$/.test(t) ? t + '.00' : t; };
       function robuxCheckout() {
         if (payMethod) return payMethod === 'robux';
         return !!(window.__currencyMode && window.__currencyMode() === 'robux');
@@ -6243,7 +6244,9 @@
           itemsEl.appendChild(row);
         });
       }
-      var coCreditWallet=null,creditCancelStarted=false;
+      var coCreditWallet=null,creditCancelStarted=false,coCreditPlan={usd:{applied:0,due:0},robux:{applied:0,due:0}};
+      function creditApplies(cur){var on=document.getElementById('coUseCredit');return !!(on&&on.checked&&coCreditPlan[cur]&&coCreditPlan[cur].applied>0);}
+      function robuxCreditPaysAll(){return creditApplies('robux')&&coCreditPlan.robux.due<=0;}
       function renderTotals() {
         var sub = subtotal();
         var disc = computeDiscount(sub);
@@ -6256,22 +6259,13 @@
         var lineSaved = cart.reduce(function (n, i) { return n + lineSaving(i); }, 0);
         var orderDisc = rr ? rr.discount : disc;
         var saved = lineSaved + orderDisc;
-        set('coSubtotal', rr ? 'R$ ' + Math.round(rbxSub + lineSaved).toLocaleString('en-US') : fiatMoney(Math.round((sub + lineSaved) * 100) / 100));
-        var saveParts = [];
-        if (lineSaved > 0) saveParts.push(cart.some(function (i) { return i.bundlePct > 0 && lineSaving(i) > 0; }) ? 'bundle and sale prices' : 'sale prices');
-        if (orderDisc > 0) {
-          var tierPctNow = rr ? rr.tierPct : (currentSpendTier(sub) ? currentSpendTier(sub).pct : 0);
-          var saleNow = (saleEventDiscountUsd() > 0) ? (window.__saleEvent && window.__saleEvent()) : null;
-          if (appliedCoupon) saveParts.push(appliedCoupon.code);
-          if (saleNow) saveParts.push(saleNow.label + ' ' + saleNow.pct + '%');
-          if (tierPctNow) saveParts.push(tierPctNow + '% spend tier');
-        }
+        set('coSubtotal', rr ? 'R$ ' + Math.round(rbxSub + lineSaved).toLocaleString('en-US') : fiatCents(Math.round((sub + lineSaved) * 100) / 100));
         var saveLine = document.getElementById('coSaveLine');
         if (saveLine) {
           saveLine.hidden = !(saved > 0);
           var saveDetail = document.getElementById('coSaveDetail');
-          if (saveDetail) { saveDetail.textContent = saveParts.join(' · '); saveDetail.hidden = !saveParts.length; }
-          set('coSaveAmt', '-' + (rr ? 'R$ ' + Math.round(saved).toLocaleString('en-US') : fiatMoney(Math.round(saved * 100) / 100)));
+          if (saveDetail) { saveDetail.textContent = ''; saveDetail.hidden = true; }
+          set('coSaveAmt', '-' + (rr ? 'R$ ' + Math.round(saved).toLocaleString('en-US') : fiatCents(Math.round(saved * 100) / 100)));
         }
         var discLine = document.getElementById('coDiscLine');
         if (discLine) discLine.hidden = true;
@@ -6282,46 +6276,53 @@
         var addonsLine = document.getElementById('coAddonsLine');
         if (addonsLine) {
           addonsLine.hidden = !(addonsU > 0);
-          set('coAddonsAmt', rr ? ('R$ ' + addonsR.toLocaleString('en-US')) : fiatMoney(addonsU));
+          set('coAddonsAmt', rr ? ('R$ ' + addonsR.toLocaleString('en-US')) : fiatCents(addonsU));
         }
         if (rr) {
           set('coTotal', 'R$ ' + (rr.finalTotal + addonsR).toLocaleString('en-US'));
         } else {
-          set('coTotal', fiatMoney(total + addonsU));
+          set('coTotal', fiatCents(total + addonsU));
         }
         var setupNote = document.getElementById('coSetupNote');
         if (setupNote) setupNote.hidden = !hasSetupAddon();
-        renderPayAmounts(total + addonsU);
         var creditOn=document.getElementById('coUseCredit'),creditInput=document.getElementById('coCreditAmount');
-        var creditCurrency=rr?'robux':'usd',orderTotal=rr?rr.finalTotal+addonsR:Math.round((total+addonsU)*100)/100;
-        var wallet=coCreditWallet||{},available=Number(wallet[creditCurrency]||0),useCredit=creditOn&&creditOn.checked;
-        var requested=creditInput&&creditInput.value!==''?Number(creditInput.value):available;
-        var applied=useCredit?Math.max(0,Math.min(available,orderTotal,Number.isFinite(requested)?requested:0)):0;
-        var remainderAdjusted=creditCurrency==='usd'&&orderTotal-applied>0&&orderTotal-applied<0.50;if(remainderAdjusted)applied=Math.max(0,orderTotal-0.50);
+        var creditCurrency=rr?'robux':'usd',wallet=coCreditWallet||{},useCredit=!!(creditOn&&creditOn.checked);
+        var usdOrderTotal=Math.round((total+addonsU)*100)/100;
+        var rbxOrderTotal=(rr||computeRobuxDiscount(robuxSubtotalRaw())).finalTotal+addonsR;
+        var creditFor=function(cur,orderTotal){
+          var avail=Number(wallet[cur]||0);
+          var req=cur===creditCurrency&&creditInput&&creditInput.value!==''?Number(creditInput.value):avail;
+          var appl=useCredit?Math.max(0,Math.min(avail,orderTotal,Number.isFinite(req)?req:0)):0;
+          var adj=cur==='usd'&&orderTotal-appl>0&&orderTotal-appl<0.50;if(adj)appl=Math.max(0,orderTotal-0.50);
+          return {available:avail,applied:appl,adjusted:adj,due:cur==='robux'?orderTotal-appl:Math.round((orderTotal-appl)*100)/100};
+        };
+        coCreditPlan={usd:creditFor('usd',usdOrderTotal),robux:creditFor('robux',rbxOrderTotal)};
+        var plan=coCreditPlan[creditCurrency],orderTotal=creditCurrency==='robux'?rbxOrderTotal:usdOrderTotal;
+        var available=plan.available,applied=plan.applied,remainderAdjusted=plan.adjusted,due=plan.due;
+        renderPayAmounts(coCreditPlan.usd.due,coCreditPlan.robux.due);
         var minimumNote=document.getElementById('coCreditMinimumNotice');if(minimumNote)minimumNote.hidden=!(useCredit&&remainderAdjusted);
-        var due=creditCurrency==='robux'?orderTotal-applied:Math.round((orderTotal-applied)*100)/100;
-        var nativeAmount=function(n){return creditCurrency==='robux'?'R$ '+Math.round(n).toLocaleString('en-US'):fiatMoney(n);};
+        var nativeAmount=function(n){return creditCurrency==='robux'?'R$ '+Math.round(n).toLocaleString('en-US'):fiatCents(n);};
         var availableEl=document.getElementById('coCreditAvailable');if(availableEl)availableEl.textContent=loggedIn?(coCreditWallet?'Available: '+(creditCurrency==='robux'?'R$ '+available.toLocaleString('en-US'):'$'+available.toFixed(2)+' USD')+'. Credit is reserved during checkout; failed or expired checkouts return it.':'Checking your store credit...'):'Sign in to use store credit.';
         var amountWrap=document.getElementById('coCreditAmountWrap');if(amountWrap)amountWrap.hidden=true;
         if(creditInput){creditInput.step=creditCurrency==='robux'?'1':'0.01';creditInput.min=creditCurrency==='robux'?'1':'0.01';creditInput.max=String(Math.min(available,orderTotal));creditInput.disabled=!useCredit;}
         var creditLine=document.getElementById('coCreditLine'),dueLine=document.getElementById('coDueLine');if(creditLine)creditLine.hidden=!(useCredit&&applied>0);if(dueLine)dueLine.hidden=!(useCredit&&applied>0);
         set('coCreditApplied','-'+nativeAmount(applied));set('coAmountDue',nativeAmount(due));
-        if(useCredit){var tile=document.querySelector('[data-pay-amt="'+payMethod+'"]');if(tile)tile.textContent=nativeAmount(due);var settle=document.getElementById('coPaySettle');if(settle)settle.hidden=true;}
 
         var gstLine = document.getElementById('coGstLine');
         if (gstLine) {
           var audPerUsd = window.__fxRate ? window.__fxRate('AUD') : null;
-          var showGst = !!(coGstActive && coCountryValue() === 'AU' && !rr && payMethod !== 'robux' && audPerUsd && due > 0);
+          var usdDue = coCreditPlan.usd.due;
+          var showGst = !!(coGstActive && coCountryValue() === 'AU' && !rr && payMethod !== 'robux' && audPerUsd && usdDue > 0);
           gstLine.hidden = !showGst;
-          if (showGst) set('coGstAmt', 'A$' + (Math.round(due * audPerUsd / 11 * 100) / 100).toFixed(2));
+          if (showGst) set('coGstAmt', 'A$' + (Math.round(usdDue * audPerUsd / 11 * 100) / 100).toFixed(2));
         }
 
         return total;
       }
 
-      function renderPayAmounts(total) {
-        var usd = window.__usd ? window.__usd(total) : ('$' + total);
-        var fiat = window.__fiat ? window.__fiat(total) : usd;
+      function renderPayAmounts(usdDue, rbxDue) {
+        var usd = window.__usd ? window.__usd(usdDue) : ('$' + usdDue);
+        var fiat = fiatCents(usdDue);
 
         function set(key, v) {
           var el = document.querySelector('[data-pay-amt="' + key + '"]');
@@ -6330,13 +6331,7 @@
         set('stripe', fiat);
         set('paypal', fiat);
         set('crypto', fiat);
-        var robuxRow = addonsRobux();
-        cart.forEach(function (i) {
-          var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
-          if (rbx == null) rbx = Math.round(i.price * ROBUX_PER_USD_FALLBACK);
-          robuxRow += rbx * i.qty;
-        });
-        set('robux', 'R$ ' + Math.round(robuxRow).toLocaleString('en-US'));
+        set('robux', 'R$ ' + Math.round(rbxDue).toLocaleString('en-US'));
         var robuxTile = document.querySelector('.co-pay-btn[data-key="robux"]');
         var robuxAllOff = cart.length > 0 && robuxOffItems().length === cart.length;
         if (robuxAllOff) set('robux', 'N/A');
@@ -6350,7 +6345,7 @@
 
         var settle = document.getElementById('coPaySettle');
         if (!settle) return;
-        var showSettle = (payMethod === 'stripe' || payMethod === 'paypal') &&
+        var showSettle = (payMethod === 'stripe' || payMethod === 'paypal' || payMethod === 'crypto') &&
                          window.__fiatCode && window.__fiatCode() !== 'USD';
         settle.hidden = !showSettle;
         if (showSettle) settle.textContent = 'Every payment method settles in USD price (' + usd + ').';
@@ -6628,7 +6623,7 @@
         }
 
         window.coldAuth.robloxLinkStatus().then(function (res) {
-          if ((!res || !res.linked) && !(document.getElementById('coUseCredit')||{}).checked) {
+          if ((!res || !res.linked) && !robuxCreditPaysAll()) {
             linkBlock.hidden = false;
             updateRobuxLinkCopy(false);
             return;
@@ -6974,7 +6969,7 @@
       function startRobuxOrder() {
         if (!window.coldAuth) return;
         window.coldAuth.robloxLinkStatus().then(function (res) {
-          if ((!res || !res.linked) && !(document.getElementById('coUseCredit')||{}).checked) {
+          if ((!res || !res.linked) && !robuxCreditPaysAll()) {
             renderRobuxPanel();
             if (msg) { msg.className = 'co-msg err show'; msg.textContent = 'Link your Roblox account first.'; }
             return;
@@ -6992,8 +6987,8 @@
           placeBtn.setAttribute('data-busy', '1');
           placeBtn.disabled = true; placeBtn.textContent = 'Preparing your order…';
           if (msg) { msg.className = 'co-msg'; msg.textContent = ''; }
-          var robuxOrderBody = { items: robuxItems,useStoreCredit:!!(document.getElementById('coUseCredit')||{}).checked };
-          var creditValue=(document.getElementById('coCreditAmount')||{}).value;if(creditValue)robuxOrderBody.storeCreditAmount=Number(creditValue);
+          var robuxOrderBody = { items: robuxItems,useStoreCredit:creditApplies('robux') };
+          var creditValue=(document.getElementById('coCreditAmount')||{}).value;if(robuxOrderBody.useStoreCredit&&creditValue)robuxOrderBody.storeCreditAmount=Number(creditValue);
           if (window.coldAuth.getCampaignCode()) robuxOrderBody.campaignCode = window.coldAuth.getCampaignCode();
           var robuxRefAttr = window.coldAuth.getReferralAttribution();
           if (robuxRefAttr) { robuxOrderBody.refCode = robuxRefAttr.code; robuxOrderBody.refSlug = robuxRefAttr.slug; }
@@ -7297,7 +7292,7 @@
         if (msg) { msg.className = 'co-msg'; msg.textContent = ''; }
 
         var checkoutBody = { items: cartToItems(), country: coCountryValue() };
-        checkoutBody.useStoreCredit=!!(document.getElementById('coUseCredit')||{}).checked;
+        checkoutBody.useStoreCredit=creditApplies('usd');
         var creditValue=(document.getElementById('coCreditAmount')||{}).value;if(checkoutBody.useStoreCredit&&creditValue)checkoutBody.storeCreditAmount=Number(creditValue);
         if (appliedCoupon) checkoutBody.couponCode = appliedCoupon.code;
         if (window.coldAuth && window.coldAuth.getCampaignCode()) checkoutBody.campaignCode = window.coldAuth.getCampaignCode();
