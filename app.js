@@ -306,6 +306,7 @@
         var a = document.createElement('a');
         a.href = url; a.rel = 'noopener';
         document.body.appendChild(a); a.click(); a.remove();
+        if (window.__coldVeil) { window.__coldVeil.hide(); setTimeout(window.__coldVeil.hide, 0); }
         window.__coldToast('Download started', name ? name + ' is saving in your browser.' : 'Your browser is saving the file.', 4500, 'info');
       }
       window.__coldDownload = function (url, filename) {
@@ -5251,7 +5252,7 @@
         }).finally(function () { robloxUnlinkBtn.disabled = false; });
       });
 
-      var refInit, refStats = null, refLoaded = false, refCode = null, refCodeP = null, refCur = 'usd', refProdLimit = 8, refActLimit = 8, refModalState = null, refRequestKey = null, refDemand = null, refLastFocus = null;
+      var refInit, refStats = null, refLoaded = false, refCode = null, refCodeP = null, refCur = 'usd', refProdLimit = 5, refActLimit = 8, refModalState = null, refRequestKey = null, refDemand = null, refLastFocus = null;
       var REF_PATH = {
         copy: 'M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z',
         check: 'M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z',
@@ -5351,8 +5352,8 @@
           return refCopyText(location.origin + '/product/' + encodeURIComponent(slug) + '?ref=' + encodeURIComponent(code));
         }).then(function () { refCopyState(b, 'done'); }, function () { refCopyState(b, 'fail'); });
       });
-      if (refProdSearch) refProdSearch.addEventListener('input', function () { refProdLimit = 8; refRenderProds(); });
-      if (refProdClear) refProdClear.addEventListener('click', function () { refProdSearch.value = ''; refProdLimit = 8; refRenderProds(); refProdSearch.focus(); });
+      if (refProdSearch) refProdSearch.addEventListener('input', function () { refProdLimit = 5; refRenderProds(); });
+      if (refProdClear) refProdClear.addEventListener('click', function () { refProdSearch.value = ''; refProdLimit = 5; refRenderProds(); refProdSearch.focus(); });
       if (refProdMore) refProdMore.addEventListener('click', function () { refProdLimit += 10; refRenderProds(); });
 
       function refRenderEarn() {
