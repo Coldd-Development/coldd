@@ -28,6 +28,21 @@
     var linkIdentity = client.auth.linkIdentity.bind(client.auth);
     client.auth.linkIdentity = function (p) { markOAuth(); return linkIdentity(p); };
   }
+  var fnDesc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(client), 'functions');
+  if (fnDesc && typeof fnDesc.get === 'function') {
+    Object.defineProperty(client, 'functions', {
+      configurable: true,
+      get: function () {
+        var fns = fnDesc.get.call(client);
+        var invoke = fns.invoke.bind(fns);
+        fns.invoke = function (name, opts) {
+          var n = String(name);
+          return invoke(n.indexOf('?') < 0 ? n + '?forceFunctionRegion=eu-central-1' : n, opts);
+        };
+        return fns;
+      }
+    });
+  }
   window.coldSupabase = client;
 
   function startOAuth(params) {
