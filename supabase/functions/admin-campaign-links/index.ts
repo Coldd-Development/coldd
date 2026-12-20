@@ -40,13 +40,24 @@ function slugify(raw: string) {
   return raw.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 }
 
+// Links are served as coldd.dev/<code>, so a code may never be the name of a page or
+// file at the top of the site (real pages win on the server and the link would be dead).
+const RESERVED = new Set([
+  "about", "admin", "assets", "cdn", "checkout", "claim", "contact", "dashboard", "faq", "fonts", "forgot",
+  "lock", "market", "marketplace", "mp-logos", "og", "privacy-policy", "product", "refund-policy",
+  "resell-license", "reset", "reviews", "scripts", "shop", "signin", "signup", "success", "supabase",
+  "terms-of-service", "vendor", "go", "404", "index", "callback", "roblox-callback", "tiktok-callback",
+  "youtube-callback", "download", "gate-probe-check", "blog", "tutorials", "cart", "account", "api",
+  "login", "logout", "register", "help", "support", "docs", "terms", "privacy", "search", "sitemap",
+]);
+
 // Must be a site-relative path (starts with "/", never "//" - that's
 // protocol-relative and would point off-site) so the generated link can
 // never send a click somewhere other than coldd.dev.
 function sanitizeDestination(raw: string) {
   let path = String(raw || "/").trim();
   if (!path) path = "/";
-  if (!path.startsWith("/") || path.startsWith("//")) path = "/";
+  if (!/^\/(?![\/\\])[^\s<>"]*$/.test(path)) path = "/";
   return path.slice(0, 200);
 }
 
@@ -162,6 +173,7 @@ Deno.serve(async (req: Request) => {
       const label = String(body.label || "").trim().slice(0, 200);
       const destination = sanitizeDestination(String(body.destination || "/"));
       if (!code || !label) return json({ ok: false, error: "Code and label are required." }, 400);
+      if (RESERVED.has(code)) return json({ ok: false, error: "That code is the name of a page on the site." }, 400);
 
       const { data, error } = await admin.from("campaign_links").insert({
         code, label, destination, created_by: userData.user.id,
@@ -183,7 +195,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: existing, error: exErr } = await admin.from("campaign_links").select("code");
       if (exErr) return json({ ok: false, error: exErr.message }, 500);
-      const taken = new Set((existing ?? []).map((r) => r.code as string));
+      const taken = new Set([...RESERVED, ...(existing ?? []).map((r) => r.code as string)]);
       const rows = [];
       for (const label of labels) {
         const base = slugify(label).slice(0, 54).replace(/-+$/, "");

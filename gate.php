@@ -129,9 +129,9 @@ function gate_json(int $code, array $body): void {
 const GATE_ADMIN_ASSETS = ['admin.js', 'admin-agency.js', 'admin-finances.js', 'admin-crypto-payouts.js', 'admin-agency.css', 'admin-finances.css', 'cloudflare-worker-og.js'];
 
 // ErrorDocument: missing URLs got the hosting panel's default page instead of 404.html.
-// go/<code>: short campaign links, sent on to the homepage with ?cmp= (absolute https:
-// Apache sits behind nginx on plain http and would otherwise redirect to http://).
-const GATE_HTACCESS = "ErrorDocument 404 /404.html\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteRule ^go/([A-Za-z0-9-]{1,60})/?$ https://coldd.dev/?cmp=\$1 [R=302,L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
+// /<code> (when no such file or folder exists) and /go/<code>: short campaign links,
+// answered by the ?link= branch below.
+const GATE_HTACCESS = "ErrorDocument 404 /404.html\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteRule ^go/([A-Za-z0-9-]{1,60})/?$ /gate.php?link=\$1 [L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^([A-Za-z0-9-]{1,60})/?$ /gate.php?link=\$1 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
 
 // Page files are owner-only while closed, so the web server cannot hand them out by
 // their .html name; gate.php runs as the owner and still reads them.
@@ -244,6 +244,53 @@ if (isset($_GET['asset'])) {
     if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) { http_response_code(304); exit; }
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
     readfile($af);
+    exit;
+}
+
+// GET /<code> and /go/<code> (.htaccess sends them here as ?link=<code>): short campaign
+// links, sent on to the link's page with ?cmp=<code>. The code -> page map comes from
+// campaign_link_targets() and is kept for a minute; an unknown code gets the 404 page.
+function gate_campaign_links(): array {
+    $d = gate_dir();
+    $f = $d !== '' ? $d . '/coldd-campaign-links.json' : '';
+    $old = null;
+    if ($f !== '' && is_file($f)) {
+        $old = json_decode((string)@file_get_contents($f), true);
+        if (is_array($old) && time() - (int)@filemtime($f) < 60) return $old;
+    }
+    $r = gate_http('POST', '/rest/v1/rpc/campaign_link_targets', ['Content-Type: application/json'], '{}');
+    $map = ($r && $r['code'] === 200) ? json_decode($r['body'], true) : null;
+    if (!is_array($map)) {
+        if (is_array($old)) { @touch($f); return $old; }
+        return [];
+    }
+    if ($f !== '') {
+        $tmp = $f . '.' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmp, json_encode($map)) !== false) {
+            @chmod($tmp, 0600);
+            if (!@rename($tmp, $f)) @unlink($tmp);
+        }
+    }
+    return $map;
+}
+
+if (isset($_GET['link'])) {
+    $code = strtolower((string)$_GET['link']);
+    $map = preg_match('/^[a-z0-9-]{1,60}$/', $code) ? gate_campaign_links() : [];
+    $dest = (isset($map[$code]) && is_string($map[$code])) ? $map[$code] : '';
+    if ($dest !== '' && preg_match('#^/(?![/\\\\])[^\s<>"]*$#', $dest)) {
+        $hash = '';
+        $p = strpos($dest, '#');
+        if ($p !== false) { $hash = substr($dest, $p); $dest = substr($dest, 0, $p); }
+        header('Cache-Control: no-store');
+        header('Location: https://coldd.dev' . $dest . (strpos($dest, '?') === false ? '?' : '&') . 'cmp=' . rawurlencode($code) . $hash, true, 302);
+        exit;
+    }
+    http_response_code(404);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    $nf = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__), '/') . '/404.html';
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD' && is_file($nf)) readfile($nf);
     exit;
 }
 
