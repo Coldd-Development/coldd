@@ -3520,17 +3520,47 @@
           if (pdImgPrev) pdImgPrev.hidden = curGallery.length < 2;
           if (pdImgNext) pdImgNext.hidden = curGallery.length < 2;
         }
+        var pdWarm = {}, pdWarmQ = [], pdWarmBusy = 0;
+        function isGifSrc(src) { return /\.gif(\?|#|$)/i.test(src || ''); }
+        function warmPump() {
+          while (pdWarmBusy < 2 && pdWarmQ.length) {
+            var src = pdWarmQ.shift();
+            if (pdWarm[src]) continue;
+            pdWarm[src] = true; pdWarmBusy++;
+            var im = new Image(); im.decoding = 'async';
+            im.onload = im.onerror = function () { pdWarmBusy--; warmPump(); };
+            im.src = src;
+          }
+        }
+        function warmAround() {
+          if (curGallery.length < 2) return;
+          var q = [];
+          for (var k = 1; k <= 3; k++) q.push(curGallery[(curIdx + k) % curGallery.length]);
+          if (curIdx > 0) q.push(curGallery[curIdx - 1]);
+          pdWarmQ = q.filter(function (s) { return s && !pdWarm[s] && !isGifSrc(s); });
+          warmPump();
+        }
+        if (pdImg) {
+          pdImg.style.transition = 'opacity .18s ease';
+          pdImg.addEventListener('load', function () { pdImg.style.opacity = ''; warmAround(); });
+          pdImg.addEventListener('error', function () { pdImg.style.opacity = ''; });
+        }
+        if (pdMain) pdMain.addEventListener('pointerenter', warmAround);
         function setMain(src) {
           hideVideo();
           if (pdImg) {
+            var hadSrc = pdImg.getAttribute('src') || '';
             if (window.__gifvSetImg) window.__gifvSetImg(pdImg, src || ''); else pdImg.src = src || '';
             pdImg.alt = cur && cur.title ? cur.title : '';
+            if (src && !isGifSrc(src)) pdWarm[src] = true;
+            pdImg.style.opacity = hadSrc && src && hadSrc !== src && !isGifSrc(src) && !pdImg.complete ? '.5' : '';
           }
           pdThumbs && pdThumbs.querySelectorAll('.pd-thumb').forEach(function (t) {
             t.classList.toggle('active', t.getAttribute('data-src') === src);
           });
           var idx = curGallery.indexOf(src);
           if (idx >= 0) curIdx = idx;
+          if (pdImg && pdImg.complete) warmAround();
           var multi = curGallery.length > 1;
           if (pdImgPrev) pdImgPrev.hidden = !multi;
           if (pdImgNext) pdImgNext.hidden = !multi;
