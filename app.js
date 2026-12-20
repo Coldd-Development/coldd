@@ -6780,68 +6780,82 @@
         if (wrap) wrap.hidden = !cart.some(function (i) { return i.licence === 'resell'; });
       }
 
-      var crossSellCache = null;
+      var crossSellRaw = null;
       var crossSellCartKey = null;
-      function crossSellPicks() { return crossSellCache || []; }
+      var coUid = '';
+      var OFFERS_KEY = 'coldd_offers_v1';
+      function stripCartId(i) { return i.crossSellSlug || i.id.replace(/--addons$/, '').replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); }
       function cartIsAllResell() { return cart.length > 0 && cart.every(function (i) { return i.licence === 'resell'; }); }
       function resellUsdOf(p) { return p.resellPrice != null ? p.resellPrice : Math.round((p.priceNum || 0) * 3); }
-      function renderCrossSell() {
-        var box = document.getElementById('coCrossSell');
-        if (!window.coldSupabase) return;
-        var slugs = Array.from(new Set(cart.map(function (i) { return i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); })));
-        if (!slugs.length) { crossSellCache = []; crossSellCartKey = null; paintCrossSell(); return; }
+      function crossSellPicks() {
+        if (!crossSellRaw || !crossSellRaw.length) return [];
         var allResell = cartIsAllResell();
-        var key = slugs.slice().sort().join(',') + (allResell ? '|resell' : '');
+        var cartIds = {}; cart.forEach(function (i) { cartIds[stripCartId(i)] = true; });
+        var cat = window.__CATALOG || [];
+        return crossSellRaw.map(function (r) {
+          var p = cat.filter(function (x) { return x.id === r.product_slug; })[0];
+          if (!p || cartIds[p.id]) return null;
+          if (allResell) {
+            if (!p.resell) return null;
+            var rp = resellUsdOf(p);
+            return { id: p.id, title: p.title, image: p.image, cat: p.cat || '', list: rp, deal: rp, resell: true };
+          }
+          var list = Number(r.list_price_usd);
+          var deal = Number(r.deal_price_usd);
+          return { id: p.id, title: p.title, image: p.image, cat: p.cat || '',
+                   list: isFinite(list) ? list : p.priceNum,
+                   deal: isFinite(deal) && deal > 0 ? deal : p.priceNum,
+                   anchor: !!r.is_anchor };
+        }).filter(Boolean);
+      }
+      function dealPctOf(x) { return x.list > 0 ? Math.max(1, Math.round((1 - x.deal / x.list) * 100)) : 0; }
+      function renderCrossSell() {
+        if (!window.coldSupabase) return;
+        var slugs = Array.from(new Set(cart.filter(function (i) { return !i.crossSellSlug && !i.addonOnly; }).map(stripCartId))).sort();
+        if (!slugs.length) { crossSellRaw = []; crossSellCartKey = null; paintCrossSell(); return; }
+        var key = slugs.join(',') + '|' + coUid;
         if (key === crossSellCartKey) { paintCrossSell(); return; }
         crossSellCartKey = key;
-        var cartIds = {}; cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
-        function fromRows(rows) {
-          var cat = window.__CATALOG || [];
-          return (rows || []).map(function (r) {
-            var p = cat.filter(function (x) { return x.id === r.product_slug; })[0];
-            if (!p || cartIds[p.id]) return null;
-            if (allResell) {
-              if (!p.resell) return null;
-              var rp = resellUsdOf(p);
-              return { id: p.id, title: p.title, image: p.image, cat: p.cat || '', list: rp, deal: rp, resell: true };
-            }
-            var list = Number(r.list_price_usd);
-            var deal = Number(r.deal_price_usd);
-            return { id: p.id, title: p.title, image: p.image, cat: p.cat || '',
-                     list: isFinite(list) ? list : p.priceNum,
-                     deal: isFinite(deal) && deal > 0 ? deal : p.priceNum };
-          }).filter(Boolean);
-        }
         var stored = null;
         try {
-          var se = (JSON.parse(localStorage.getItem('coldd_tier_rel_v1') || '{}') || {})[slugs.slice().sort().join(',')];
-          if (se && Array.isArray(se.r) && Date.now() - se.t < 1800000) stored = se.r.slice(0, 4).map(function (a) { return { product_slug: a[0], list_price_usd: a[1], deal_price_usd: a[2] }; });
+          var se = (JSON.parse(localStorage.getItem(OFFERS_KEY) || '{}') || {})[key];
+          if (se && Array.isArray(se.r) && Date.now() - se.t < 600000) stored = se.r.map(function (a) { return { product_slug: a[0], list_price_usd: a[1], deal_price_usd: a[2], is_anchor: !!a[3] }; });
         } catch (_) {}
-        if (stored) { crossSellCache = fromRows(stored); paintCrossSell(); return; }
-        window.coldSupabase.rpc('get_checkout_cross_sell', { p_slugs: slugs, p_limit: 4, p_interest: (window.__interest ? window.__interest.get() : {}) }).then(function (res) {
+        if (stored) { crossSellRaw = stored; paintCrossSell(); return; }
+        window.coldSupabase.rpc('get_checkout_offers', { p_slugs: slugs, p_limit: 8, p_interest: (window.__interest ? window.__interest.get() : {}) }).then(function (res) {
           if (key !== crossSellCartKey) return;
-          crossSellCache = fromRows(res.data);
+          var rows = (res && res.data) || [];
+          crossSellRaw = rows;
+          if (res && !res.error) {
+            try {
+              var all = JSON.parse(localStorage.getItem(OFFERS_KEY) || '{}') || {};
+              all[key] = { t: Date.now(), r: rows.map(function (x) { return [x.product_slug, x.list_price_usd, x.deal_price_usd, x.is_anchor ? 1 : 0]; }) };
+              Object.keys(all).sort(function (a, b) { return all[b].t - all[a].t; }).slice(8).forEach(function (k) { delete all[k]; });
+              localStorage.setItem(OFFERS_KEY, JSON.stringify(all));
+            } catch (_) {}
+          }
           paintCrossSell();
-        }).catch(function () { crossSellCache = []; paintCrossSell(); });
+        }).catch(function () { if (key === crossSellCartKey) { crossSellRaw = []; paintCrossSell(); } });
       }
       function crossSellRowHtml(x) {
         var rbx = robuxPricing();
         var discounted = !rbx && !x.resell && x.deal < x.list - 0.005;
+        var pct = dealPctOf(x);
         var priceHtml;
         if (rbx) {
           var realRbx = catalogRobuxPrice(x.id, x.resell ? 'resell' : 'standard');
           if (realRbx == null) realRbx = Math.round(x.list * ROBUX_PER_USD_FALLBACK);
-          var dealRbx = !x.resell && x.deal < x.list - 0.005 ? Math.round(realRbx * (1 - Math.round((1 - x.deal / x.list) * 100) / 100)) : realRbx;
+          var dealRbx = !x.resell && x.deal < x.list - 0.005 ? Math.round(realRbx * (1 - pct / 100)) : realRbx;
           priceHtml = dealRbx < realRbx
-            ? '<span class="co-cross-was">R$ ' + Math.round(realRbx).toLocaleString('en-US') + '</span>R$ ' + dealRbx.toLocaleString('en-US') + '<span class="co-cross-off">10% off</span>'
+            ? '<span class="co-cross-was">R$ ' + Math.round(realRbx).toLocaleString('en-US') + '</span>R$ ' + dealRbx.toLocaleString('en-US') + '<span class="co-cross-off">' + pct + '% off</span>'
             : 'R$ ' + Math.round(realRbx).toLocaleString('en-US');
         } else if (discounted) {
           priceHtml = '<span class="co-cross-was">' + fiatMoney(x.list) + '</span>' + fiatMoney(x.deal) +
-            '<span class="co-cross-off">10% off</span>';
+            '<span class="co-cross-off">' + pct + '% off</span>';
         } else {
           priceHtml = fiatMoney(x.deal) + (x.resell ? '<span class="co-cross-off">Resell licence</span>' : '');
         }
-        return '<div class="co-cross-row" data-slug="' + esc(x.id) + '">' +
+        return '<div class="co-cross-row' + (x.anchor && !x.resell && x.deal < x.list - 0.005 ? ' is-anchor' : '') + '" data-slug="' + esc(x.id) + '">' +
           '<span class="co-cross-thumb" style="background-image:url(\'' + x.image + '\')"></span>' +
           '<div class="co-cross-info"><div class="co-cross-title">' + esc(x.title) + '</div>' +
           '<div class="co-cross-price">' + priceHtml + '</div></div>' +
@@ -6890,6 +6904,8 @@
           var session = res && res.data ? res.data.session : null;
           loggedIn = !!session;
           applySessionUI();
+          var nuid = session && session.user ? session.user.id : '';
+          if (nuid !== coUid) { coUid = nuid; renderCrossSell(); }
           var canceledCreditId=new URLSearchParams(location.search).get('credit_cancel_order');
           if(loggedIn&&canceledCreditId&&!creditCancelStarted){creditCancelStarted=true;window.coldAuth.invokeFn('cancel-credit-checkout',{orderId:canceledCreditId}).then(function(){var url=new URL(location.href);url.searchParams.delete('credit_cancel_order');history.replaceState(null,'',url.pathname+url.search);return window.coldAuth.invokeFn('get-store-credit',{});}).then(function(data){coCreditWallet=data.credit;renderTotals();if(msg){msg.className='co-msg show';msg.textContent='Checkout canceled. Your reserved store credit has been returned.';}}).catch(function(err){if(msg){msg.className='co-msg err show';msg.textContent=err.message;}});}
           if(loggedIn&&window.coldAuth)window.coldAuth.invokeFn('get-store-credit',{}).then(function(data){coCreditWallet=data.credit;var autoCredit=document.getElementById('coUseCredit');if(autoCredit)autoCredit.checked=(Number(coCreditWallet.usd||0)>0||Number(coCreditWallet.robux||0)>0);renderTotals();}).catch(function(){coCreditWallet=null;var el=document.getElementById('coCreditAvailable');if(el)el.textContent='Could not load store credit. Reload to try again.';});
@@ -7478,8 +7494,8 @@
           if (p.resellRobuxPrice > 0) return p.resellRobuxPrice;
           return Math.round((resellPriceOf(p) - (basePrice || 0)) * rate);
         }
-        function offerRow(slug, img, name, priceHtml, added) {
-          return '<div class="co-offer-row' + (added ? ' added' : '') + '" data-slug="' + esc(slug) + '">' +
+        function offerRow(slug, img, name, priceHtml, added, anchor) {
+          return '<div class="co-offer-row' + (added ? ' added' : '') + (anchor ? ' is-anchor' : '') + '" data-slug="' + esc(slug) + '">' +
             '<span class="co-offer-thumb" style="background-image:url(\'' + img + '\')"></span>' +
             '<div class="co-offer-info"><div class="co-offer-name">' + esc(name) + '</div>' +
             '<div class="co-offer-price">' + priceHtml + '</div></div>' +
@@ -7543,20 +7559,21 @@
             }
             var added2 = cart.some(function (c) { return c.id === x.id || c.id === x.id + '--crosssell'; });
             var priceHtml2;
+            var opct = dealPctOf(x);
             if (useRobux) {
               var orb = catalogRobuxPrice(x.id, 'standard');
               if (orb == null) orb = Math.round(x.list * rate);
-              var odeal = x.deal < x.list - 0.005 ? Math.round(orb * (1 - Math.round((1 - x.deal / x.list) * 100) / 100)) : orb;
+              var odeal = x.deal < x.list - 0.005 ? Math.round(orb * (1 - opct / 100)) : orb;
               priceHtml2 = odeal < orb
-                ? '<span class="co-offer-was">R$ ' + Math.round(orb).toLocaleString('en-US') + '</span>R$ ' + odeal.toLocaleString('en-US') + '<span class="co-offer-off">10% off</span>'
+                ? '<span class="co-offer-was">R$ ' + Math.round(orb).toLocaleString('en-US') + '</span>R$ ' + odeal.toLocaleString('en-US') + '<span class="co-offer-off">' + opct + '% off</span>'
                 : 'R$ ' + Math.round(orb).toLocaleString('en-US');
             } else if (x.deal < x.list - 0.005) {
               priceHtml2 = '<span class="co-offer-was">' + fiatMoney(x.list) + '</span>' + fiatMoney(x.deal) +
-                '<span class="co-offer-off">10% off</span>';
+                '<span class="co-offer-off">' + opct + '% off</span>';
             } else {
               priceHtml2 = fiatMoney(x.deal);
             }
-            return offerRow(x.id, x.image, x.title, priceHtml2, added2);
+            return offerRow(x.id, x.image, x.title, priceHtml2, added2, x.anchor && x.deal < x.list - 0.005);
           }).join('');
           listEl.innerHTML = rows || '<p class="co-offer-empty">You’re all set - nothing to add here.</p>';
 
