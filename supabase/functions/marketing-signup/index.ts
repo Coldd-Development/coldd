@@ -224,6 +224,14 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, code: existing.discount_code, alreadySubscribed: true });
     }
 
+    // One welcome code per inbox (tamper audit 2026-12-20): Gmail dots, +tags
+    // and googlemail.com reach the same mailbox, and each alias used to prove
+    // itself and get its own code. Asked only after ownership is proven, so
+    // nobody learns from this whether another address is on the list.
+    const { data: aliasClaimed, error: aliasErr } = await admin.rpc("welcome_code_alias_claimed", { p_email: email });
+    if (aliasErr) return json({ ok: false, error: "Could not generate a code right now. Please try again." }, 500);
+    if (aliasClaimed === true) return json({ ok: false, error: "This inbox already has a welcome code. Check your email for it." });
+
     const code = await mintOneTimeCoupon(admin, { prefix: "WELCOME", pct: DISCOUNT_PCT, expiresInDays: CODE_VALID_DAYS });
     if (!code) return json({ ok: false, error: "Could not generate a code right now. Please try again." }, 500);
 

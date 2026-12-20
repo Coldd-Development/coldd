@@ -114,6 +114,28 @@ async function eligibleProfile(admin: any, userId: string): Promise<{ email: str
   return { email: data.email, email_unsub_token: data.email_unsub_token, hasMarketingOptIn: !!data.notification_prefs?.promotions };
 }
 
+// One CART code per shopper per CART_CODE_DAYS (tamper audit 2026-12-20).
+// Emptying the cart deletes its snapshot and the code kept on it, so every
+// new cart used to earn a new 10-15% code. cart_discount_grants remembers
+// the last one: inside the window a repeat cart gets that same code while it
+// is still usable, else no code.
+const CART_CODE_DAYS = 30;
+// deno-lint-ignore no-explicit-any
+async function cartCodeFor(admin: any, userId: string, pct: number): Promise<string | null> {
+  const { data: grant } = await admin.from("cart_discount_grants").select("code, granted_at").eq("user_id", userId).maybeSingle();
+  if (grant && Date.now() - new Date(grant.granted_at).getTime() < CART_CODE_DAYS * 86_400_000) {
+    const { data: c } = await admin.from("coupons").select("active, expires_at, usage_limit, usage_count").eq("code", grant.code).maybeSingle();
+    const usable = !!c && c.active && (!c.expires_at || new Date(c.expires_at).getTime() > Date.now()) && (c.usage_limit == null || Number(c.usage_count) < Number(c.usage_limit));
+    return usable ? grant.code : null;
+  }
+  const code = await mintOneTimeCoupon(admin, { prefix: "CART", pct, expiresInDays: 7 });
+  if (code) {
+    const { error } = await admin.from("cart_discount_grants").upsert({ user_id: userId, code, granted_at: new Date().toISOString() });
+    if (error) console.error("[cron-lifecycle-emails] cart grant not saved:", error.message);
+  }
+  return code;
+}
+
 // deno-lint-ignore no-explicit-any
 async function runAbandonedCart(admin: any, configs: Map<string, Config>, supabaseUrl: string) {
   const steps = [1, 2, 3].map((n) => configs.get(`abandoned_cart_${n}`)).filter(Boolean) as Config[];
@@ -151,7 +173,7 @@ async function runAbandonedCart(admin: any, configs: Map<string, Config>, supaba
     let discountCode: string | null = cart.discount_code || null;
     const updatePayload: Record<string, unknown> = { abandoned_step_sent: nextStepNum };
     if (nextStepNum >= 2 && prof.hasMarketingOptIn && !discountCode) {
-      discountCode = await mintOneTimeCoupon(admin, { prefix: "CART", pct: nextStepNum === 2 ? 10 : 15, expiresInDays: 7 });
+      discountCode = await cartCodeFor(admin, cart.user_id, nextStepNum === 2 ? 10 : 15);
       if (discountCode) updatePayload.discount_code = discountCode;
     }
 
@@ -269,6 +291,7 @@ async function runReengagement(admin: any, config: Config | undefined, supabaseU
 // marketing consent, no exceptions, rather than just being opt-out.
 const WISHLIST_ITEM_PCT = 12;
 const WISHLIST_BUNDLE_PCT = 8;
+const WISHLIST_REPEAT_DAYS = 90;
 
 // deno-lint-ignore no-explicit-any
 async function runWishlistReminder(admin: any, config: Config | undefined, supabaseUrl: string) {
@@ -277,7 +300,7 @@ async function runWishlistReminder(admin: any, config: Config | undefined, supab
   const cutoff = new Date(Date.now() - config.delay_hours * 3_600_000).toISOString();
   const { data: rows } = await admin
     .from("wishlist_items")
-    .select("user_id, product_id, created_at, products(slug, title, price_usd, image)")
+    .select("user_id, product_id, created_at, products(slug, title, price_usd, image, is_active, product_legal(disallow_sales))")
     .is("reminder_sent_at", null)
     .lt("created_at", cutoff)
     .limit(MAX_PER_AUTOMATION * 4); // over-fetch: several rows can belong to one user
@@ -317,7 +340,17 @@ async function runWishlistReminder(admin: any, config: Config | undefined, supab
       .in("product_id", productIds);
     // deno-lint-ignore no-explicit-any
     const ownedIds = new Set((owned || []).map((o: any) => o.product_id));
-    const stillWanted = userRows.filter((r) => !ownedIds.has(r.product_id));
+    // Never the same product twice in WISHLIST_REPEAT_DAYS, and never an
+    // inactive or disallow_sales product (tamper audit 2026-12-20: re-adding
+    // a wishlist row used to earn a new deal every time).
+    const { data: recentDeals } = await admin.from("bundle_deals").select("slugs")
+      .eq("source", "wishlist_reminder").eq("user_id", userId)
+      .gte("created_at", new Date(Date.now() - WISHLIST_REPEAT_DAYS * 86_400_000).toISOString());
+    // deno-lint-ignore no-explicit-any
+    const offered = new Set<string>((recentDeals || []).flatMap((d: any) => Array.isArray(d.slugs) ? d.slugs : []));
+    // deno-lint-ignore no-explicit-any
+    const legalOf = (r: any) => Array.isArray(r.products.product_legal) ? r.products.product_legal[0] : r.products.product_legal;
+    const stillWanted = userRows.filter((r) => !ownedIds.has(r.product_id) && r.products.is_active && !legalOf(r)?.disallow_sales && !offered.has(r.products.slug));
 
     if (!stillWanted.length) {
       await admin.from("wishlist_items").update({ reminder_sent_at: new Date().toISOString() }).eq("user_id", userId).in("product_id", productIds);
