@@ -186,6 +186,66 @@ function gate_lock_pages(string $root, bool $lock, bool $renew = false): array {
     return ['seen' => $seen, 'changed' => $changed];
 }
 
+// The rewrite check through Apache: straight to this server's own Apache listener, then
+// through Cloudflare. Either answering {"rewrite":true} means .htaccess parses and routes.
+function gate_rewrite_ok(): bool {
+    if (!function_exists('curl_init')) return false;
+    $urls = [];
+    $ip = (string)($_SERVER['SERVER_ADDR'] ?? '');
+    $port = (int)($_SERVER['SERVER_PORT'] ?? 0);
+    if ($ip !== '' && $port > 0) {
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $urls[] = [($https ? 'https' : 'http') . '://' . (strpos($ip, ':') !== false ? '[' . $ip . ']' : $ip) . ':' . $port . '/gate-probe-check', false];
+    }
+    $urls[] = ['https://coldd.dev/gate-probe-check?t=' . bin2hex(random_bytes(4)), true];
+    foreach ($urls as [$u, $verify]) {
+        $ch = curl_init($u);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 5,
+            CURLOPT_HTTPHEADER => ['Host: coldd.dev', 'Cache-Control: no-cache'],
+            CURLOPT_SSL_VERIFYPEER => $verify,
+            CURLOPT_SSL_VERIFYHOST => $verify ? 2 : 0,
+        ]);
+        $out = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        $j = ($code === 200 && is_string($out)) ? json_decode($out, true) : null;
+        if (is_array($j) && ($j['rewrite'] ?? false) === true) return true;
+    }
+    return false;
+}
+
+// Keeps the server .htaccess equal to GATE_HTACCESS, so a pushed rule change goes live on
+// its own within a minute (the deploy never copies dotfiles). After writing, the rewrite
+// check must pass; if it does not, the previous file goes straight back and this version
+// is not tried again for an hour.
+function gate_sync_htaccess(string $root): void {
+    $ht = $root . '/.htaccess';
+    $before = is_file($ht) ? (string)@file_get_contents($ht) : null;
+    if ($before === GATE_HTACCESS) return;
+    $d = gate_dir();
+    $bad = $d !== '' ? $d . '/coldd-htaccess-bad.json' : '';
+    $sum = md5(GATE_HTACCESS);
+    if ($bad !== '') {
+        $j = json_decode((string)@file_get_contents($bad), true);
+        if (is_array($j) && ($j['sum'] ?? '') === $sum && time() - (int)($j['at'] ?? 0) < 3600) return;
+    }
+    $put = function (string $text) use ($ht): bool {
+        $tmp = $ht . '.' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmp, $text) === false) return false;
+        @chmod($tmp, 0644);
+        if (@rename($tmp, $ht)) return true;
+        @unlink($tmp);
+        return false;
+    };
+    if (!$put(GATE_HTACCESS)) return;
+    if (gate_rewrite_ok()) return;
+    if ($before === null) @unlink($ht); else $put($before);
+    if ($bad !== '') @file_put_contents($bad, json_encode(['sum' => $sum, 'at' => time()]));
+}
+
 if (isset($_GET['probe'])) {
     if ($_GET['probe'] === '2') gate_json(200, ['rewrite' => true]);
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') gate_json(405, ['ok' => false]);
@@ -358,8 +418,9 @@ if (preg_match('#^/admin(/|$)#', $path)) {
 
 $mode = gate_mode();
 
-// After the response is sent: keep the page locks in step with the mode (deploys add
-// fresh readable copies; reopening the site unlocks them). At most once a minute.
+// After the response is sent: keep .htaccess and the page locks in step with the code and
+// the mode (deploys add fresh readable copies; reopening the site unlocks them). At most
+// once a minute.
 register_shutdown_function(function () use ($root, $mode): void {
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     $d = gate_dir();
@@ -371,6 +432,7 @@ register_shutdown_function(function () use ($root, $mode): void {
     $h = @fopen($d . '/coldd-gate-lock.lock', 'c');
     if ($h === false || !flock($h, LOCK_EX | LOCK_NB)) return;
     @file_put_contents($stamp, json_encode(['mode' => $mode, 'at' => time()]));
+    gate_sync_htaccess((string)$root);
     gate_lock_pages($root, $mode === 'maintenance');
     flock($h, LOCK_UN);
     fclose($h);
