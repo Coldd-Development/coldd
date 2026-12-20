@@ -24,9 +24,10 @@ export const RESELL_MULT = 3; // must match app.js's RESELL_MULT and create-chec
 
 const CROSS_SELL_POOL = 16;
 const CROSS_SELL_MAX = 4;
-export const CROSS_SELL_PCT = 10; // must match app.js's checkout cross-sell offer text
+export const CROSS_SELL_PCT = 10; // must match get_checkout_offers' 0.90 deal price
+export const CROSS_SELL_ANCHOR_PCT = 30; // must match get_checkout_offers' 0.70 anchor price
 
-export type CartItem = { slug: string; qty: number; licence?: string; crossSell?: boolean };
+export type CartItem = { slug: string; qty: number; licence?: string; crossSell?: boolean; addonOnly?: boolean };
 
 export type PricedLine = {
   slug: string;
@@ -109,15 +110,24 @@ export async function priceItems(
   // offer next to the full-price lines in this cart (top CROSS_SELL_POOL picks, the
   // client sees 4 of them), and for at most CROSS_SELL_MAX lines. The crossSell flag
   // comes from the browser, so on its own it could take 10% off any product.
+  // The price anchor (one bigger CROSS_SELL_ANCHOR_PCT deal) is named by
+  // get_checkout_offers, never by the browser: ranked without session interest
+  // and with the buyer's own user id, exactly as the checkout page asked for it,
+  // so the page and this function agree on which product it is.
   const crossSellOk = new Set<string>();
+  let crossSellAnchor: string | null = null;
   if (items.some((i) => i.crossSell)) {
-    const anchors = Array.from(new Set(items.filter((i) => !i.crossSell).map((i) => String(i.slug || "")).filter(Boolean)));
+    const anchors = Array.from(new Set(items.filter((i) => !i.crossSell && !i.addonOnly).map((i) => String(i.slug || "")).filter(Boolean)));
     if (anchors.length) {
-      const { data: picks } = await admin.rpc("get_checkout_cross_sell", { p_slugs: anchors, p_limit: CROSS_SELL_POOL, p_interest: {}, p_user_id: null });
-      for (const r of (picks ?? []) as { product_slug: string }[]) crossSellOk.add(String(r.product_slug));
+      const { data: picks } = await admin.rpc("get_checkout_offers", { p_slugs: anchors, p_limit: CROSS_SELL_POOL, p_interest: {}, p_user_id: opts?.userId ?? null });
+      for (const r of (picks ?? []) as { product_slug: string; is_anchor?: boolean }[]) {
+        crossSellOk.add(String(r.product_slug));
+        if (r.is_anchor) crossSellAnchor = String(r.product_slug);
+      }
     }
   }
   let crossSellLeft = CROSS_SELL_MAX;
+  const crossSellUsed = new Set<string>();
 
   // Curated bundles (admin Sales & Discounts > Bundles) apply by themselves:
   // when EVERY product in a live bundle is in the cart, each of its products
@@ -179,12 +189,16 @@ export async function priceItems(
     // cap), and disallow_sales means no discount at all (the item can
     // still be added, just at full price).
     let unitPrice = baseUnitPrice;
-    let isCrossSellDeal = false;
-    if (raw.crossSell && !disallowSales && crossSellOk.has(slug) && crossSellLeft > 0) {
+    // Only a standard licence takes it (the page never offers a discounted
+    // resell licence), and each product at most once per order.
+    let crossSellPct = 0;
+    if (raw.crossSell && licence === "standard" && !disallowSales && crossSellOk.has(slug) && !crossSellUsed.has(slug) && crossSellLeft > 0) {
       crossSellLeft--;
-      const discounted = Math.round(baseUnitPrice * (1 - CROSS_SELL_PCT / 100) * 100) / 100;
+      crossSellUsed.add(slug);
+      const pct = slug === crossSellAnchor ? CROSS_SELL_ANCHOR_PCT : CROSS_SELL_PCT;
+      const discounted = Math.round(baseUnitPrice * (1 - pct / 100) * 100) / 100;
       const floored = floorUsd > 0 ? Math.max(discounted, floorUsd) : discounted;
-      if (floored < baseUnitPrice) { unitPrice = floored; isCrossSellDeal = true; }
+      if (floored < baseUnitPrice) { unitPrice = floored; crossSellPct = Math.max(1, Math.round((1 - floored / baseUnitPrice) * 100)); }
     }
     let bundlePctApplied = 0;
     let bundleFromCurated = false;
@@ -202,7 +216,7 @@ export async function priceItems(
     lines.push({
       slug,
       title: product.title + (licence === "resell" ? " (Resell licence)" : "")
-        + (isCrossSellDeal ? ` (${CROSS_SELL_PCT}% off)` : "")
+        + (crossSellPct ? ` (${crossSellPct}% off)` : "")
         + (bundlePctApplied ? (bundleFromCurated ? ` (Bundle ${bundlePctApplied}% off)` : ` (${bundlePctApplied}% off)`) : ""),
       unitPrice,
       qty,
@@ -217,7 +231,7 @@ export async function priceItems(
       floorUsd,
       baseUnitPrice,
       bundlePct: bundlePctApplied,
-      dealPct: bundlePctApplied || (isCrossSellDeal ? CROSS_SELL_PCT : 0),
+      dealPct: bundlePctApplied || crossSellPct,
     });
   }
 
