@@ -178,9 +178,36 @@
           var txt = 'R$ ' + Math.round(rbx).toLocaleString('en-US');
           if (price.textContent !== txt) price.textContent = txt;
         }
-        var hide = rbx != null ? 'none' : '';
-        card.querySelectorAll('.p-was, .p-off').forEach(function (el) { if (el.style.display !== hide) el.style.display = hide; });
+        var rwas = rbx != null && p.robuxWas > rbx ? p.robuxWas : null;
+        var rpct = rwas != null ? Math.round((1 - rbx / rwas) * 100) : 0;
+        var upct = p && p.was > p.priceNum ? Math.round((1 - p.priceNum / p.was) * 100) : 0;
+        card.querySelectorAll('.p-was, .p-off').forEach(function (el) {
+          var isWas = el.classList.contains('p-was');
+          var hide = rbx == null || (rwas != null && (isWas || rpct === upct)) ? '' : 'none';
+          if (el.style.display !== hide) el.style.display = hide;
+          if (!isWas || rwas == null) return;
+          if (el.getAttribute('data-usd') == null && p.was > 0) el.setAttribute('data-usd', p.was);
+          var t = 'R$ ' + Math.round(rwas).toLocaleString('en-US');
+          if (el.textContent !== t) el.textContent = t;
+        });
       }
+      window.__rbxPct = function (i) {
+        if (!i) return 0;
+        if (i.bundlePct > 0) return i.bundlePct;
+        var id = String(i.id || '');
+        if (i.licence === 'resell' || /--resell$/.test(id) || i.addonOnly) return 0;
+        var slug = String(i.crossSellSlug || id).replace(/--(bundle|crosssell|addons)$/, '');
+        var p = (window.__CATALOG || []).filter(function (c) { return c.id === slug; })[0];
+        var price = Number(i.price) || 0;
+        if (!p || !(p.priceNum > 0) || !(price > 0) || !(price < p.priceNum - 0.005)) return 0;
+        return Math.round((1 - price / p.priceNum) * 100);
+      };
+      window.__rbxWas = function (id, licence) {
+        var raw = String(id || '');
+        if (licence === 'resell' || /--resell$/.test(raw)) return null;
+        var p = (window.__CATALOG || []).filter(function (c) { return c.id === raw.replace(/--(bundle|crosssell)$/, ''); })[0];
+        return p && !p.robuxDisabled && p.robuxWas > 0 ? p.robuxWas : null;
+      };
       window.__syncRobuxCards = function (root) {
         var robux = !!(window.__currencyMode && window.__currencyMode() === 'robux');
         var byId = {};
@@ -2850,7 +2877,7 @@
       var ROBUX_PER_USD_FALLBACK = 80;
       function catalogRobuxPrice(id, licence, bundlePct) {
         var raw = String(id);
-        var baseId = raw.replace(/--resell$/, '').replace(/--bundle$/, '');
+        var baseId = raw.replace(/--(resell|bundle|crosssell)$/, '');
         var isResell = licence === 'resell' || /--resell$/.test(raw);
         var p = (window.__CATALOG || []).filter(function (c) { return c.id === baseId; })[0];
         if (!p) return null;
@@ -2866,7 +2893,7 @@
         if ((Number(item.price) || 0) <= 0) return 'Free';
         var robuxMode = window.__currencyMode && window.__currencyMode() === 'robux';
         if (robuxMode) {
-          var rbx = catalogRobuxPrice(item.id, item.licence, item.bundlePct);
+          var rbx = catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item));
           if (rbx != null) return 'R$ ' + Math.round(rbx).toLocaleString('en-US');
         }
         if (window.__robuxOff && window.__robuxOff(item.id) && window.__fiat) return window.__fiat(item.price);
@@ -2877,7 +2904,7 @@
         var robuxMode = window.__currencyMode && window.__currencyMode() === 'robux';
         var txt;
         if (robuxMode) {
-          var rbxNow = catalogRobuxPrice(item.id, item.licence, item.bundlePct), rbxWas = catalogRobuxPrice(item.id, item.licence);
+          var rbxNow = catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item)), rbxWas = window.__rbxWas(item.id, item.licence) || catalogRobuxPrice(item.id, item.licence);
           if (rbxNow == null || rbxWas == null || rbxWas <= rbxNow) return '';
           txt = 'R$ ' + Math.round(rbxWas).toLocaleString('en-US');
         } else {
@@ -2887,7 +2914,7 @@
       }
       function lineRobux(i) {
         if (i.addonOnly) return 0;
-        var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
+        var rbx = catalogRobuxPrice(i.id, i.licence, window.__rbxPct(i));
         return rbx != null ? rbx : Math.round((Number(i.price) || 0) * ROBUX_PER_USD_FALLBACK);
       }
       function stampRobux(list) {
@@ -2925,7 +2952,7 @@
       function orderRobuxTotal() {
         var rbxSub = 0, sub = subtotal(), saleUsd = saleOffUsd();
         cart.forEach(function (i) {
-          var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
+          var rbx = catalogRobuxPrice(i.id, i.licence, window.__rbxPct(i));
           if (rbx == null) rbx = Math.round(i.price * ROBUX_PER_USD_FALLBACK);
           rbxSub += rbx * i.qty;
         });
@@ -2993,7 +3020,7 @@
       function robuxSubtotalWithFallback() {
         var total = 0;
         cart.forEach(function (i) {
-          var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
+          var rbx = catalogRobuxPrice(i.id, i.licence, window.__rbxPct(i));
           if (rbx == null) rbx = Math.round(i.price * ROBUX_PER_USD_FALLBACK);
           total += rbx * i.qty;
         });
@@ -3602,7 +3629,8 @@
           var rbxOverride = isResell ? (cur.resellRobuxPrice > 0 ? cur.resellRobuxPrice : 0) : (cur.robuxPrice > 0 ? cur.robuxPrice : 0);
           if (pdPriceRbx) {
             var rbxTx = String(rbxOverride > 0 ? robuxRaw(rbxOverride) : robux(base)).replace(/^R\$\s*/, '');
-            pdPriceRbx.innerHTML = 'or ' + RBX_ICON + ' ' + esc(rbxTx) + ' with Robux';
+            var rbxWasTx = !isResell && rbxOverride > 0 && cur.robuxWas > rbxOverride ? String(robuxRaw(cur.robuxWas)).replace(/^R\$\s*/, '') : '';
+            pdPriceRbx.innerHTML = 'or ' + RBX_ICON + ' ' + (rbxWasTx ? '<s style="color:var(--fg-3);font-weight:500;">' + esc(rbxWasTx) + '</s> ' : '') + esc(rbxTx) + ' with Robux';
             pdPriceRbx.hidden = isFree || isResell || !!cur.robuxDisabled;
           }
           if (pdPriceNote) pdPriceNote.hidden = isFree || isResell || !!cur.robuxDisabled;
@@ -3918,6 +3946,7 @@
           cur = { id: p.id, title: p.title, image: p.image, tag: p.cat, priceNum: p.priceNum, was: p.was || 0,
                   price: p.priceNum, licence: 'standard', resell: p.resell, platform: p.platform,
                   robuxPrice: p.robuxPrice != null ? p.robuxPrice : null,
+                  robuxWas: p.robuxWas || null,
                   robuxDisabled: !!p.robuxDisabled,
                   resellPrice: p.resellPrice != null ? p.resellPrice : null,
                   resellRobuxPrice: p.resellRobuxPrice != null ? p.resellRobuxPrice : null };
@@ -4603,7 +4632,8 @@
           if (inDeal) {
             var pct = allDealItemsWished ? (bundle.itemPct + bundle.bundlePct) : bundle.itemPct;
             var discounted = Math.round(p.priceNum * (1 - pct / 100) * 100) / 100;
-            priceHtml = '<span class="dp-was">' + wishPriceText(p) + '</span>' + ((p.robuxDisabled && window.__fiat) ? window.__fiat(discounted) : (window.__money ? window.__money(discounted) : ('$' + discounted)));
+            var wishRbx = window.__currencyMode && window.__currencyMode() === 'robux' && !p.robuxDisabled && p.robuxPrice > 0;
+            priceHtml = '<span class="dp-was">' + wishPriceText(p) + '</span>' + (wishRbx ? 'R$ ' + Math.round(p.robuxPrice * (1 - pct / 100)).toLocaleString('en-US') : (p.robuxDisabled && window.__fiat) ? window.__fiat(discounted) : (window.__money ? window.__money(discounted) : ('$' + discounted)));
           }
           return '<div class="dash-prod' + (inDeal ? ' dp-in-deal' : '') + '" data-id="' + esc(p.id) + '">' +
             '<div class="dp-thumb" style="background-image:url(\'' + p.image + '\')">' +
@@ -6013,7 +6043,7 @@
       var ROBUX_PER_USD_FALLBACK = 80;
       function catalogRobuxPrice(id, licence, bundlePct) {
         var raw = String(id);
-        var baseId = raw.replace(/--resell$/, '').replace(/--bundle$/, '');
+        var baseId = raw.replace(/--(resell|bundle|crosssell)$/, '');
         var isResell = licence === 'resell' || /--resell$/.test(raw);
         var p = (window.__CATALOG || []).filter(function (c) { return c.id === baseId; })[0];
         if (!p) return null;
@@ -6027,7 +6057,7 @@
       }
       function lineMoney(item) {
         if (robuxView() && !(window.__robuxOff && window.__robuxOff(item.id))) {
-          var rbx = catalogRobuxPrice(item.id, item.licence, item.bundlePct);
+          var rbx = catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item));
           if (rbx != null) return 'R$ ' + Math.round(rbx * item.qty).toLocaleString('en-US');
         }
         return fiatMoney(item.price * item.qty);
@@ -6035,7 +6065,7 @@
       function lineSaving(item) {
         if (!item.was || item.addonOnly) return 0;
         if (robuxView() && !(window.__robuxOff && window.__robuxOff(item.id))) {
-          var now = catalogRobuxPrice(item.id, item.licence, item.bundlePct), was = catalogRobuxPrice(item.id, item.licence);
+          var now = catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item)), was = window.__rbxWas(item.id, item.licence) || catalogRobuxPrice(item.id, item.licence);
           return now != null && was != null ? Math.max(0, Math.round((was - now) * item.qty)) : 0;
         }
         return Math.max(0, Math.round((item.was - item.price) * item.qty * 100) / 100);
@@ -6044,14 +6074,14 @@
         var s = lineSaving(item);
         if (!(s > 0)) return '';
         var txt = robuxView() && !(window.__robuxOff && window.__robuxOff(item.id))
-          ? 'R$ ' + Math.round(catalogRobuxPrice(item.id, item.licence) * item.qty).toLocaleString('en-US')
+          ? 'R$ ' + Math.round((window.__rbxWas(item.id, item.licence) || catalogRobuxPrice(item.id, item.licence)) * item.qty).toLocaleString('en-US')
           : fiatMoney(item.was * item.qty);
         return '<s class="co-item-was">' + txt + '</s>';
       }
       function robuxSubtotalRaw() {
         var total = 0;
         cart.forEach(function (i) {
-          var rbx = catalogRobuxPrice(i.id, i.licence, i.bundlePct);
+          var rbx = catalogRobuxPrice(i.id, i.licence, window.__rbxPct(i));
           if (rbx == null) rbx = Math.round(i.price * ROBUX_PER_USD_FALLBACK);
           total += rbx * i.qty;
         });
@@ -6487,7 +6517,11 @@
         var priceHtml;
         if (rbx) {
           var realRbx = catalogRobuxPrice(x.id, x.resell ? 'resell' : 'standard');
-          priceHtml = 'R$ ' + Math.round(realRbx != null ? realRbx : x.list * ROBUX_PER_USD_FALLBACK).toLocaleString('en-US');
+          if (realRbx == null) realRbx = Math.round(x.list * ROBUX_PER_USD_FALLBACK);
+          var dealRbx = !x.resell && x.deal < x.list - 0.005 ? Math.round(realRbx * (1 - Math.round((1 - x.deal / x.list) * 100) / 100)) : realRbx;
+          priceHtml = dealRbx < realRbx
+            ? '<span class="co-cross-was">R$ ' + Math.round(realRbx).toLocaleString('en-US') + '</span>R$ ' + dealRbx.toLocaleString('en-US') + '<span class="co-cross-off">10% off</span>'
+            : 'R$ ' + Math.round(realRbx).toLocaleString('en-US');
         } else if (discounted) {
           priceHtml = '<span class="co-cross-was">' + fiatMoney(x.list) + '</span>' + fiatMoney(x.deal) +
             '<span class="co-cross-off">10% off</span>';
@@ -7026,6 +7060,7 @@
           var robuxRefAttr = window.coldAuth.getReferralAttribution();
           if (robuxRefAttr) { robuxOrderBody.refCode = robuxRefAttr.code; robuxOrderBody.refSlug = robuxRefAttr.slug; }
           if (appliedCoupon) robuxOrderBody.couponCode = appliedCoupon.code;
+          try { var robuxDealToken = localStorage.getItem('coldd_bundle_token'); if (robuxDealToken) robuxOrderBody.bundleToken = robuxDealToken; } catch (e) {}
           if (giftToggle && giftToggle.checked && giftRecipientUserId) robuxOrderBody.giftRecipientUserId = giftRecipientUserId;
           if (coMktToggle && coMktToggle.checked) robuxOrderBody.marketingOptIn = true;
           window.coldAuth.invokeFn('create-robux-order', robuxOrderBody).then(function (data) {
@@ -7184,7 +7219,12 @@
             var added2 = cart.some(function (c) { return c.id === x.id || c.id === x.id + '--crosssell'; });
             var priceHtml2;
             if (useRobux) {
-              priceHtml2 = 'R$ ' + Math.round(x.list * rate).toLocaleString('en-US');
+              var orb = catalogRobuxPrice(x.id, 'standard');
+              if (orb == null) orb = Math.round(x.list * rate);
+              var odeal = x.deal < x.list - 0.005 ? Math.round(orb * (1 - Math.round((1 - x.deal / x.list) * 100) / 100)) : orb;
+              priceHtml2 = odeal < orb
+                ? '<span class="co-offer-was">R$ ' + Math.round(orb).toLocaleString('en-US') + '</span>R$ ' + odeal.toLocaleString('en-US') + '<span class="co-offer-off">10% off</span>'
+                : 'R$ ' + Math.round(orb).toLocaleString('en-US');
             } else if (x.deal < x.list - 0.005) {
               priceHtml2 = '<span class="co-offer-was">' + fiatMoney(x.list) + '</span>' + fiatMoney(x.deal) +
                 '<span class="co-offer-off">10% off</span>';

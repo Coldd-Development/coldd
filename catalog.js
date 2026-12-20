@@ -537,6 +537,15 @@
     return '$' + (n % 1 === 0 ? n : n.toFixed(2));
   }
 
+  function robuxSaleOf(row) {
+    var r = Number(row.robux_price) || 0, u = Number(row.price_usd) || 0, w = Number(row.was_price) || 0;
+    if (row.robux_disabled || !(r > 0) || !(u > 0) || !(w > u)) return null;
+    var pct = Math.round((1 - u / w) * 100);
+    if (!(pct > 0)) return null;
+    var s = Math.max(1, Math.round(r * (100 - pct) / 100));
+    return s < r ? s : null;
+  }
+
   function toCard(row) {
     var priceNum = Number(row.price_usd) || 0;
     return {
@@ -560,7 +569,8 @@
       platform: row.platform,
       page: (row.page === '/assets' || row.page === 'assets.html') ? '/shop' : row.page,
       createdAt: row.created_at || null,
-      robuxPrice: row.robux_price != null ? Number(row.robux_price) : null,
+      robuxPrice: robuxSaleOf(row) || (row.robux_price != null ? Number(row.robux_price) : null),
+      robuxWas: robuxSaleOf(row) ? Number(row.robux_price) : null,
       robuxDisabled: !!row.robux_disabled,
       resellPrice: row.resell_price_usd != null ? Number(row.resell_price_usd) : null,
       resellRobuxPrice: row.resell_robux_price != null ? Number(row.resell_robux_price) : null,
