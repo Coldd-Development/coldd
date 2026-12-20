@@ -12,7 +12,12 @@
       thumb_down: 'M240-840h440v520L400-40l-50-50q-7-7-11.5-19t-4.5-23v-14l44-174H120q-32 0-56-24t-24-56v-80q0-7 2-15t4-15l120-282q9-20 30-34t44-14Zm360 80H240L120-480v80h360l-54 220 174-174v-406Zm0 406v-406 406Zm80 34v-80h120v-360H680v-80h200v520H680Z',
       visibility: 'M607.5-372.5Q660-425 660-500t-52.5-127.5Q555-680 480-680t-127.5 52.5Q300-575 300-500t52.5 127.5Q405-320 480-320t127.5-52.5Zm-204-51Q372-455 372-500t31.5-76.5Q435-608 480-608t76.5 31.5Q588-545 588-500t-31.5 76.5Q525-392 480-392t-76.5-31.5ZM214-281.5Q94-363 40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200q-146 0-266-81.5ZM480-500Zm207.5 160.5Q782-399 832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280q113 0 207.5-59.5Z',
       download: 'M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z',
-      reviews: 'm363-390 117-71 117 71-31-133 104-90-137-11-53-126-53 126-137 11 104 90-31 133ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z'
+      reviews: 'm363-390 117-71 117 71-31-133 104-90-137-11-53-126-53 126-137 11 104 90-31 133ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z',
+      more_horiz: 'M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z',
+      expand_more: 'M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z',
+      extension: 'M356-120H180q-24 0-42-18t-18-42v-176q44-5 75.5-34.5T227-463q0-43-31.5-72.5T120-570v-176q0-24 18-42t42-18h177q11-40 39.5-67t68.5-27q40 0 68.5 27t39.5 67h173q24 0 42 18t18 42v173q40 11 65.5 41.5T897-461q0 40-25.5 67T806-356v176q0 24-18 42t-42 18H570q-5-48-35.5-77.5T463-227q-41 0-71.5 29.5T356-120Zm-176-60h130q25-61 69.89-84t83-23Q501-287 546-264t70 84h130v-235h45q20 0 33-13t13-33q0-20-13-33t-33-13h-45v-239H511v-48q0-20-13-33t-33-13q-20 0-33 13t-13 33v48H180v130q48.15 17.82 77.58 59.69Q287-514.45 287-462.78 287-412 257.5-370T180-310v130Zm285-281Z',
+      receipt_long: 'M222-80q-43.75 0-74.37-30.63Q117-141.25 117-185v-125h127v-570l59.8 60 59.8-60 59.8 60 59.8-60 59.8 60 60-60 60 60 60-60 60 60 60-60v695q0 43.75-30.62 74.37Q781.75-80 738-80H222Zm516-60q20 0 32.5-12.5T783-185v-595H304v470h389v125q0 20 12.5 32.5T738-140ZM357-622v-60h240v60H357Zm0 134v-60h240v60H357Zm333-134q-12 0-21-9t-9-21q0-12 9-21t21-9q12 0 21 9t9 21q0 12-9 21t-21 9Zm0 129q-12 0-21-9t-9-21q0-12 9-21t21-9q12 0 21 9t9 21q0 12-9 21t-21 9ZM221-140h412v-110H177v65q0 20 12.65 32.5T221-140Zm-44 0v-110 110Z',
+      close: 'm256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z'
     };
     window.msym = function (name, size) {
       var d = window.MSYM[name];
@@ -4502,10 +4507,22 @@
       }
 
       var panels = dash.querySelectorAll('.dash-panel');
-      var navlinks = dash.querySelectorAll('.dash-nav a, [data-panel]');
-      function showPanel(name) {
+      function showPanel(name, keepUrl) {
+        if (!dash.querySelector('#panel-' + name)) name = 'owned';
         panels.forEach(function (p) { p.hidden = (p.id !== 'panel-' + name); });
-        dash.querySelectorAll('.dash-nav a').forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-panel') === name); });
+        dash.querySelectorAll('.tc-tabs a').forEach(function (a) {
+          var on = a.getAttribute('data-panel') === name;
+          a.classList.toggle('on', on);
+          if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        });
+        if (!keepUrl && window.history && history.replaceState) {
+          try {
+            var qs = new URLSearchParams(location.search);
+            if (name === 'owned') qs.delete('panel'); else qs.set('panel', name);
+            var s = qs.toString();
+            history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash);
+          } catch (e) {}
+        }
         if (name === 'wishlist' && typeof renderWishlist === 'function') renderWishlist();
         if (name === 'account' && typeof loadSecurity === 'function') loadSecurity();
         if (name === 'account' && typeof window.__initSellerProfile === 'function') window.__initSellerProfile();
@@ -4513,11 +4530,14 @@
       }
       dash.addEventListener('click', function (e) {
         var a = e.target.closest('[data-panel]');
-        if (a) { e.preventDefault(); showPanel(a.getAttribute('data-panel')); }
+        if (!a) return;
+        if (a.tagName === 'A' && (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) return;
+        e.preventDefault();
+        showPanel(a.getAttribute('data-panel'));
       });
 
       var initialPanel = new URLSearchParams(location.search).get('panel');
-      if (initialPanel && /^[a-z][a-z0-9_-]*$/i.test(initialPanel) && dash.querySelector('#panel-' + initialPanel)) showPanel(initialPanel);
+      if (initialPanel && /^[a-z][a-z0-9_-]*$/i.test(initialPanel)) showPanel(initialPanel, !!dash.querySelector('#panel-' + initialPanel));
 
       var WISH_KEY = 'coldd_wish_v1';
       function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -4605,13 +4625,13 @@
             var wishRbx = window.__currencyMode && window.__currencyMode() === 'robux' && !p.robuxDisabled && p.robuxPrice > 0;
             priceHtml = '<span class="dp-was">' + wishPriceText(p) + '</span>' + (wishRbx ? 'R$ ' + Math.round(p.robuxPrice * (1 - pct / 100)).toLocaleString('en-US') : (p.robuxDisabled && window.__fiat) ? window.__fiat(discounted) : (window.__money ? window.__money(discounted) : ('$' + discounted)));
           }
-          return '<div class="dash-prod' + (inDeal ? ' dp-in-deal' : '') + '" data-id="' + esc(p.id) + '">' +
-            '<div class="dp-thumb" style="background-image:url(\'' + p.image + '\')">' +
-            (inDeal ? '<span class="dp-deal-badge">Deal</span>' : '') +
-            '<button class="dp-remove wl-remove" type="button" aria-label="Remove from wishlist">×</button></div>' +
-            '<div class="dp-body"><a class="dp-name dr-title-link" href="' + href + '">' + esc(p.title) + '</a>' +
-            '<span class="dp-price" data-usd="' + p.priceNum + '">' + priceHtml + '</span>' +
-            '<div class="dp-actions"><button class="p-add wl-add" type="button">Add to cart</button><button class="p-buy wl-buy" type="button">Buy now</button></div></div></div>';
+          return '<div class="tc-card glass" data-id="' + esc(p.id) + '">' +
+            '<a class="tc-cover" href="' + href + '" tabindex="-1" aria-hidden="true" style="background-image:url(\'' + p.image + '\')">' +
+            (inDeal ? '<span class="tc-badge deal">Deal</span>' : '') + '</a>' +
+            '<button class="tc-x wl-remove" type="button" aria-label="Remove from wishlist">' + window.msym('close', 18) + '</button>' +
+            '<div class="tc-body"><a class="tc-title" href="' + href + '">' + esc(p.title) + '</a>' +
+            '<span class="tc-price" data-usd="' + p.priceNum + '">' + priceHtml + '</span>' +
+            '<div class="tc-act tc-act-wl"><button class="tc-btn wl-add" type="button">Add to cart</button><button class="tc-btn primary wl-buy" type="button">Buy now</button></div></div></div>';
         }).join('');
       }
       function renderWishlistPreview(skipOwnershipLoad) {
@@ -4689,7 +4709,7 @@
         if (document.getElementById('dashWishlistPreview')) renderWishlistPreview();
       });
       function wishCardClick(e) {
-        var row = e.target.closest('.dash-prod, .dash-row'); if (!row) return;
+        var row = e.target.closest('.tc-card, .dash-prod, .dash-row'); if (!row) return;
         var id = row.getAttribute('data-id');
         var p = (window.__CATALOG || []).filter(function (x) { return x.id === id; })[0];
         if (e.target.closest('.wl-remove')) {
@@ -4732,7 +4752,7 @@
           return 'R$ ' + Math.round(Number(o.total_robux) || 0).toLocaleString('en-US');
         }
         var usd = Number(o.total_usd) || 0;
-        return '$' + usd.toFixed(2).replace(/\.00$/, '');
+        return '$' + usd.toFixed(2);
       }
 
       var PURCHASE_ROWS = [];
@@ -4742,83 +4762,141 @@
           .sort(function (a, b) { return new Date(b.order.created_at) - new Date(a.order.created_at); });
         renderPurchasesTable();
       }
+      var PURCH_FILTER = 'all';
+      var PURCH_OPEN = {};
+      function orderKind(r) {
+        var o = r.order;
+        if (r.sentAsGift) return 'sent';
+        if (o.source === 'granted' || o.purchased_by_user_id) return 'gift';
+        return 'paid';
+      }
+      function usdText(n) { return '$' + (Number(n) || 0).toFixed(2); }
+      function orderPayLabel(o) {
+        if (o.currency === 'robux') return 'Robux';
+        var m = String(o.payment_method || o.payment_provider || '').toLowerCase();
+        if (m === 'card' || m === 'stripe') return 'Card';
+        if (m === 'paypal') return 'PayPal';
+        if (m === 'crypto') return 'Crypto';
+        if (m === 'robux') return 'Robux';
+        if (Number(o.store_credit_applied) > 0 && !(Number(o.total_usd) > 0)) return 'Store credit';
+        if (!(Number(o.total_usd) > 0)) return 'Free';
+        return m ? m.charAt(0).toUpperCase() + m.slice(1) : '';
+      }
+      function orderItemTitle(i) { return String(i.title || '').replace(/\s*\(Resell licen[cs]e\)\s*$/i, ''); }
+      function orderIdText(r) { return orderKind(r) === 'gift' ? shortOrderId(r.order.id).replace('#', 'GIFT-') : shortOrderId(r.order.id); }
+      function orderBtns(o, i) {
+        var slug = i && i.product_slug;
+        if (!slug) return '';
+        var href = '/product/' + encodeURIComponent(slug);
+        var b = '';
+        if (o.status === 'paid') {
+          b += '<button class="tc-btn dr-download" type="button" data-slug="' + esc(slug) + '">' + window.msym('download', 17) + '<span>Download</span></button>' +
+            '<a class="tc-btn" href="' + href + '?tab=reviews">' + window.msym('reviews', 17) + '<span>Review</span></a>';
+        }
+        b += '<a class="tc-btn" href="' + href + '">' + window.msym('visibility', 17) + '<span>View</span></a>';
+        return '<div class="tc-o-btns">' + b + '</div>';
+      }
+      function orderDetail(r) {
+        var o = r.order;
+        var kind = orderKind(r);
+        var items = o.order_items || [];
+        var figs = [['Order', orderIdText(r)]];
+        if (kind !== 'gift') {
+          if (o.currency !== 'robux') {
+            var sub = Number(o.subtotal_usd) || 0;
+            var disc = Number(o.discount_usd) || 0;
+            var credit = (!o.credit_currency || o.credit_currency === 'usd') ? (Number(o.store_credit_applied) || 0) : 0;
+            if (sub > 0 && (disc > 0 || credit > 0)) {
+              figs.push(['Subtotal', usdText(sub)]);
+              if (disc > 0) figs.push(['Discount', '-' + usdText(disc)]);
+              if (credit > 0) figs.push(['Store credit', '-' + usdText(credit)]);
+            }
+          }
+          figs.push(['Total', orderMoney(o)]);
+          var pay = orderPayLabel(o);
+          if (pay) figs.push(['Paid with', pay]);
+        }
+        var dl = '<dl class="tc-o-figs">' + figs.map(function (f) { return '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>';
+        var html = items.length > 1
+          ? '<div class="tc-o-row">' + dl + '</div><div class="tc-o-items">' + items.map(function (i) {
+              return '<div class="tc-o-item"><span class="tc-o-item-t">' + esc(orderItemTitle(i)) + (i.licence === 'resell' ? '<span class="tc-dot"></span>Resell licence' : '') + '</span>' + orderBtns(o, i) + '</div>';
+            }).join('') + '</div>'
+          : '<div class="tc-o-row">' + dl + orderBtns(o, items[0]) + '</div>';
+        var addons = o.addons || [];
+        if (addons.length) {
+          html += '<p class="tc-o-note">Add-ons: ' + esc(addons.map(function (a) { return a.title; }).join(', ')) +
+            (addons.some(function (a) { return a.needs_ticket; }) ? '. <a class="tc-o-link" href="https://discord.gg/coldd" target="_blank" rel="noopener">Open a Discord ticket to start your setup</a>' : '') + '</p>';
+        }
+        return html;
+      }
       function renderPurchasesTable() {
         var body = document.getElementById('dashPurchasesBody');
         if (!body) return;
-        if (!PURCHASE_ROWS.length) { body.innerHTML = '<p class="dash-empty-note">No purchases yet.</p>'; return; }
-
+        if (!PURCHASE_ROWS.length) { body.innerHTML = '<p class="dash-empty-note">No orders yet.</p>'; return; }
         var q = ((document.getElementById('dashPurchSearch') || {}).value || '').trim().toLowerCase();
-        var fromVal = (document.getElementById('dashPurchFrom') || {}).value || '';
-        var toVal = (document.getElementById('dashPurchTo') || {}).value || '';
-        var minAmt = parseFloat((document.getElementById('dashPurchMinAmt') || {}).value);
-        var maxAmt = parseFloat((document.getElementById('dashPurchMaxAmt') || {}).value);
-        var statusFilter = (document.getElementById('dashPurchStatus') || {}).value || 'all';
-        var fromTs = fromVal ? new Date(fromVal + 'T00:00:00').getTime() : null;
-        var toTs = toVal ? new Date(toVal + 'T23:59:59').getTime() : null;
-
+        var qId = q.replace(/^#|^gift-/, '');
         var rows = PURCHASE_ROWS.filter(function (r) {
-          var o = r.order;
-          var items = o.order_items || [];
-          var titles = items.map(function (i) { return i.title; }).join(', ');
-          var gifted = o.source === 'granted';
-          var receivedAsGift = !gifted && !r.sentAsGift && !!o.purchased_by_user_id;
-          var statusKey = r.sentAsGift ? 'sent' : (gifted || receivedAsGift) ? 'gifted' : 'paid';
-          if (statusFilter !== 'all' && statusFilter !== statusKey) return false;
-          if (q && titles.toLowerCase().indexOf(q) < 0 && o.id.toLowerCase().indexOf(q) < 0) return false;
-          var ts = new Date(o.created_at).getTime();
-          if (fromTs != null && ts < fromTs) return false;
-          if (toTs != null && ts > toTs) return false;
-          var amt = o.currency === 'robux' ? Number(o.total_robux) : Number(o.total_usd);
-          if (Number.isFinite(minAmt) && amt < minAmt) return false;
-          if (Number.isFinite(maxAmt) && amt > maxAmt) return false;
-          return true;
+          var kind = orderKind(r);
+          if (PURCH_FILTER === 'paid' && kind !== 'paid') return false;
+          if (PURCH_FILTER === 'gift' && kind === 'paid') return false;
+          if (!q) return true;
+          var titles = (r.order.order_items || []).map(function (i) { return i.title; }).join(', ').toLowerCase();
+          return titles.indexOf(q) >= 0 || (qId && r.order.id.toLowerCase().indexOf(qId) === 0);
         });
-
-        if (!rows.length) { body.innerHTML = '<p class="dash-empty-note">No purchases match your filters.</p>'; return; }
+        if (!rows.length) { body.innerHTML = '<p class="dash-empty-note">No orders match.</p>'; return; }
         body.innerHTML = rows.map(function (r) {
           var o = r.order;
+          var kind = orderKind(r);
           var items = o.order_items || [];
           var first = items[0];
-          var slug = first ? first.product_slug : '';
           var img = (first && first.products && first.products.image) ? window.imgUrl(first.products.image) : '/banner.jpg';
-          var titles = esc(items.map(function (i) { return i.title; }).join(', ') || ' - ');
-          var gifted = o.source === 'granted';
-          var receivedAsGift = !gifted && !r.sentAsGift && !!o.purchased_by_user_id;
-          var special = r.sentAsGift || gifted || receivedAsGift || o.status !== 'paid';
-          var badge = r.sentAsGift ? 'warn' : (gifted || receivedAsGift) ? 'info' : 'warn';
-          var label = r.sentAsGift ? 'Sent as gift' : (gifted || receivedAsGift) ? 'Gifted' : (o.status.charAt(0).toUpperCase() + o.status.slice(1));
-          var idCell = (gifted || receivedAsGift) ? shortOrderId(o.id).replace('#', 'GIFT-') : shortOrderId(o.id);
-          var actions = slug ? '<a class="btn btn-ghost dr-btn" href="/product/' + encodeURIComponent(slug) + '">' + window.msym('visibility') + 'View</a>' : '';
-          if (slug && o.status === 'paid') {
-            actions += '<button class="btn btn-ghost dr-btn dr-download" type="button" data-slug="' + slug + '">' + window.msym('download') + 'Download</button>' +
-              '<a class="btn btn-ghost dr-btn" href="/product/' + encodeURIComponent(slug) + '?tab=reviews">' + window.msym('reviews') + 'Review</a>';
-          }
-          return '<div class="dash-row"><span class="dr-thumb" style="background-image:url(\'' + img + '\')"></span>' +
-            '<div class="dr-main"><div class="dr-title">' + titles + '</div>' +
-            '<div class="dr-sub">' + fmtDate(o.created_at) + ' · ' + idCell + (special ? ' · <span class="dt-badge ' + badge + '">' + label + '</span>' : '') +
-              ((o.addons || []).length ? ' · Add-ons: ' + esc(o.addons.map(function (a) { return a.title; }).join(', ')) : '') +
-              ((o.addons || []).some(function (a) { return a.needs_ticket; }) ? ' · <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Open a Discord ticket to start your setup</a>' : '') +
-              '</div></div>' +
-            '<span class="p-price" data-fixed>' + orderMoney(o) + '</span>' +
-            '<div class="dr-actions">' + actions + '</div></div>';
+          var titles = esc(items.map(orderItemTitle).join(', ') || ' - ');
+          var resell = items.some(function (i) { return i.licence === 'resell'; });
+          var note = kind === 'sent' ? 'Sent as gift' : (o.status !== 'paid' ? o.status.charAt(0).toUpperCase() + o.status.slice(1) : (resell ? 'Resell licence' : ''));
+          var open = !!PURCH_OPEN[o.id];
+          return '<div class="tc-order' + (open ? ' open' : '') + '" data-oid="' + esc(o.id) + '">' +
+            '<button class="tc-o-main" type="button" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+            '<span class="tc-o-thumb" style="background-image:url(\'' + img + '\')">' + (items.length > 1 ? '<span class="tc-o-more">+' + (items.length - 1) + '</span>' : '') + '</span>' +
+            '<span class="tc-o-text"><span class="tc-o-title">' + titles + '</span>' +
+            '<span class="tc-o-sub">' + fmtDate(o.created_at) + '<span class="tc-o-id"><span class="tc-dot"></span>' + orderIdText(r) + '</span>' + (note ? '<span class="tc-dot"></span>' + note : '') + '</span></span>' +
+            '<span class="tc-o-pay">' + (kind === 'gift' ? '' : esc(orderPayLabel(o))) + '</span>' +
+            '<span class="tc-o-total">' + (kind === 'gift' ? 'Gift' : orderMoney(o)) + '</span>' +
+            '<span class="tc-o-chev">' + window.msym('expand_more', 20) + '</span></button>' +
+            '<div class="tc-o-detail"' + (open ? '' : ' hidden') + '>' + orderDetail(r) + '</div></div>';
         }).join('');
       }
-      ['dashPurchSearch', 'dashPurchFrom', 'dashPurchTo', 'dashPurchMinAmt', 'dashPurchMaxAmt', 'dashPurchStatus'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) el.addEventListener(el.tagName === 'SELECT' || el.type === 'date' ? 'change' : 'input', renderPurchasesTable);
-      });
-      var dashPurchClearBtn = document.getElementById('dashPurchClear');
-      if (dashPurchClearBtn) dashPurchClearBtn.addEventListener('click', function () {
-        ['dashPurchSearch', 'dashPurchFrom', 'dashPurchTo', 'dashPurchMinAmt', 'dashPurchMaxAmt'].forEach(function (id) {
-          var el = document.getElementById(id);
-          if (!el || !el.value) return;
-          el.value = '';
-          if (el.type === 'date') el.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-        var statusEl = document.getElementById('dashPurchStatus');
-        if (statusEl && statusEl.value !== 'all') { statusEl.value = 'all'; statusEl.dispatchEvent(new Event('change', { bubbles: true })); }
+      var dashPurchSearchEl = document.getElementById('dashPurchSearch');
+      if (dashPurchSearchEl) dashPurchSearchEl.addEventListener('input', renderPurchasesTable);
+      var dashPurchSeg = document.getElementById('dashPurchSeg');
+      if (dashPurchSeg) dashPurchSeg.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-f]'); if (!b) return;
+        PURCH_FILTER = b.getAttribute('data-f');
+        dashPurchSeg.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('on', x === b); });
         renderPurchasesTable();
       });
+      var dashPurchBody = document.getElementById('dashPurchasesBody');
+      if (dashPurchBody) dashPurchBody.addEventListener('click', function (e) {
+        var m = e.target.closest('.tc-o-main'); if (!m) return;
+        var row = m.closest('.tc-order');
+        var id = row.getAttribute('data-oid');
+        var open = !row.classList.contains('open');
+        if (open) PURCH_OPEN[id] = true; else delete PURCH_OPEN[id];
+        row.classList.toggle('open', open);
+        m.setAttribute('aria-expanded', open ? 'true' : 'false');
+        var d = row.querySelector('.tc-o-detail'); if (d) d.hidden = !open;
+      });
+      function openOrder(id) {
+        if (!id) return;
+        PURCH_FILTER = 'all';
+        if (dashPurchSeg) dashPurchSeg.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-f') === 'all'); });
+        if (dashPurchSearchEl) dashPurchSearchEl.value = '';
+        PURCH_OPEN[id] = true;
+        showPanel('purchases');
+        renderPurchasesTable();
+        var row = null;
+        if (dashPurchBody) dashPurchBody.querySelectorAll('.tc-order').forEach(function (x) { if (x.getAttribute('data-oid') === id) row = x; });
+        if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
 
       function renderOverview(orders) {
         var recentEl = document.getElementById('dashRecentPurchases');
@@ -4848,14 +4926,19 @@
 
       function ownedFromOrders(orders) {
         var bySlug = {};
+        var seen = [];
         orders.forEach(function (o) {
           if (o.status !== 'paid') return;
+          var gift = o.source === 'granted' || !!o.purchased_by_user_id;
           (o.order_items || []).forEach(function (i) {
             var existing = bySlug[i.product_slug];
-            if (!existing || i.licence === 'resell') bySlug[i.product_slug] = i;
+            if (!existing) seen.push(i.product_slug);
+            if (!existing || (i.licence === 'resell' && existing.licence !== 'resell')) {
+              bySlug[i.product_slug] = { product_slug: i.product_slug, title: i.title, licence: i.licence, products: i.products, orderId: o.id, gift: gift };
+            }
           });
         });
-        return Object.keys(bySlug).map(function (slug) { return bySlug[slug]; });
+        return seen.map(function (slug) { return bySlug[slug]; });
       }
 
       function triggerFileDownload(url, filename) { return window.__coldDownload(url, filename); }
@@ -4872,115 +4955,188 @@
           .then(function () { btn.disabled = false; labelEl.textContent = prev; })
           .catch(function (err) { labelEl.textContent = (err && err.message) || 'Unavailable'; btn.disabled = false; });
       }
-      var DOWNLOAD_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
-      var RESELL_ICON_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
       function downloadBtn(item, cls) {
         var btn = document.createElement('button');
         btn.type = 'button'; btn.className = cls;
-        btn.innerHTML = DOWNLOAD_ICON_SVG + '<span>Download</span>';
+        btn.innerHTML = window.msym('download', 17) + '<span>Download</span>';
         btn.addEventListener('click', function () { requestDownload(item.product_slug, btn); });
         return btn;
       }
 
       var OWNED_ITEMS = [];
       var DASH_ADDONS = [];
-      var addonsOpenFor = {};
+      var OWNED_SORT = 'recent';
       function renderOwnedAndDownloads(orders) {
         OWNED_ITEMS = ownedFromOrders(orders);
         renderOwnedGrid();
+      }
+      function ownedTitle(item) {
+        var t = String(item.title || '');
+        return item.licence === 'resell' ? t.replace(/\s*\(Resell licen[cs]e\)\s*$/i, '') : t;
+      }
+      function ownedItem(slug) { return OWNED_ITEMS.filter(function (i) { return i.product_slug === slug; })[0]; }
+      function ownedFileText(slug) {
+        var p = (window.__CATALOG || []).filter(function (x) { return x.id === slug; })[0];
+        var t = (p && p.tech) || {};
+        var parts = [];
+        if (t.format) parts.push(esc(t.format));
+        if (t.size) parts.push(esc(t.size));
+        return parts.join('<span class="tc-dot"></span>');
+      }
+      function ownedAddons(slug) {
+        var offers = window.__addonsFor ? window.__addonsFor(slug) : [];
+        var bought = DASH_ADDONS.filter(function (a) { return a.product_slug === slug; });
+        var boughtIds = {};
+        bought.forEach(function (a) { boughtIds[a.addon_id] = true; });
+        return { offers: offers, bought: bought, available: offers.filter(function (a) { return !boughtIds[a.id]; }) };
+      }
+      function closeOwnedMenus(except) {
+        document.querySelectorAll('.tc-card.is-menu').forEach(function (c) {
+          if (c === except) return;
+          c.classList.remove('is-menu');
+          var m = c.querySelector('.tc-menu'); if (m) m.hidden = true;
+          var b = c.querySelector('.tc-more'); if (b) b.setAttribute('aria-expanded', 'false');
+        });
       }
       function renderOwnedGrid() {
         var grid = document.getElementById('dashOwnedGrid');
         if (!grid) return;
         var q = ((document.getElementById('dashOwnedSearch') || {}).value || '').trim().toLowerCase();
-        var owned = q ? OWNED_ITEMS.filter(function (i) { return i.title.toLowerCase().indexOf(q) >= 0; }) : OWNED_ITEMS;
+        var owned = q ? OWNED_ITEMS.filter(function (i) { return ownedTitle(i).toLowerCase().indexOf(q) >= 0; }) : OWNED_ITEMS.slice();
+        if (OWNED_SORT === 'az') owned.sort(function (a, b) { return ownedTitle(a).localeCompare(ownedTitle(b)); });
         grid.innerHTML = '';
         if (!OWNED_ITEMS.length) {
           grid.innerHTML = '<div class="dash-empty-cta"><p>You don\'t own any products yet.</p>' +
             '<a class="btn btn-primary" href="/shop">Browse products</a></div>';
-        } else if (!owned.length) {
-          grid.innerHTML = '<p class="dash-empty-note">No licenses match "' + esc(q) + '".</p>';
+          return;
         }
-        else owned.forEach(function (item) {
+        if (!owned.length) { grid.innerHTML = '<p class="dash-empty-note">No products match "' + esc(q) + '".</p>'; return; }
+        owned.forEach(function (item) {
+          var slug = item.product_slug;
+          var href = '/product/' + encodeURIComponent(slug);
           var img = item.products && item.products.image ? window.imgUrl(item.products.image) : '/banner.jpg';
-          var isResell = item.licence === 'resell';
-          var card = document.createElement('div'); card.className = 'dash-prod';
-          card.innerHTML = '<div class="dp-thumb" style="background-image:url(\'' + img + '\')">' +
-            (isResell ? '<span class="dp-lic-badge" aria-label="Resell licence">' + RESELL_ICON_SVG + '<span aria-hidden="true">Resell</span></span>' : '<span class="sr-only">Standard licence</span>') +
-            '</div><div class="dp-body"><div class="dp-name"></div><div class="dp-actions"></div></div>';
-          card.querySelector('.dp-name').textContent = isResell ? String(item.title || '').replace(/\s*\(Resell licen[cs]e\)\s*$/i, '') : item.title;
-          var actions = card.querySelector('.dp-actions');
-          actions.appendChild(downloadBtn(item, 'btn btn-tinted dp-btn'));
-          var reviewLink = document.createElement('a');
-          reviewLink.className = 'btn btn-tinted dp-btn dp-review-btn';
-          reviewLink.href = '/product/' + encodeURIComponent(item.product_slug) + '?tab=reviews';
-          reviewLink.innerHTML = window.msym('reviews', 15) + '<span>Review</span>';
-          actions.appendChild(reviewLink);
-          var offers = window.__addonsFor ? window.__addonsFor(item.product_slug) : [];
-          var bought = DASH_ADDONS.filter(function (a) { return a.product_slug === item.product_slug; });
-          if (offers.length || bought.length) {
-            var open = !!addonsOpenFor[item.product_slug];
-            var tog = document.createElement('button');
-            tog.type = 'button'; tog.className = 'btn btn-tinted dp-btn dp-addons-toggle'; tog.setAttribute('aria-expanded', open ? 'true' : 'false');
-            var boughtIds = {}; bought.forEach(function (a) { boughtIds[a.addon_id] = a; });
-            var availableN = offers.filter(function (a) { return !boughtIds[a.id]; }).length;
-            tog.innerHTML = '<span>Add-ons' + (availableN ? ' (' + availableN + ')' : '') + '</span>';
-            actions.appendChild(tog);
-            var panel = document.createElement('div');
-            panel.className = 'dp-addons'; panel.hidden = !open;
-            var picked = {};
-            function paintPanel() {
-              var fiat = window.__fiat || function (n) { return '$' + n; };
-              panel.innerHTML =
-                bought.map(function (a) {
-                  return '<div class="dp-addon dp-addon-had"><span class="dp-addon-t">' + esc(a.title) + '</span><span class="dp-addon-state">Purchased</span>' +
-                    (a.file_name ? '<button class="btn btn-ghost dr-btn dp-addon-dl" type="button" data-oa="' + esc(a.id) + '">Download</button>' : '') + '</div>';
-                }).join('') +
-                offers.filter(function (a) { return !boughtIds[a.id]; }).map(function (a) {
-                  return '<button class="dp-addon dp-addon-pick' + (picked[a.id] ? ' active' : '') + '" type="button" data-addon="' + esc(a.id) + '" aria-pressed="' + (picked[a.id] ? 'true' : 'false') + '">' +
-                    '<span class="dp-addon-box"></span><span class="dp-addon-main"><span class="dp-addon-t">' + esc(a.title) + '</span>' + (a.desc ? '<span class="dp-addon-d">' + esc(a.desc) + '</span>' : '') + '</span>' +
-                    '<span class="dp-addon-p">' + fiat(a.usd) + '</span></button>';
-                }).join('') +
-                (availableN ? '<button class="btn btn-primary dp-addons-add" type="button"' + (Object.keys(picked).length ? '' : ' disabled') + '>Add to cart</button>' : '');
-            }
-            paintPanel();
-            tog.addEventListener('click', function () {
-              addonsOpenFor[item.product_slug] = panel.hidden;
-              panel.hidden = !panel.hidden;
-              tog.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
-            });
-            panel.addEventListener('click', function (e) {
-              var dl = e.target.closest('.dp-addon-dl');
-              if (dl) {
-                var prev = dl.textContent; dl.disabled = true; dl.textContent = 'Preparing…';
-                (window.coldAuth ? window.coldAuth.invokeFn('get-download-url', { orderAddonId: dl.getAttribute('data-oa') }) : Promise.reject(new Error('x')))
-                  .then(function (data) { return triggerFileDownload(data.url, data.filename); })
-                  .then(function () { dl.disabled = false; dl.textContent = prev; })
-                  .catch(function () { dl.disabled = false; dl.textContent = 'Unavailable'; });
-                return;
-              }
-              var pick = e.target.closest('.dp-addon-pick');
-              if (pick) {
-                var id = pick.getAttribute('data-addon');
-                if (picked[id]) delete picked[id]; else picked[id] = true;
-                paintPanel(); return;
-              }
-              if (e.target.closest('.dp-addons-add')) {
-                var chosen = offers.filter(function (a) { return picked[a.id]; });
-                if (!chosen.length || !window.__cartAdd) return;
-                window.__cartAdd({ id: item.product_slug, title: item.title, image: img, tag: '', addonOnly: true,
-                  addons: chosen.map(function (a) { return { id: a.id, title: a.title, usd: a.usd, robux: a.robux, ticket: a.ticket }; }) });
-                picked = {}; paintPanel();
-                if (window.__openCart) window.__openCart();
-              }
-            });
-            card.querySelector('.dp-body').appendChild(panel);
-          }
+          var file = ownedFileText(slug);
+          var ad = ownedAddons(slug);
+          var card = document.createElement('div');
+          card.className = 'tc-card glass';
+          card.setAttribute('data-slug', slug);
+          card.innerHTML = '<span class="tc-cover" style="background-image:url(\'' + img + '\')">' +
+            (item.licence === 'resell' ? '<span class="tc-badge info">Resell licence</span>' : item.gift ? '<span class="tc-badge">Gift</span>' : '') + '</span>' +
+            '<div class="tc-body"><div class="tc-title"></div>' + (file ? '<div class="tc-sub">' + file + '</div>' : '') +
+            '<div class="tc-act"><button class="tc-btn icon tc-more" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">' + window.msym('more_horiz', 20) + '</button>' +
+            '<div class="tc-menu" role="menu" hidden>' +
+              '<a class="tc-mi" role="menuitem" href="' + href + '">' + window.msym('visibility', 18) + 'Product page</a>' +
+              '<a class="tc-mi" role="menuitem" href="' + href + '?tab=reviews">' + window.msym('reviews', 18) + 'Write a review</a>' +
+              ((ad.offers.length || ad.bought.length) ? '<button role="menuitem" type="button" class="tc-m-addons">' + window.msym('extension', 18) + 'Add-ons' + (ad.available.length ? '<small>' + ad.available.length + '</small>' : '') + '</button>' : '') +
+              (item.orderId ? '<button role="menuitem" type="button" class="tc-m-order">' + window.msym('receipt_long', 18) + 'Order details</button>' : '') +
+            '</div></div></div>';
+          card.querySelector('.tc-title').textContent = ownedTitle(item);
+          var act = card.querySelector('.tc-act');
+          act.insertBefore(downloadBtn(item, 'tc-btn tc-dl'), act.firstChild);
           grid.appendChild(card);
         });
       }
       var dashOwnedSearchEl = document.getElementById('dashOwnedSearch');
       if (dashOwnedSearchEl) dashOwnedSearchEl.addEventListener('input', renderOwnedGrid);
+      var dashOwnedSortEl = document.getElementById('dashOwnedSort');
+      if (dashOwnedSortEl) dashOwnedSortEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-sort]'); if (!b) return;
+        OWNED_SORT = b.getAttribute('data-sort');
+        dashOwnedSortEl.querySelectorAll('[data-sort]').forEach(function (x) { x.classList.toggle('on', x === b); });
+        renderOwnedGrid();
+      });
+      var dashOwnedGridEl = document.getElementById('dashOwnedGrid');
+      if (dashOwnedGridEl) dashOwnedGridEl.addEventListener('click', function (e) {
+        var card = e.target.closest('.tc-card'); if (!card) return;
+        var slug = card.getAttribute('data-slug');
+        var more = e.target.closest('.tc-more');
+        if (more) {
+          var menu = card.querySelector('.tc-menu');
+          var open = menu.hidden;
+          closeOwnedMenus(card);
+          menu.hidden = !open;
+          card.classList.toggle('is-menu', open);
+          more.setAttribute('aria-expanded', open ? 'true' : 'false');
+          return;
+        }
+        if (e.target.closest('.tc-m-addons')) { closeOwnedMenus(); openAddons(slug); return; }
+        if (e.target.closest('.tc-m-order')) {
+          closeOwnedMenus();
+          var item = ownedItem(slug);
+          if (item) openOrder(item.orderId);
+          return;
+        }
+        if (e.target.closest('.tc-menu a')) closeOwnedMenus();
+      });
+      document.addEventListener('click', function (e) { if (!e.target.closest('.tc-act')) closeOwnedMenus(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeOwnedMenus(); });
+
+      var addonModal = document.getElementById('addonModal');
+      var addonSlug = null;
+      var addonPicked = {};
+      function paintAddons() {
+        var body = document.getElementById('addonModalBody');
+        if (!body || !addonSlug) return;
+        var ad = ownedAddons(addonSlug);
+        var fiat = window.__fiat || function (n) { return '$' + n; };
+        body.innerHTML = '<div class="dp-addons tc-addon-body">' +
+          ad.bought.map(function (a) {
+            return '<div class="dp-addon dp-addon-had"><span class="dp-addon-t">' + esc(a.title) + '</span><span class="dp-addon-state">Purchased</span>' +
+              (a.file_name ? '<button class="btn btn-ghost dr-btn dp-addon-dl" type="button" data-oa="' + esc(a.id) + '">Download</button>' : '') + '</div>';
+          }).join('') +
+          ad.available.map(function (a) {
+            return '<button class="dp-addon dp-addon-pick' + (addonPicked[a.id] ? ' active' : '') + '" type="button" data-addon="' + esc(a.id) + '" aria-pressed="' + (addonPicked[a.id] ? 'true' : 'false') + '">' +
+              '<span class="dp-addon-box"></span><span class="dp-addon-main"><span class="dp-addon-t">' + esc(a.title) + '</span>' + (a.desc ? '<span class="dp-addon-d">' + esc(a.desc) + '</span>' : '') + '</span>' +
+              '<span class="dp-addon-p">' + fiat(a.usd) + '</span></button>';
+          }).join('') +
+          (ad.available.length ? '<button class="btn btn-primary dp-addons-add" type="button"' + (Object.keys(addonPicked).length ? '' : ' disabled') + '>Add to cart</button>' : '') +
+          '</div>';
+      }
+      function openAddons(slug) {
+        if (!addonModal) return;
+        addonSlug = slug;
+        addonPicked = {};
+        var item = ownedItem(slug);
+        var t = document.getElementById('addonModalTitle');
+        if (t) t.textContent = item ? ownedTitle(item) + ' add-ons' : 'Add-ons';
+        paintAddons();
+        addonModal.hidden = false;
+      }
+      function closeAddons() {
+        if (addonModal) addonModal.hidden = true;
+        addonSlug = null;
+      }
+      if (addonModal) {
+        addonModal.addEventListener('click', function (e) {
+          if (e.target === addonModal || e.target.closest('#addonModalClose')) { closeAddons(); return; }
+          var dl = e.target.closest('.dp-addon-dl');
+          if (dl) {
+            var prev = dl.textContent; dl.disabled = true; dl.textContent = 'Preparing…';
+            (window.coldAuth ? window.coldAuth.invokeFn('get-download-url', { orderAddonId: dl.getAttribute('data-oa') }) : Promise.reject(new Error('x')))
+              .then(function (data) { return triggerFileDownload(data.url, data.filename); })
+              .then(function () { dl.disabled = false; dl.textContent = prev; })
+              .catch(function () { dl.disabled = false; dl.textContent = 'Unavailable'; });
+            return;
+          }
+          var pick = e.target.closest('.dp-addon-pick');
+          if (pick) {
+            var id = pick.getAttribute('data-addon');
+            if (addonPicked[id]) delete addonPicked[id]; else addonPicked[id] = true;
+            paintAddons();
+            return;
+          }
+          if (e.target.closest('.dp-addons-add')) {
+            var item = ownedItem(addonSlug);
+            var chosen = ownedAddons(addonSlug).available.filter(function (a) { return addonPicked[a.id]; });
+            if (!item || !chosen.length || !window.__cartAdd) return;
+            window.__cartAdd({ id: item.product_slug, title: item.title, image: item.products && item.products.image ? window.imgUrl(item.products.image) : '/banner.jpg', tag: '', addonOnly: true,
+              addons: chosen.map(function (a) { return { id: a.id, title: a.title, usd: a.usd, robux: a.robux, ticket: a.ticket }; }) });
+            closeAddons();
+            if (window.__openCart) window.__openCart();
+          }
+        });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !addonModal.hidden) closeAddons(); });
+      }
 
       ['dashRecentPurchases', 'dashPurchasesBody'].forEach(function (elId) {
         var el = document.getElementById(elId);
@@ -4993,7 +5149,7 @@
       });
 
       function loadRealData(userId) {
-        var ORDER_COLS = 'id, created_at, status, source, purchased_by_user_id, currency, total_usd, total_robux, order_items(product_slug, title, qty, licence, products(image))';
+        var ORDER_COLS = 'id, created_at, status, source, purchased_by_user_id, currency, subtotal_usd, discount_usd, store_credit_applied, credit_currency, total_usd, total_robux, payment_method, payment_provider, order_items(product_slug, title, qty, licence, products(image))';
         Promise.all([
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('user_id', userId).order('created_at', { ascending: false }),
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('purchased_by_user_id', userId).order('created_at', { ascending: false }),
@@ -5651,7 +5807,7 @@
       if (acTabs) acTabs.addEventListener('click', function (e) {
         var btn = e.target.closest('[data-actab]'); if (!btn) return;
         var name = btn.getAttribute('data-actab');
-        acTabs.querySelectorAll('.pd-tab').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        acTabs.querySelectorAll('[data-actab]').forEach(function (b) { b.classList.toggle('on', b === btn); });
         document.querySelectorAll('.ac-tabpanel').forEach(function (p) {
           p.hidden = p.getAttribute('data-actabpanel') !== name;
         });
@@ -6075,7 +6231,7 @@
           var goBtn = document.getElementById('dashClaimBannerGo');
           var xBtn = document.getElementById('dashClaimBannerX');
           if (goBtn) goBtn.addEventListener('click', function () {
-            var navLink = document.querySelector('.dash-nav [data-panel="account"]');
+            var navLink = document.querySelector('.tc-tabs [data-panel="account"]');
             if (navLink) navLink.click();
             var acTab = document.querySelector('#acTabs [data-actab="account"]'); if (acTab) acTab.click();
             setTimeout(openForm, 150);
