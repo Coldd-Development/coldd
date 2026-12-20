@@ -7117,7 +7117,7 @@
         };
       }
       function offerHasContent() {
-        if (resellCandidates().length) return true;
+        if (!robuxPricing() && resellCandidates().length) return true;
         var picks = crossSellPicks();
         if (!picks.length) return false;
         var allResell = cart.length > 0 && cart.every(function (i) { return i.licence === 'resell'; });
@@ -7137,7 +7137,7 @@
         var cat = window.__CATALOG || [];
         var rate = ROBUX_PER_USD_FALLBACK;
 
-        var resellSlugs = resellCandidates().map(function (i) { return i.id; });
+        var resellSlugs = robuxPricing() ? [] : resellCandidates().map(function (i) { return i.id; });
         var resellEl = document.getElementById('coOfferResell');
         var allResell = cart.length > 0 && cart.every(function (i) { return i.licence === 'resell'; });
         var cartHadResell = cart.some(function (i) { return i.licence === 'resell'; });
