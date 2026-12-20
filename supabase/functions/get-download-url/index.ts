@@ -99,7 +99,7 @@ Deno.serve(async (req: Request) => {
       if (oaErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
       if (!oa || !oa.storage_path) return json({ ok: false, error: "This add-on has no file to download." }, 404);
       const addonOrder = Array.isArray(oa.orders) ? oa.orders[0] : oa.orders;
-      const addonVerdict = await verifyOrderAccess(addonOrder, getCallerId, token, { requirePaid: true, allowTest: addonOrder?.is_test ? await callerIsStaff() : false });
+      const addonVerdict = await verifyOrderAccess(addonOrder, getCallerId, token, { requirePaid: true, ownerOnly: true, allowTest: addonOrder?.is_test ? await callerIsStaff() : false });
       if (!addonVerdict.ok) return json({ ok: false, code: addonVerdict.code, error: addonVerdict.error }, addonVerdict.status);
       const addonName = oa.file_name || downloadName(oa.storage_path, oa.title);
       const addonUrl = await signPrivateDownload(admin, oa.storage_path, addonName, SIGNED_URL_TTL_SECONDS);
@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       ).maybeSingle();
       if (orderErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
 
-      const verdict = await verifyOrderAccess(order, getCallerId, token, { requirePaid: true, allowTest: order?.is_test ? await callerIsStaff() : false });
+      const verdict = await verifyOrderAccess(order, getCallerId, token, { requirePaid: true, ownerOnly: true, allowTest: order?.is_test ? await callerIsStaff() : false });
       if (!verdict.ok) return json({ ok: false, code: verdict.code, error: verdict.error }, verdict.status);
 
       owned = (order!.order_items || []).some((i: { product_slug: string }) => i.product_slug === slug);

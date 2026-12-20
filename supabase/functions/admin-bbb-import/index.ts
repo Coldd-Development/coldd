@@ -41,6 +41,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cdnDownloadUrl, cdnEnabled, cdnPublicUrl, cdnSignedUrl } from "../_shared/cdn.ts";
 import { storedFileExists } from "../_shared/files.ts";
 import { cleanBullets, cleanSummary, IMG_MARK } from "../_shared/copy.ts";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const V2 = "https://api.builtbybit.com";
@@ -826,6 +827,10 @@ Deno.serve(async (req: Request) => {
         const fileName = String(it.fileName ?? "").slice(0, 200);
         const size = Math.trunc(num(it.size));
         if (!slug || !/^cdn:[a-z0-9][a-z0-9._-]*\/files\/[0-9a-f]{8}-[^/\\]+$/.test(path) || size <= 0 || !fileName) { results.push({ slug, ok: false, error: "Bad item" }); continue; }
+        // The file must sit in this product's own folder (tamper audit
+        // 2026-12-20): any path was accepted, so a paid product's file could
+        // be attached to a free product and downloaded by anyone.
+        if (!path.startsWith("cdn:" + slug + "/files/")) { results.push({ slug, ok: false, error: "File is not in this product's folder" }); continue; }
         let stored = -1;
         try {
           const res = await fetch(await cdnDownloadUrl(path, fileName, 120), { headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(20000) });
@@ -840,6 +845,7 @@ Deno.serve(async (req: Request) => {
         const kb = size / 1024;
         const tech = { ...(p.tech ?? {}), format: dot >= 0 ? fileName.slice(dot).toLowerCase() : "", size: kb >= 1024 ? (kb / 1024).toFixed(1) + " MB" : kb >= 1 ? kb.toFixed(1) + " KB" : size + " B", fileName };
         const { error: upErr } = await admin.from("products").update({ storage_path: path, tech }).eq("id", p.id);
+        if (!upErr) await staffAudit(admin, userId!, `attached file ${path} (${size} bytes) to ${slug}`);
         results.push(upErr ? { slug, ok: false, error: "Could not save: " + upErr.message } : { slug, ok: true, size });
       }
       return json({ ok: true, results });

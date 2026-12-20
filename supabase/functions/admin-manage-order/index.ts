@@ -26,6 +26,7 @@ import Stripe from "https://esm.sh/stripe@17?target=deno";
 import { notifyUser } from "../_shared/notify.ts";
 import { applyOrderGst, recordGstRefund } from "../_shared/gst.ts";
 import { paypalFetch, paypalToken } from "../_shared/paypal.ts";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -63,10 +64,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, role")
       .eq("id", userData.user.id)
       .single();
-    if (profileErr || !profile?.is_admin) return json({ ok: false, error: "Admin access required." }, 403);
+    // Money and access changes need an owner or admin, not any staff flag
+    // (tamper audit 2026-12-20), and every one is logged server-side.
+    if (profileErr || !profile?.is_admin || !["owner", "admin"].includes(String(profile.role || ""))) return json({ ok: false, error: "Admin access required." }, 403);
+    const callerId = userData.user.id;
 
     const body = await req.json().catch(() => ({}));
     const orderId = String(body.orderId || "");
@@ -78,6 +82,11 @@ Deno.serve(async (req: Request) => {
 
     if (action === "complete") {
       if (order.status !== "pending") return json({ ok: false, error: "Only pending orders can be marked completed." }, 400);
+      // Marking an order paid unlocks its files without any payment, so an
+      // admin can never do it for an order they placed or will receive.
+      if (profile.role !== "owner" && (order.user_id === callerId || order.purchased_by_user_id === callerId)) {
+        return json({ ok: false, error: "You can't complete your own order. Ask the owner." }, 403);
+      }
       const { error: updErr } = await admin
         .from("orders")
         .update({ status: "paid", paid_at: order.paid_at ?? new Date().toISOString() })
@@ -85,6 +94,7 @@ Deno.serve(async (req: Request) => {
       if (updErr) return json({ ok: false, error: "Could not update the order." }, 500);
       // Paid by hand: the country picked at checkout stands for GST.
       await applyOrderGst(admin, orderId, {}, null);
+      await staffAudit(admin, callerId, `marked order ${orderId} paid by hand (${order.total_usd ?? "?"} USD, user ${order.user_id ?? "guest"})`);
       if (order.user_id) await notifyUser(admin, order.user_id, "Order completed", "Your order has been marked completed - your download is ready.", "/dashboard");
       return json({ ok: true });
     }
@@ -101,6 +111,7 @@ Deno.serve(async (req: Request) => {
         .update({ status: "revoked", refund_reason: reason })
         .eq("id", orderId);
       if (updErr) return json({ ok: false, error: "Could not revoke the license." }, 500);
+      await staffAudit(admin, callerId, `revoked order ${orderId}: ${reason}`);
       if (order.user_id) await notifyUser(admin, order.user_id, "License revoked", reason, "/dashboard");
       return json({ ok: true });
     }
@@ -110,6 +121,7 @@ Deno.serve(async (req: Request) => {
     if (order.payment_provider === "store_credit") {
       const {error}=await admin.from("orders").update({status:"refunded",refund_reason:String(body.reason||"Store credit refunded").slice(0,500)}).eq("id",orderId).eq("status","paid");
       if(error) return json({ok:false,error:"Could not refund store credit."},500);
+      await staffAudit(admin, callerId, `refunded store-credit order ${orderId}`);
       return json({ok:true});
     }
     // Each refund also records its GST adjustment (recordGstRefund), dated today, keyed on the
@@ -146,6 +158,7 @@ Deno.serve(async (req: Request) => {
       .update({ status: "refunded", refund_reason: reason })
       .eq("id", orderId);
     if (updErr) return json({ ok: false, error: "Refund succeeded on Stripe but the order record could not be updated - check Stripe directly." }, 500);
+    await staffAudit(admin, callerId, `refunded order ${orderId} (${order.payment_provider || "?"}): ${reason}`);
     if (order.user_id) await notifyUser(admin, order.user_id, "Order refunded", reason, "/dashboard");
 
     return json({ ok: true });

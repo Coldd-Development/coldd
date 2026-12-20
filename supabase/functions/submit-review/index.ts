@@ -76,22 +76,26 @@ Deno.serve(async (req: Request) => {
     // Reviews are public: never fall back to the account email as a display name.
     const userName = (profile && profile.username) || "user";
 
-    const { error: upsertErr } = await admin.from("reviews").upsert(
-      {
-        product_id: product.id,
-        user_id: userData.user.id,
-        stars,
-        text,
-        // Live immediately - no approval gate. Moderation is now
-        // hide/reply only; a bad review gets hidden after the fact rather
-        // than every review waiting on staff before anyone sees it.
-        status: "approved",
-        admin_reviewed_at: null,
-        user_name: userName,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "product_id,user_id" },
-    );
+    // An edit keeps staff decisions (tamper audit 2026-12-20): a review staff
+    // hid stays hidden, and new text drops the staff reply and the homepage
+    // pin, which were given to the old words. Re-submitting used to put a
+    // hidden review back live with the reply still under it.
+    const { data: prior } = await admin.from("reviews").select("status, text").eq("product_id", product.id).eq("user_id", userData.user.id).maybeSingle();
+    const row: Record<string, unknown> = {
+      product_id: product.id,
+      user_id: userData.user.id,
+      stars,
+      text,
+      // Live immediately - no approval gate. Moderation is now
+      // hide/reply only; a bad review gets hidden after the fact rather
+      // than every review waiting on staff before anyone sees it.
+      status: prior?.status === "hidden" ? "hidden" : "approved",
+      admin_reviewed_at: null,
+      user_name: userName,
+      updated_at: new Date().toISOString(),
+    };
+    if (prior && prior.text !== text) { row.reply = null; row.reply_at = null; row.home_pin = null; }
+    const { error: upsertErr } = await admin.from("reviews").upsert(row, { onConflict: "product_id,user_id" });
     if (upsertErr) return json({ ok: false, error: "Could not save review." }, 500);
 
     return json({ ok: true });

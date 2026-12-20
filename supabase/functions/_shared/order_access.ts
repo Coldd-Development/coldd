@@ -67,7 +67,7 @@ export async function verifyOrderAccess(
   order: OrderRow | null,
   getUserId: () => Promise<string | null>,
   token: string,
-  opts: { requirePaid?: boolean; windowMs?: number; allowTest?: boolean } = {},
+  opts: { requirePaid?: boolean; windowMs?: number; allowTest?: boolean; ownerOnly?: boolean } = {},
 ): Promise<Verdict> {
   if (!order) return { ok: false, status: 404, error: "Order not found." };
   if (opts.requirePaid && order.status !== "paid") {
@@ -86,6 +86,12 @@ export async function verifyOrderAccess(
     }
     if (uid !== order.user_id && uid !== (order.purchased_by_user_id || null)) {
       return { ok: false, status: 403, error: "This order belongs to a different account." };
+    }
+    // Files go to the account that owns the order: for a gift that is the
+    // recipient only (tamper audit 2026-12-20: the gift buyer could download
+    // the gifted files too, two copies for one licence).
+    if (opts.ownerOnly && uid !== order.user_id) {
+      return { ok: false, status: 403, code: "GIFT_RECIPIENT_ONLY", error: "This order was a gift, so only the account it was gifted to can download its files." };
     }
     return { ok: true, via: "account" };
   }
