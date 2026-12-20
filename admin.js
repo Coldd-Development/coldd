@@ -2245,15 +2245,21 @@
       svg += '<path class="pc-line" style="stroke:' + color + '" d="M' + (L > 0 && !CH.complete ? pts.slice(0, L) : pts).join('L') + '"/>';
       if (L > 0 && !CH.complete) svg += '<path class="pc-line is-part" style="stroke:' + color + '" d="M' + pts.slice(L - 1).join('L') + '"/>';
     });
-    // End labels with a short key line, nudged apart so they never overlap.
+    // End labels with a short key line, level with their line's end. Labels that would overlap
+    // form a group centred on their lines' ends; a label with room stays where its line ends.
     if (!narrow && !CH.single) {
-      var labels = series.map(function (s) { return { s: s, y: Y((s.plot || s.data)[L]) }; }).sort(function (a, b) { return a.y - b.y; });
-      var gap = 16, bottom = padT + ih + 4;
-      for (var i = 1; i < labels.length; i++) if (labels[i].y < labels[i - 1].y + gap) labels[i].y = labels[i - 1].y + gap;
-      var over = labels[labels.length - 1].y - bottom;
-      if (over > 0) labels.forEach(function (l) { l.y -= over; });
-      for (var j = labels.length - 2; j >= 0; j--) if (labels[j].y > labels[j + 1].y - gap) labels[j].y = labels[j + 1].y - gap;
-      labels.forEach(function (l) { if (l.y < padT + 6) l.y = padT + 6; });
+      var labels = series.map(function (s) { return { s: s, t: Y((s.plot || s.data)[L]) }; }).sort(function (a, b) { return a.t - b.t; });
+      var gap = 16, lTop = padT + 6, lBottom = padT + ih + 4, groups = [];
+      var gTop = function (g) { var h = (g.items.length - 1) * gap; return Math.max(lTop, Math.min(lBottom - h, g.sum / g.items.length - h / 2)); };
+      labels.forEach(function (l) {
+        groups.push({ items: [l], sum: l.t });
+        while (groups.length > 1) {
+          var g = groups[groups.length - 1], p = groups[groups.length - 2];
+          if (gTop(p) + p.items.length * gap <= gTop(g)) break;
+          p.items = p.items.concat(g.items); p.sum += g.sum; groups.pop();
+        }
+      });
+      groups.forEach(function (g) { var y0 = gTop(g); g.items.forEach(function (l, k) { l.y = y0 + k * gap; }); });
       var lx = padL + iw + 12;
       labels.forEach(function (l) {
         svg += '<line class="pc-key" style="stroke:' + (l.s.color || pfVar(l.s.key)) + '" x1="' + lx + '" x2="' + (lx + 10) + '" y1="' + l.y.toFixed(1) + '" y2="' + l.y.toFixed(1) + '"/>' +
@@ -5429,6 +5435,34 @@
     var s = start ? start.getTime() : -Infinity, e = end ? end.getTime() : Infinity;
     return extFees().reduce(function (sum, x) { return x.t >= s && x.t < e && (!pf || XF_PF[x.cat] === pf) ? sum + x.aud : sum; }, 0);
   }
+  // Gross and Net sales charts: the lines picked in the platform menu. Global ('all') is every
+  // platform added up; Robux joins a line at the DevEx rate, the hover keeps A$ and R$ apart.
+  function anPickSeries(ch, sel) {
+    var b = ch.buckets, every = ch.series, global = sel.indexOf('all') >= 0;
+    var rate = function (i) { return DEVEX_USD_PER_ROBUX * audRateOn(b[i].start.getTime()); };
+    var withPlot = function (s) {
+      if (s.robuxTotal) s.plot = s.data.map(function (v, i) { return v + (s.robux[i] || 0) * rate(i); });
+      return s;
+    };
+    var sumAt = function (f) { return b.map(function (_, i) { return every.reduce(function (a, s) { return a + (f(s)[i] || 0); }, 0); }); };
+    var out = [];
+    if (global) {
+      var data = sumAt(function (s) { return s.data; }), rbx = sumAt(function (s) { return s.robux; });
+      out.push(withPlot({ key: 'all', label: 'All platforms', color: 'var(--ok)', data: data, robux: rbx, total: anSum(data), robuxTotal: anSum(rbx) }));
+    }
+    every.forEach(function (s) { if (sel.indexOf(s.key) >= 0) out.push(withPlot(s)); });
+    ch.series = out;
+    ch.single = out.length === 1;
+    ch.tip = function (i) {
+      var rows = global ? every : out, aud = 0, rb = 0;
+      rows.forEach(function (s) { aud += s.data[i]; rb += s.robux[i] || 0; });
+      var html = rows.map(function (s) { return '<div style="--pf:' + pfVar(s.key) + '"><i></i>' + esc(s.label) + '<b>' + pfValue(s.key, s.data[i], s.robux[i]) + '</b></div>'; }).join('');
+      if (global || rows.length > 1) html += '<div class="adm-pc-tip-total">' + (global ? 'All platforms' : 'Total') + '<b>' + fmtA(aud + rb * rate(i)) + '</b></div>' +
+        (rb ? '<p class="adm-pc-tip-note">Includes ' + RBX_IC + ' ' + num(rb) + '</p>' : '');
+      return html;
+    };
+    return ch;
+  }
   // A platform chart's money less the fees taken from it (never below zero).
   function anNetOff(ch) {
     var b = ch.buckets, n = b.length, first = b[0].start.getTime(), ends = b.map(function (x) { return x.end.getTime(); }), last = ends[n - 1], at = {};
@@ -5733,18 +5767,30 @@
     return out;
   }
   // Platform filters on the Analytics panels ('all' = every platform), remembered per panel.
-  var AN_PF = { gross: 'all', top: 'all', vol: 'all', cats: 'all', aov: 'all', pm: 'all' };
+  // gross is a list: 'all' (Global) is one line of every platform added up, plus a line per platform picked.
+  var AN_PF = { gross: ['all'], top: 'all', vol: 'all', cats: 'all', aov: 'all', pm: 'all' };
+  function anGrossSel(v) {
+    var list = Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : [];
+    var out = ['all'].concat(HOME_PLATFORMS.map(function (p) { return p.key; })).filter(function (k) { return list.indexOf(k) >= 0; });
+    return out.length ? out : ['all'];
+  }
   try {
     var anPfSaved = JSON.parse(localStorage.getItem('coldd_admin_an_pf_v1') || '{}') || {};
-    Object.keys(AN_PF).forEach(function (k) { if (typeof anPfSaved[k] === 'string') AN_PF[k] = anPfSaved[k]; });
+    Object.keys(AN_PF).forEach(function (k) {
+      if (k === 'gross') { if (anPfSaved.gross != null) AN_PF.gross = anGrossSel(anPfSaved.gross); }
+      else if (typeof anPfSaved[k] === 'string') AN_PF[k] = anPfSaved[k];
+    });
     if (!anPfSaved.pm) AN_PF.pm = localStorage.getItem('coldd_admin_pm_src_v1') || 'all';
   } catch (_) {}
   function anPfOk(key, pf) { return AN_PF[key] === 'all' || pf === AN_PF[key]; }
   function anPfLabel(key) { var p = HOME_PLATFORMS.filter(function (x) { return x.key === AN_PF[key]; })[0]; return p ? p.label : ''; }
   document.querySelectorAll('[data-an-pf]').forEach(function (el) {
-    var key = el.getAttribute('data-an-pf');
-    var drop = makeDropdown(el, { onChange: function (v) {
-      AN_PF[key] = v || 'all';
+    var key = el.getAttribute('data-an-pf'), multi = key === 'gross';
+    var drop = makeDropdown(el, { multi: multi, onChange: function (v) {
+      if (multi) {
+        AN_PF.gross = anGrossSel(v);
+        if (AN_PF.gross.join() !== (v || []).join()) drop.setValue(AN_PF.gross, true);
+      } else AN_PF[key] = v || 'all';
       try { localStorage.setItem('coldd_admin_an_pf_v1', JSON.stringify(AN_PF)); } catch (_) {}
       if (curPanel === 'analytics') renderAnalytics(); else if (curPanel === 'site') renderSite();
     } });
@@ -5949,30 +5995,17 @@
     renderAnKpis(sales, w);
     // A panel's platform filter keeps only that platform's sales.
     function only(key) { return AN_PF[key] === 'all' ? sales : sales.filter(function (x) { return x.pf === AN_PF[key]; }); }
-    var gross = only('gross');
     var chart = $('admAnChart');
     if (chart) {
       var b = anBuckets(sales);
-      chart.__chart = pfChartData(gross, b.buckets, b.step, 'Gross sales in AU$ for each platform over the selected range');
-      // One platform: its Robux joins the line at the DevEx rate, so a Robux platform (Parcel)
-      // is not a flat line at A$0; the hover still shows its own A$ and R$.
-      if (AN_PF.gross !== 'all') chart.__chart.series = chart.__chart.series.filter(function (s) { return s.key === AN_PF.gross; }).map(function (s) {
-        if (!s.robuxTotal) return s;
-        s.plot = s.data.map(function (v, i) { return v + (s.robux[i] || 0) * DEVEX_USD_PER_ROBUX * audRateOn(b.buckets[i].start.getTime()); });
-        return s;
-      });
+      chart.__chart = anPickSeries(pfChartData(sales, b.buckets, b.step, 'Gross sales in AU$ over the selected range'), AN_PF.gross);
       drawPlatChart(chart);
     }
     var label = RANGE_DAYS === 1 ? '24h' : RANGE_DAYS + 'd';
     var netBox = $('admAnNetChart');
     if (netBox) {
       var nb = anBuckets(sales);
-      netBox.__chart = anNetOff(pfChartData(gross, nb.buckets, nb.step, 'Net sales in AU$, after platform and processor fees, for each platform over the selected range'));
-      if (AN_PF.gross !== 'all') netBox.__chart.series = netBox.__chart.series.filter(function (s) { return s.key === AN_PF.gross; }).map(function (s) {
-        if (!s.robuxTotal) return s;
-        s.plot = s.data.map(function (v, i) { return v + (s.robux[i] || 0) * DEVEX_USD_PER_ROBUX * audRateOn(nb.buckets[i].start.getTime()); });
-        return s;
-      });
+      netBox.__chart = anPickSeries(anNetOff(pfChartData(sales, nb.buckets, nb.step, 'Net sales in AU$, after platform and processor fees, over the selected range')), AN_PF.gross);
       drawPlatChart(netBox);
     }
     // Platform performance shows every platform, whatever the Gross sales chart is filtered to.
