@@ -5125,151 +5125,321 @@
         }).finally(function () { robloxUnlinkBtn.disabled = false; });
       });
 
-      var refStats = null, refLoaded = false, refEditing = null, refRequestKey = null;
-      function refFmtUsd(n) { return '$' + Number(n || 0).toFixed(2) + ' USD'; }
-      function refFmtRobux(n) { return 'R$ ' + Number(n || 0).toLocaleString(); }
-      function refNative(source, n) { return source.indexOf('robux') >= 0 ? refFmtRobux(n) : refFmtUsd(n); }
-      function refFmtDate(iso) { return new Date(iso).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}); }
-      function refEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
-      var refSource = document.getElementById('refSourceCurrency');
-      var refMethod = document.getElementById('refPayoutMethod');
-      var refPayoutForm = document.getElementById('refPayoutForm');
-      function refMethodFields() {
-        if (!refMethod) return;
-        var method=refMethod.value, source=refSource.value, rb=source.indexOf('robux')>=0;
-        document.getElementById('refPaypalField').hidden=method!=='usd';
-        document.getElementById('refGamepassField').hidden=method!=='robux';
-        document.getElementById('refPaypalEmail').required=method==='usd';document.getElementById('refPaypalEmail').disabled=method!=='usd';
-        document.getElementById('refGamepassUrl').required=method==='robux';document.getElementById('refGamepassUrl').disabled=method!=='robux';
-        var amount=document.getElementById('refPayoutAmount'); amount.step=rb?'1':'0.01'; amount.min=rb?'1':'0.01';
-        document.getElementById('refAmountLabel').textContent=rb?'Amount (Robux)':'Amount (USD)';
-        document.getElementById('refMethodHelp').textContent=method==='robux'
-          ? 'Set your gamepass price to the amount requested and keep it on sale. This is the gamepass purchase price; Roblox deducts its fee and may hold the proceeds as pending Robux.'
-          : method==='usd' ? 'We send USD manually to your saved PayPal payout email. Check that the address belongs to your PayPal account.'
-          : 'Store credit keeps the same currency as these earnings. Once approved, put any amount toward a purchase and pay the remainder in the same currency.';
+      var refInit, refStats = null, refLoaded = false, refCode = null, refCodeP = null, refCur = 'usd', refProdLimit = 8, refActLimit = 8, refModalState = null, refRequestKey = null, refDemand = null, refLastFocus = null;
+      var REF_PATH = {
+        copy: 'M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z',
+        check: 'M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z',
+        pay: 'M560-440q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35ZM280-320q-33 0-56.5-23.5T200-400v-320q0-33 23.5-56.5T280-800h560q33 0 56.5 23.5T920-720v320q0 33-23.5 56.5T840-320H280Zm80-80h400q0-33 23.5-56.5T840-480v-160q-33 0-56.5-23.5T760-720H360q0 33-23.5 56.5T280-640v160q33 0 56.5 23.5T360-400Zm440 240H120q-33 0-56.5-23.5T40-240v-440h80v440h680v80ZM280-400v-320 320Z'
+      };
+      var REF_SOURCE = { usd: 'USD earnings', robux: 'Robux earnings', store_usd: 'Store credit earnings (USD)', store_robux: 'Store credit earnings (Robux)' };
+      var REF_METHOD = { usd: 'PayPal', robux: 'Roblox gamepass', store_credit: 'Store credit' };
+      function refIcon(d, n) { return '<svg viewBox="0 -960 960 960" width="' + n + '" height="' + n + '" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+      function refRobux(source) { return source === 'robux' || source === 'store_robux'; }
+      function refUsd(n) { return '$' + (Number(n) || 0).toFixed(2); }
+      function refRbx(n) { return 'R$ ' + Math.floor(Number(n) || 0).toLocaleString('en-US'); }
+      function refAmt(source, n) { return refRobux(source) ? refRbx(n) : refUsd(n); }
+      function refDate(iso, short) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, short ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }); }
+      function refMethods(source) { return source === 'usd' ? ['usd', 'store_credit'] : source === 'robux' ? ['robux', 'store_credit'] : ['store_credit']; }
+      function refBal(source) { var b = refStats && refStats.balances && refStats.balances[source] || {}; return { earned: Number(b.earned) || 0, held: Number(b.held) || 0, reserved: Number(b.reserved) || 0, paid: Number(b.paid) || 0, available: Number(b.available) || 0, debt: Number(b.debt) || 0 }; }
+      function refSources() { return ['usd', 'robux', 'store_usd', 'store_robux'].filter(function (k) { return refBal(k).available > 0; }); }
+      function refUuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        var a = new Uint8Array(16); crypto.getRandomValues(a); a[6] = (a[6] & 15) | 64; a[8] = (a[8] & 63) | 128;
+        var h = Array.prototype.map.call(a, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+        return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
       }
-      function refSelectSource() {
-        if(!refSource||!refMethod) return;
-        var source=refSource.value, old=refMethod.value;
-        refMethod.innerHTML=(source==='usd'?'<option value="usd">PayPal (USD)</option>':source==='robux'?'<option value="robux">Robux gamepass</option>':'')+'<option value="store_credit">Store credit</option>';
-        if(Array.prototype.some.call(refMethod.options,function(o){return o.value===old;})) refMethod.value=old;
-        var b=refStats&&refStats.balances&&refStats.balances[source]||{};
-        ['Earned','Available','Paid'].forEach(function(key){var el=document.getElementById('refStat'+key);if(el)el.textContent=refNative(source,b[key==='Available'?'available':key==='Earned'?'earned':'paid']);});
-        document.getElementById('refBalanceHelp').textContent=Number(b.debt)>0?'Previous refunds exceed remaining earnings by '+refNative(source,b.debt)+'. Future earnings cover that amount first.':'USD and Robux earnings stay separate. Test purchases do not earn commission.';
-        refMethodFields();
+      function refGamepassOk(v) {
+        try { var u = new URL(String(v || '').trim()); return u.protocol === 'https:' && /^(www\.)?roblox\.com$/i.test(u.hostname) && /^\/game-pass\/[1-9][0-9]*(\/.*)?$/.test(u.pathname); } catch (e) { return false; }
       }
-      function refEndEdit() {
-        refEditing=null;refRequestKey=null;refSource.disabled=false;refMethod.disabled=false;
-        document.getElementById('refPayoutAmount').disabled=false;
-        document.getElementById('refPayoutAmount').value='';
-        document.getElementById('refPayoutSubmit').querySelector('.btn-label').textContent='Request payout';
-        document.getElementById('refCancelEdit').hidden=true;
-        document.getElementById('refEditReason').hidden=true;
-        refSelectSource();
+      function refGetCode() {
+        if (refCode) return Promise.resolve(refCode);
+        if (!refCodeP) refCodeP = window.coldAuth.invokeFn('get-referral-code', {}).then(function (r) {
+          refCode = r && r.code || null; if (!refCode) refCodeP = null; return refCode;
+        }, function (e) { refCodeP = null; throw e; });
+        return refCodeP;
       }
-      function refreshReferrals() {
-        if(refLoaded||!window.coldAuth)return;refLoaded=true;
-        window.coldAuth.invokeFn('get-referral-stats',{}).then(function(res){
-          refStats=res;refSelectSource();
-          var details=res.paymentDetails||{};
-          if(!refEditing){document.getElementById('refPaypalEmail').value=details.paypal_email||'';document.getElementById('refGamepassUrl').value=details.gamepass_url||'';}
-          document.getElementById('refCreditBalance').textContent='Store credit ready to spend: '+refFmtUsd(res.credit&&res.credit.usd)+' and '+refFmtRobux(res.credit&&res.credit.robux)+'.';
-          var rows=res.recentSales||[];
-          document.getElementById('refActivityBody').innerHTML=rows.length?rows.map(function(r){return '<tr><td>'+refEsc(r.product)+'</td><td>'+refFmtDate(r.date)+'</td><td>'+refNative(r.currency,r.earned)+(r.currency.indexOf('store_')===0?' store credit':'')+'</td></tr>';}).join(''):'<tr><td colspan="3" class="adm-empty">No referral sales yet.</td></tr>';
-          var payouts=res.payouts||[];
-          document.getElementById('refPayoutBody').innerHTML=payouts.length?payouts.map(function(p){
-            var status=p.status==='paid'?'Completed':p.status==='denied'?'Denied':p.status==='changes_requested'?'Update details':'Requested';
-            var tone=p.status==='paid'?'ok':p.status==='denied'?'err':'warn';
-            var detail=p.status==='changes_requested'?p.change_reason:p.status==='denied'?p.note:p.transfer_reference;
-            var action=p.status==='changes_requested'?'<button type="button" class="btn btn-ghost ref-revise" data-id="'+refEsc(p.id)+'">Update details</button>':'';
-            return '<tr><td>'+refFmtDate(p.requested_at)+'</td><td>'+({usd:'PayPal',robux:'Robux gamepass',store_credit:'Store credit'}[p.method])+'</td><td>'+refNative(p.source_currency,p.source_currency.indexOf('robux')>=0?p.amount_robux:p.amount_usd)+'</td><td><span class="dt-badge '+tone+'">'+status+'</span>'+(detail?'<p class="ref-detail-note">'+refEsc(detail)+'</p>':'')+action+'</td></tr>';
-          }).join(''):'<tr><td colspan="4" class="adm-empty">No payout requests yet.</td></tr>';
-        }).catch(function(err){refLoaded=false;var msg=refPayoutForm&&refPayoutForm.querySelector('.auth-msg');if(msg){msg.className='auth-msg show';msg.textContent=err.message||'Could not load referrals. Reload to try again.';}});
+      function refCopyText(text) {
+        if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+        return new Promise(function (ok, no) {
+          var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+          document.body.appendChild(t); t.select(); var done = false; try { done = document.execCommand('copy'); } catch (e) {}
+          t.remove(); if (done) ok(); else no(new Error('copy'));
+        });
       }
-      if(refSource)refSource.addEventListener('change',function(){refRequestKey=null;refSelectSource();});
-      if(refMethod)refMethod.addEventListener('change',function(){refRequestKey=null;refMethodFields();});
-      var refCancelEdit=document.getElementById('refCancelEdit');if(refCancelEdit)refCancelEdit.addEventListener('click',refEndEdit);
-      var refHistory=document.getElementById('refPayoutBody');
-      if(refHistory)refHistory.addEventListener('click',function(e){
-        var button=e.target.closest('.ref-revise');if(!button||!refStats)return;
-        var p=(refStats.payouts||[]).filter(function(p){return p.id===button.getAttribute('data-id');})[0];if(!p)return;
-        refEditing=p.id;refSource.value=p.source_currency;refSelectSource();refMethod.value=p.method;refMethodFields();
-        refSource.disabled=true;refMethod.disabled=true;
-        var amount=document.getElementById('refPayoutAmount');amount.value=p.source_currency.indexOf('robux')>=0?p.amount_robux:p.amount_usd;amount.disabled=true;
-        document.getElementById('refPaypalEmail').value=p.paypal_email||'';document.getElementById('refGamepassUrl').value=p.gamepass_url||'';
-        document.getElementById('refEditReason').textContent=p.change_reason;document.getElementById('refEditReason').hidden=false;
-        document.getElementById('refPayoutSubmit').querySelector('.btn-label').textContent='Resubmit corrected details';
-        refCancelEdit.hidden=false;refPayoutForm.scrollIntoView({behavior:'smooth',block:'center'});
-      });
-      if(refPayoutForm)refPayoutForm.addEventListener('input',function(){refRequestKey=null;});
-      if(refPayoutForm)refPayoutForm.addEventListener('submit',function(e){
-        e.preventDefault();if(!refPayoutForm.reportValidity())return;
-        var amount=Number(document.getElementById('refPayoutAmount').value),msg=refPayoutForm.querySelector('.auth-msg'),btn=document.getElementById('refPayoutSubmit');
-        if(!Number.isFinite(amount)||amount<=0){msg.className='auth-msg show';msg.textContent='Enter a positive payout amount.';return;}
-        if(btn.disabled)return;
-        var payload={method:refMethod.value,sourceCurrency:refSource.value,amount:amount,paypalEmail:document.getElementById('refPaypalEmail').value.trim(),gamepassUrl:document.getElementById('refGamepassUrl').value.trim()};
-        if(!refRequestKey)refRequestKey=crypto.randomUUID();payload.idempotencyKey=refRequestKey;
-        if(refEditing)payload.id=refEditing;
-        setBtnLoading(btn,true);
-        window.coldAuth.invokeFn(refEditing?'update-referral-payout':'request-referral-payout',payload).then(function(){
-          setBtnLoading(btn,false);refEndEdit();msg.className='auth-msg ok show';msg.textContent='Request received. Allow around 72 hours for review and fulfillment. We will email you with updates.';
-          refLoaded=false;refreshReferrals();
-        }).catch(function(err){setBtnLoading(btn,false);msg.className='auth-msg show';msg.textContent=err.message||'Could not submit your request. Please retry.';});
-      });
 
       var refProdBody = document.getElementById('refProdBody');
-      if (refProdBody) {
-        var fmt = function (n) { return window.__money ? window.__money(n) : ('$' + n); };
-        var refProdSearch = document.getElementById('refProdSearch');
-        var refProdCatSel = document.getElementById('refProdCat');
-        var refCode = null;
-
-        var allProducts = (window.__CATALOG || []).slice().sort(function (a, b) { return a.title.localeCompare(b.title); });
-        if (refProdCatSel) {
-          var cats = [];
-          allProducts.forEach(function (p) { if (p.cat && cats.indexOf(p.cat) < 0) cats.push(p.cat); });
-          cats.sort();
-          refProdCatSel.innerHTML = '<option value="all">All categories</option>' +
-            cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
-          if (window.__coldSelect) window.__coldSelect(refProdCatSel);
-        }
-
-        function renderProdRows() {
-          var q = (refProdSearch && refProdSearch.value || '').trim().toLowerCase();
-          var wantCat = (refProdCatSel && refProdCatSel.value) || 'all';
-          var rows = allProducts.filter(function (p) {
-            if (wantCat !== 'all' && p.cat !== wantCat) return false;
-            if (q && p.title.toLowerCase().indexOf(q) < 0) return false;
-            return true;
-          });
-          if (!rows.length) { refProdBody.innerHTML = '<p class="dash-empty-note">No products match your search.</p>'; return; }
-          if (!refCode) { refProdBody.innerHTML = '<p class="dash-empty-note">Loading…</p>'; return; }
-          refProdBody.innerHTML = rows.map(function (p) {
-            var earn = Math.round(p.priceNum * 0.2 * 100) / 100;
-            var link = '/product/' + encodeURIComponent(p.id) + '?ref=' + encodeURIComponent(refCode);
-            return '<div class="dash-row"><span class="dr-thumb" style="background-image:url(\'' + esc(p.image) + '\')"></span>' +
-              '<div class="dr-main"><div class="dr-title">' + esc(p.title) + '</div>' +
-              '<div class="dr-sub">' + esc(p.cat || '') + (p.cat ? ' · ' : '') + 'Up to $' + earn.toFixed(2) + ' USD per USD sale, after discounts</div></div>' +
-              '<div class="dr-actions"><button class="btn btn-primary ref-prod-copy" type="button" data-link="' + esc(link) + '">Copy link</button></div></div>';
-          }).join('');
-          refProdBody.querySelectorAll('.ref-prod-copy').forEach(function (b) {
-            b.addEventListener('click', function () {
-              var link = location.origin + b.getAttribute('data-link');
-              try { navigator.clipboard.writeText(link); } catch (_) {}
-              var t = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = t; }, 1400);
-            });
-          });
-        }
-
-        if (refProdSearch) refProdSearch.addEventListener('input', renderProdRows);
-        if (refProdCatSel) refProdCatSel.addEventListener('change', renderProdRows);
-
-        renderProdRows();
-        window.coldAuth.invokeFn('get-referral-code', {}).then(function (r) {
-          refCode = r && r.code;
-          renderProdRows();
-        }).catch(function () {});
+      var refProdSearch = document.getElementById('refProdSearch');
+      var refProdClear = document.getElementById('refProdClear');
+      var refProdMore = document.getElementById('refProdMore');
+      function refProducts() {
+        var dem = refDemand || window.__DEMAND || {};
+        function pop(p) { var d = dem[p.id]; return d ? (d.sales || 0) * 1000 + (d.views || 0) : 0; }
+        return (window.__CATALOG || []).filter(function (p) { return p && p.id && p.priceNum > 0; }).map(function (p, i) { return { p: p, pop: pop(p), i: i }; })
+          .sort(function (a, b) { return (b.pop - a.pop) || ((b.p.reviews || 0) - (a.p.reviews || 0)) || ((b.p.rating || 0) - (a.p.rating || 0)) || (a.i - b.i); })
+          .map(function (x) { return x.p; });
       }
+      function refRenderProds() {
+        if (!refProdBody) return;
+        var q = (refProdSearch && refProdSearch.value || '').trim().toLowerCase();
+        var words = q ? q.split(/\s+/) : [];
+        var all = refProducts();
+        var rows = words.length ? all.filter(function (p) {
+          var hay = (p.title + ' ' + (p.cat || '')).toLowerCase();
+          return words.every(function (w) { return hay.indexOf(w) >= 0; });
+        }) : all;
+        if (refProdClear) refProdClear.hidden = !q;
+        var label = document.getElementById('refListLabel');
+        if (label) label.textContent = words.length ? rows.length + (rows.length === 1 ? ' result' : ' results') : 'Popular';
+        if (refProdMore) refProdMore.hidden = rows.length <= refProdLimit;
+        if (!rows.length) { refProdBody.innerHTML = '<p class="rf-empty">' + (all.length ? 'No products match.' : 'Loading…') + '</p>'; return; }
+        refProdBody.innerHTML = rows.slice(0, refProdLimit).map(function (p) {
+          var href = '/product/' + encodeURIComponent(p.id);
+          var earn = Math.round(p.priceNum * 20) / 100;
+          var rbx = !p.robuxDisabled && p.robuxPrice > 0 ? Math.floor(p.robuxPrice * 0.2) : 0;
+          return '<div class="rf-prow"><a class="dr-thumb" href="' + href + '" style="background-image:url(\'' + esc(p.image) + '\')" tabindex="-1" aria-hidden="true"></a>' +
+            '<div class="rf-pmain"><a class="rf-ptitle" href="' + href + '">' + esc(p.title) + '</a>' +
+            '<div class="rf-psub">' + refUsd(p.priceNum) + (p.was > p.priceNum ? '<s>' + refUsd(p.was) + '</s>' : '') + (p.cat ? '<span class="rf-pcat"> · ' + esc(p.cat) + '</span>' : '') + '</div></div>' +
+            '<div class="rf-pearn"><b class="money">' + refUsd(earn) + '</b>' + (rbx > 0 ? '<span>or ' + refRbx(rbx) + '</span>' : '') + '</div>' +
+            '<button class="btn btn-ghost rf-copy" type="button" data-slug="' + esc(p.id) + '">' + refIcon(REF_PATH.copy, 15) + '<span>Copy link</span></button></div>';
+        }).join('');
+      }
+      function refCopyState(b, state) {
+        var label = b.querySelector('span'); clearTimeout(b._refT);
+        b.classList.toggle('is-done', state === 'done');
+        b.querySelector('svg').outerHTML = refIcon(state === 'done' ? REF_PATH.check : REF_PATH.copy, state === 'done' ? 16 : 15);
+        label.textContent = state === 'done' ? 'Copied' : state === 'fail' ? 'Try again' : 'Copy link';
+        if (state) b._refT = setTimeout(function () { refCopyState(b, ''); }, 1800);
+      }
+      if (refProdBody) refProdBody.addEventListener('click', function (e) {
+        var b = e.target.closest('.rf-copy'); if (!b) return;
+        var slug = b.getAttribute('data-slug');
+        refGetCode().then(function (code) {
+          if (!code) throw new Error('code');
+          return refCopyText(location.origin + '/product/' + encodeURIComponent(slug) + '?ref=' + encodeURIComponent(code));
+        }).then(function () { refCopyState(b, 'done'); }, function () { refCopyState(b, 'fail'); });
+      });
+      if (refProdSearch) refProdSearch.addEventListener('input', function () { refProdLimit = 8; refRenderProds(); });
+      if (refProdClear) refProdClear.addEventListener('click', function () { refProdSearch.value = ''; refProdLimit = 8; refRenderProds(); refProdSearch.focus(); });
+      if (refProdMore) refProdMore.addEventListener('click', function () { refProdLimit += 10; refRenderProds(); });
+
+      function refRenderEarn() {
+        var figs = document.getElementById('refFigs'), note = document.getElementById('refNote'), btn = document.getElementById('refCashOut');
+        if (!figs) return;
+        document.querySelectorAll('#refCurSeg [data-cur]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-cur') === refCur); });
+        if (btn) btn.disabled = !refStats || !refSources().length;
+        if (!refStats) { figs.innerHTML = '<div class="rf-fig"><span>Loading…</span></div>'; if (note) note.hidden = true; return; }
+        var b = refBal(refCur), s = refBal('store_' + refCur), review = Math.max(0, b.reserved - b.paid);
+        var parts = ['<div class="rf-fig"><b>' + refAmt(refCur, b.available) + '</b><span>ready to cash out</span></div>'];
+        if (b.held > 0) parts.push('<div class="rf-fig" title="Sales are held for 14 days before you can cash them out."><b>' + refAmt(refCur, b.held) + '</b><span>on hold</span></div>');
+        if (review > 0) parts.push('<div class="rf-fig"><b>' + refAmt(refCur, review) + '</b><span>in review</span></div>');
+        parts.push('<div class="rf-fig"><b>' + refAmt(refCur, b.earned + b.held) + '</b><span>earned</span></div>');
+        parts.push('<div class="rf-fig"><b>' + refAmt(refCur, b.paid) + '</b><span>paid out</span></div>');
+        if (s.available > 0) parts.push('<div class="rf-fig rf-fig-wide"><b>' + refAmt(refCur, s.available) + '</b><span>store credit earnings</span></div>');
+        figs.innerHTML = parts.join('');
+        var notes = [];
+        if (b.debt > 0) notes.push('Refunds took ' + refAmt(refCur, b.debt) + ' more than you had earned. New sales cover it first.');
+        var credit = refStats.credit ? Number(refStats.credit[refCur]) || 0 : 0;
+        if (credit > 0) notes.push('You have ' + refAmt(refCur, credit) + ' store credit to spend at checkout.');
+        if (note) { note.innerHTML = notes.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join(''); note.hidden = !notes.length; }
+      }
+      var refCurSeg = document.getElementById('refCurSeg');
+      if (refCurSeg) refCurSeg.addEventListener('click', function (e) {
+        var x = e.target.closest('[data-cur]'); if (!x) return;
+        refCur = x.getAttribute('data-cur'); refRenderEarn();
+      });
+
+      function refProductFor(r) {
+        var cat = window.__CATALOG || [];
+        for (var i = 0; i < cat.length; i++) if ((r.slug && cat[i].id === r.slug) || (!r.slug && cat[i].title === r.product)) return cat[i];
+        return null;
+      }
+      function refRenderActivity() {
+        var box = document.getElementById('refActivity'), more = document.getElementById('refActMore');
+        if (!box || !refStats) return;
+        var items = (refStats.recentSales || []).map(function (r) { return { sale: r, at: Date.parse(r.date) || 0 }; })
+          .concat((refStats.payouts || []).map(function (p) { return { pay: p, at: Date.parse(p.requested_at) || 0 }; }))
+          .sort(function (a, b) { return b.at - a.at; });
+        if (more) more.hidden = items.length <= refActLimit;
+        if (!items.length) { box.innerHTML = '<p class="rf-empty">No sales yet.</p>'; return; }
+        var now = Date.now();
+        box.innerHTML = '<div class="dash-rows">' + items.slice(0, refActLimit).map(function (it) {
+          if (it.sale) {
+            var r = it.sale, p = refProductFor(r);
+            var ready = Date.parse(r.readyAt) || (it.at + 14 * 864e5);
+            var store = String(r.currency || '').indexOf('store_') === 0;
+            return '<div class="dash-row">' + (p ? '<span class="dr-thumb" style="background-image:url(\'' + esc(p.image) + '\')"></span>' : '<span class="rf-ico">' + refIcon(REF_PATH.pay, 18) + '</span>') +
+              '<div class="dr-main"><div class="dr-title">' + esc(p ? p.title : r.product) + '</div><div class="dr-sub">' + refDate(r.date) + (ready > now ? ' · on hold until ' + refDate(new Date(ready).toISOString(), true) : '') + '</div></div>' +
+              '<div class="rf-amt money">+' + refAmt(r.currency, r.earned) + (store ? '<small>store credit</small>' : '') + '</div></div>';
+          }
+          var q = it.pay, src = q.source_currency, amount = refRobux(src) ? q.amount_robux : q.amount_usd, sub = '', extra = '';
+          var done = q.resolved_at || q.updated_at || q.requested_at;
+          if (q.status === 'paid') sub = 'Paid ' + refDate(done) + (q.transfer_reference ? ' · Ref ' + esc(q.transfer_reference) : '');
+          else if (q.status === 'denied') { sub = 'Denied ' + refDate(done); if (q.note) extra = '<div class="rf-reason">' + esc(q.note) + '</div>'; }
+          else if (q.status === 'changes_requested') {
+            sub = 'Needs new details';
+            extra = '<div class="rf-reason is-warn">' + esc(q.change_reason || 'Check your payment details and send them again.') + '</div><button class="btn btn-ghost rf-fix" type="button" data-id="' + esc(q.id) + '">Update details</button>';
+          } else sub = 'In review · requested ' + refDate(q.requested_at);
+          return '<div class="dash-row"><span class="rf-ico">' + refIcon(REF_PATH.pay, 18) + '</span>' +
+            '<div class="dr-main"><div class="dr-title">Cash-out to ' + (q.method === 'usd' ? 'PayPal' : q.method === 'robux' ? 'a gamepass' : 'store credit') + '</div><div class="dr-sub">' + sub + '</div>' + extra + '</div>' +
+            '<div class="rf-amt' + (q.status === 'denied' ? ' is-void' : '') + '">-' + refAmt(src, amount) + '</div></div>';
+        }).join('') + '</div>';
+      }
+      var refActBox = document.getElementById('refActivity');
+      if (refActBox) refActBox.addEventListener('click', function (e) {
+        var b = e.target.closest('.rf-fix'); if (!b || !refStats) return;
+        var q = (refStats.payouts || []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (!q) return;
+        var saved = refStats.paymentDetails || {};
+        refRequestKey = null;
+        refOpenModal({ step: 'edit', payout: q, source: q.source_currency, method: q.method, value: refRobux(q.source_currency) ? q.amount_robux : q.amount_usd,
+          paypal: q.paypal_email || saved.paypal_email || '', gamepass: q.gamepass_url || saved.gamepass_url || '' });
+      });
+      var refActMore = document.getElementById('refActMore');
+      if (refActMore) refActMore.addEventListener('click', function () { refActLimit += 10; refRenderActivity(); });
+
+      var refModal = document.getElementById('refModal'), refModalBody = document.getElementById('refModalBody'), refModalTitle = document.getElementById('refModalTitle');
+      function refAmountText(source, n) { return refRobux(source) ? String(Math.floor(n)) : (Math.floor(n * 100 + 1e-6) / 100).toFixed(2); }
+      function refOpenModal(st) {
+        if (!refModal) return;
+        refModalState = st; refLastFocus = document.activeElement;
+        refRenderModal(); refModal.hidden = false;
+        var box = refModal.querySelector('.rf-modal'); if (box) { box.setAttribute('tabindex', '-1'); box.focus({ preventScroll: true }); }
+      }
+      function refCloseModal() {
+        if (!refModal || refModal.hidden || (refModalState && refModalState.busy)) return;
+        refModal.hidden = true; refModalState = null;
+        if (refLastFocus && refLastFocus.focus) refLastFocus.focus();
+      }
+      function refAmountNum(st) { var v = String(st.amount || '').replace(/[\s,$]/g, ''); return /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN; }
+      function refDetailFields(st) {
+        if (st.method === 'usd') return '<div class="auth-field"><label for="refPaypal">PayPal email</label><input id="refPaypal" type="email" maxlength="254" autocomplete="email" value="' + esc(st.paypal) + '" /></div>';
+        if (st.method === 'robux') return '<div class="auth-field"><label for="refGamepass">Gamepass link</label><input id="refGamepass" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="300" placeholder="https://www.roblox.com/game-pass/123456789" value="' + esc(st.gamepass) + '" /></div>' +
+          '<p class="rf-help">Price it at exactly <b id="refGpPrice">' + refRbx(st.step === 'edit' ? st.value : refAmountNum(st) || 0) + '</b> and keep it on sale. Roblox keeps 30%.</p>';
+        return '';
+      }
+      function refMsg(st) { return '<div class="auth-msg' + (st.err ? ' show' : '') + '" role="alert">' + esc(st.err || '') + '</div>'; }
+      function refSendBtn(label) { return '<button type="button" class="btn btn-primary" data-act="send"><span class="btn-label">' + label + '</span><span class="btn-spinner" hidden></span></button>'; }
+      function refTo(st) { return st.method === 'usd' ? 'PayPal, ' + esc(String(st.paypal || '').trim()) : st.method === 'robux' ? esc(String(st.gamepass || '').trim()) : 'Store credit'; }
+      function refRenderModal() {
+        var st = refModalState; if (!st || !refModalBody) return;
+        var title = { form: 'Cash out', check: 'Check your cash-out', edit: 'Update details' }[st.step] || '';
+        refModalTitle.textContent = title; refModalTitle.hidden = !title;
+        var h = '';
+        if (st.step === 'form') {
+          h += '<div class="rf-label">From</div><div class="rf-opts" role="radiogroup" aria-label="From">' + refSources().map(function (k) {
+            return '<button type="button" class="rf-opt' + (k === st.source ? ' on' : '') + '" role="radio" aria-checked="' + (k === st.source) + '" data-src="' + k + '"><span class="rf-radio"></span><span class="rf-opt-name">' + REF_SOURCE[k] + '</span><b class="rf-opt-amt">' + refAmt(k, refBal(k).available) + '</b></button>';
+          }).join('') + '</div>';
+          h += '<div class="rf-label">To</div><div class="rf-seg" role="radiogroup" aria-label="To">' + refMethods(st.source).map(function (m) {
+            return '<button type="button" role="radio" aria-checked="' + (m === st.method) + '"' + (m === st.method ? ' class="on"' : '') + ' data-method="' + m + '">' + REF_METHOD[m] + '</button>';
+          }).join('') + '</div>';
+          h += '<div class="rf-fields"><div class="auth-field"><label for="refAmt">Amount</label><div class="rf-amt-in"><span>' + (refRobux(st.source) ? 'R$' : '$') + '</span><input id="refAmt" type="text" inputmode="' + (refRobux(st.source) ? 'numeric' : 'decimal') + '" autocomplete="off" value="' + esc(st.amount) + '" /><button type="button" class="rf-all" data-act="all">All</button></div></div>' + refDetailFields(st) + '</div>';
+          h += refMsg(st) + '<div class="confirm-actions"><button type="button" class="btn btn-ghost" data-act="close">Cancel</button><button type="button" class="btn btn-primary" data-act="next">Continue</button></div>';
+        } else if (st.step === 'check') {
+          h += '<dl class="rf-sum"><div><dt>Amount</dt><dd>' + refAmt(st.source, st.value) + '</dd></div><div><dt>From</dt><dd>' + REF_SOURCE[st.source] + '</dd></div><div><dt>To</dt><dd>' + refTo(st) + '</dd></div><div><dt>Arrives</dt><dd>Within about 72 hours</dd></div></dl>';
+          h += refMsg(st) + '<div class="confirm-actions"><button type="button" class="btn btn-ghost" data-act="back">Back</button>' + refSendBtn('Request cash-out') + '</div>';
+        } else if (st.step === 'edit') {
+          h += '<p class="rf-warn">' + esc(st.payout.change_reason || 'Check your payment details and send them again.') + '</p>';
+          h += '<dl class="rf-sum"><div><dt>Amount</dt><dd>' + refAmt(st.source, st.value) + '</dd></div><div><dt>From</dt><dd>' + REF_SOURCE[st.source] + '</dd></div><div><dt>To</dt><dd>' + REF_METHOD[st.method] + '</dd></div></dl>';
+          h += '<div class="rf-fields">' + refDetailFields(st) + '</div>' + refMsg(st) + '<div class="confirm-actions"><button type="button" class="btn btn-ghost" data-act="close">Cancel</button>' + refSendBtn('Send again') + '</div>';
+        } else {
+          h += '<div class="rf-done">' + refIcon(REF_PATH.check, 28) + '</div><h3 class="confirm-title rf-center">' + (st.edited ? 'Details sent' : 'Cash-out requested') + '</h3>' +
+            '<p class="rf-center">' + (st.method === 'store_credit' ? 'We\'ll email you when it\'s added to your store credit.' : 'We\'ll email you when it\'s paid.') + '</p><button type="button" class="btn btn-ghost rf-wide" data-act="close">Done</button>';
+        }
+        refModalBody.innerHTML = h;
+      }
+      function refCheckForm(st) {
+        if (st.step === 'form') {
+          var rb = refRobux(st.source), v = String(st.amount || '').replace(/[\s,$]/g, ''), max = refBal(st.source).available;
+          if (rb ? !/^\d+$/.test(v) : !/^\d+(\.\d{1,2})?$/.test(v)) return rb ? 'Enter a whole number of Robux.' : 'Enter an amount like 12.50.';
+          var n = Number(v);
+          if (!(n > 0)) return 'Enter an amount above zero.';
+          if (n > max + 1e-9) return 'You have ' + refAmt(st.source, max) + ' to cash out.';
+          st.value = n;
+        }
+        if (st.method === 'usd' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(st.paypal || '').trim())) return 'Enter the email on your PayPal account.';
+        if (st.method === 'robux' && !refGamepassOk(st.gamepass)) return 'Paste a gamepass link like https://www.roblox.com/game-pass/123456789';
+        return '';
+      }
+      function refSend() {
+        var st = refModalState; if (!st || st.busy) return;
+        var edit = st.step === 'edit';
+        if (edit) { st.err = refCheckForm(st); if (st.err) { refRenderModal(); return; } }
+        if (!refRequestKey) refRequestKey = refUuid();
+        var payload = { method: st.method, sourceCurrency: st.source, amount: st.value, paypalEmail: String(st.paypal || '').trim(), gamepassUrl: String(st.gamepass || '').trim(), idempotencyKey: refRequestKey };
+        if (edit) payload.id = st.payout.id;
+        st.busy = true; st.err = '';
+        var btn = refModalBody.querySelector('[data-act="send"]'); if (btn) setBtnLoading(btn, true);
+        window.coldAuth.invokeFn(edit ? 'update-referral-payout' : 'request-referral-payout', payload).then(function () {
+          st.busy = false; refRequestKey = null; st.edited = edit; st.step = 'done';
+          if (refModalState === st) refRenderModal();
+          refLoaded = false; refreshReferrals();
+        }, function (err) {
+          st.busy = false; st.err = err && err.message || 'Could not send it. Try again.';
+          if (refModalState === st) refRenderModal();
+        });
+      }
+      if (refModal) {
+        refModal.addEventListener('click', function (e) {
+          var st = refModalState; if (!st) return;
+          if (e.target === refModal || e.target.closest('#refModalClose')) { refCloseModal(); return; }
+          var src = e.target.closest('[data-src]'), mt = e.target.closest('[data-method]'), act = e.target.closest('[data-act]');
+          if (src && st.step === 'form') {
+            var k = src.getAttribute('data-src'); if (k === st.source) return;
+            st.source = k; st.method = refMethods(k)[0]; st.amount = refAmountText(k, refBal(k).available); st.err = ''; refRenderModal(); return;
+          }
+          if (mt && st.step === 'form') { st.method = mt.getAttribute('data-method'); st.err = ''; refRenderModal(); return; }
+          if (!act) return;
+          var a = act.getAttribute('data-act');
+          if (a === 'close') refCloseModal();
+          else if (a === 'all') { st.amount = refAmountText(st.source, refBal(st.source).available); var inp = document.getElementById('refAmt'); if (inp) inp.value = st.amount; var gp = document.getElementById('refGpPrice'); if (gp) gp.textContent = refRbx(refAmountNum(st) || 0); }
+          else if (a === 'next') { st.err = refCheckForm(st); if (!st.err) { st.step = 'check'; refRequestKey = null; } refRenderModal(); }
+          else if (a === 'back') { st.step = 'form'; st.err = ''; refRenderModal(); }
+          else if (a === 'send') refSend();
+        });
+        refModal.addEventListener('input', function (e) {
+          var st = refModalState; if (!st) return;
+          if (e.target.id === 'refAmt') { st.amount = e.target.value; var gp = document.getElementById('refGpPrice'); if (gp) gp.textContent = refRbx(refAmountNum(st) || 0); }
+          else if (e.target.id === 'refPaypal') st.paypal = e.target.value;
+          else if (e.target.id === 'refGamepass') st.gamepass = e.target.value;
+        });
+        refModal.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input')) return;
+          var go = refModalBody.querySelector('[data-act="next"], [data-act="send"]'); if (go) { e.preventDefault(); go.click(); }
+        });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && refModalState) refCloseModal(); });
+      }
+      var refCashOut = document.getElementById('refCashOut');
+      if (refCashOut) refCashOut.addEventListener('click', function () {
+        var srcs = refSources(); if (!srcs.length) return;
+        var source = srcs.indexOf(refCur) >= 0 ? refCur : srcs[0], saved = refStats.paymentDetails || {};
+        refRequestKey = null;
+        refOpenModal({ step: 'form', source: source, method: refMethods(source)[0], amount: refAmountText(source, refBal(source).available), paypal: saved.paypal_email || '', gamepass: saved.gamepass_url || '' });
+      });
+
+      function refreshReferrals() {
+        if (!refInit || refLoaded || !window.coldAuth) return;
+        refLoaded = true;
+        refGetCode().catch(function () {});
+        if (!refDemand && !window.__DEMAND && window.coldSupabase) {
+          refDemand = {};
+          (window.__demandP || window.coldSupabase.rpc('catalog_demand_signals', {})).then(function (r) {
+            (r && r.data || []).forEach(function (row) { refDemand[row.product_slug] = { sales: Number(row.sales_rank) || 0, views: Number(row.views_rank) || 0 }; });
+            if (!(refProdSearch && refProdSearch.value.trim())) refRenderProds();
+          }, function () {});
+        }
+        window.coldAuth.invokeFn('get-referral-stats', {}).then(function (res) {
+          refStats = res || {};
+          var m = document.getElementById('refLoadMsg'); if (m) { m.className = 'auth-msg'; m.textContent = ''; }
+          refRenderEarn(); refRenderActivity();
+        }, function (err) {
+          refLoaded = false;
+          var m = document.getElementById('refLoadMsg'); if (m) { m.className = 'auth-msg show'; m.textContent = err && err.message || 'Could not load your referrals. Reload to try again.'; }
+          var box = document.getElementById('refActivity'); if (box && !refStats) box.innerHTML = '';
+        });
+      }
+      refInit = true;
+      refRenderProds(); refRenderEarn();
+      var refPanel = document.getElementById('panel-referrals');
+      if (refPanel && !refPanel.hidden) refreshReferrals();
 
       dash.querySelectorAll('.wl-remove').forEach(function (x) {
         x.addEventListener('click', function () { var row = x.closest('.dash-row'); if (row) row.remove(); });

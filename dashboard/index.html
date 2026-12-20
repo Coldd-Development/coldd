@@ -27,6 +27,114 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261215dev" />
+  <style id="refPanelCss">
+#panel-referrals .money{color:var(--price)}
+#panel-referrals .dash-card-head{gap:12px}
+.rf-search{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 8px 0 18px;border:1px solid var(--hairline-strong);border-radius:var(--r-pill);background:var(--ink-25);color:var(--fg-3);cursor:text;transition:border-color .15s var(--ease),background .15s var(--ease)}
+.rf-search:focus-within{border-color:rgba(255,77,68,0.5);background:rgba(255,255,255,0.06)}
+.rf-search svg{flex:none}
+.rf-search input{flex:1;min-width:0;min-height:46px;border:0;background:none;outline:none;color:var(--fg);font:inherit;font-size:16px;padding:0}
+.rf-search input::placeholder{color:var(--fg-3)}
+.rf-clear{display:grid;place-items:center;flex:none;width:34px;height:34px;border:0;border-radius:50%;background:none;color:var(--fg-3);cursor:pointer}
+.rf-clear:hover{color:var(--fg);background:rgba(255,255,255,0.06)}
+.rf-clear[hidden],.rf-mhead .confirm-title[hidden]{display:none}
+.rf-listhead{display:flex;justify-content:space-between;gap:12px;margin:18px 136px 0 0;padding-bottom:8px;font-size:13px;color:var(--fg-3)}
+.rf-prow{display:grid;grid-template-columns:46px minmax(0,1fr) 150px 120px;gap:0 16px;align-items:center;padding:12px 0;border-top:1px solid var(--hairline)}
+.rf-prow .dr-thumb{display:block}
+.rf-pmain{min-width:0}
+.rf-ptitle{display:block;font-size:14px;font-weight:600;color:var(--fg);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-panel a.rf-ptitle:hover{text-decoration:underline}
+.rf-psub{font-size:13px;color:var(--fg-3);margin-top:3px}
+.rf-psub s{opacity:.8;margin-left:4px}
+.rf-pearn{display:flex;flex-direction:column;gap:2px;text-align:right}
+.rf-pearn b{font-size:15px;font-weight:700}
+.rf-pearn span{font-size:12px;color:var(--fg-3)}
+.rf-copy{justify-self:end;min-height:36px;padding:8px 14px;font-size:13px;gap:7px;white-space:nowrap}
+.rf-copy.is-done{color:var(--ok)}
+.rf-more{display:block;margin:6px auto 0;padding:10px 16px;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--fg-2);cursor:pointer}
+.rf-more:hover{color:var(--fg)}
+.rf-empty{padding:16px 0 4px;border-top:1px solid var(--hairline);font-size:14px;color:var(--fg-2)}
+.rf-seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--ink-25);border:1px solid var(--hairline)}
+.rf-seg button{font:inherit;font-size:13px;font-weight:500;color:var(--fg-2);background:none;border:0;padding:6px 14px;border-radius:var(--r-pill);cursor:pointer}
+.rf-seg button.on{background:rgba(255,255,255,0.11);color:var(--fg);font-weight:600}
+[data-theme="light"] .rf-seg button.on{background:rgba(0,0,0,0.08)}
+.rf-earnrow{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:16px}
+.rf-figs{display:flex;align-items:baseline;flex-wrap:wrap;row-gap:10px}
+.rf-fig{display:flex;align-items:baseline;gap:7px;padding:0 18px}
+.rf-fig:first-child{padding-left:0}
+.rf-fig+.rf-fig{border-left:1px solid var(--hairline)}
+.rf-fig b{font-size:20px;font-weight:700;letter-spacing:-0.02em}
+.rf-fig span{font-size:14px;color:var(--fg-2)}
+.rf-earnrow .btn[disabled]{opacity:.45;cursor:default}
+.rf-note{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--hairline);font-size:13px;line-height:1.55;color:var(--fg-2)}
+.rf-note p{margin:0}
+.rf-note p+p{margin-top:6px}
+.rf-act .dash-row{align-items:flex-start}
+.rf-act .dash-row .dr-main{flex:1 1 0;min-width:0}
+.rf-act .dr-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-ico{flex:0 0 46px;width:46px;height:46px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,0.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);color:var(--fg-2)}
+.rf-amt{flex:none;margin-top:2px;font-size:14px;font-weight:600;white-space:nowrap;text-align:right}
+.rf-amt small{display:block;font-size:12px;font-weight:500;color:var(--fg-3);margin-top:3px}
+.rf-amt.is-void{color:var(--fg-3);text-decoration:line-through}
+.rf-reason{margin-top:8px;font-size:13px;line-height:1.55;color:var(--fg-1);max-width:62ch}
+.rf-reason.is-warn{color:var(--warn)}
+.rf-fix{margin-top:10px;min-height:36px;padding:8px 14px;font-size:13px}
+.rf-modal{width:480px;max-height:calc(100vh - 48px);overflow:auto;padding:24px 26px 26px}
+.rf-mhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.rf-mhead .confirm-title{margin:4px 0 0}
+.rf-x{display:grid;place-items:center;flex:none;margin-left:auto;width:34px;height:34px;border-radius:50%;border:1px solid var(--hairline);background:transparent;color:var(--fg-2);cursor:pointer}
+.rf-x:hover{color:var(--fg)}
+.rf-label{font-size:13px;font-weight:600;color:var(--fg-2);margin:0 0 8px}
+.rf-opts{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.rf-opt{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--hairline);border-radius:var(--r-ctl);background:rgba(255,255,255,0.02);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.rf-opt.on{background:rgba(255,255,255,0.07);border-color:var(--hairline-strong)}
+.rf-radio{position:relative;flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--hairline-strong)}
+.rf-opt.on .rf-radio{border-color:var(--accent)}
+.rf-opt.on .rf-radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
+.rf-opt-name{flex:1;min-width:0;font-size:14px;font-weight:600}
+.rf-opt-amt{font-size:15px;font-weight:700}
+.rf-modal .rf-seg{margin-bottom:18px}
+.rf-fields{display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
+.rf-fields .auth-field input{width:100%}
+.rf-amt-in{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 6px 0 15px;border-radius:16px;border:1px solid var(--hairline);background:rgba(255,255,255,0.04)}
+.rf-amt-in:focus-within{border-color:rgba(255,77,68,0.5);background:rgba(255,255,255,0.06)}
+.rf-amt-in span{color:var(--fg-3);font-size:15px}
+.auth-field .rf-amt-in input{flex:1;min-width:0;min-height:0;border:0;background:none;padding:0;outline:none;color:var(--fg);font:inherit;font-size:16px}
+.rf-all{flex:none;font:inherit;font-size:13px;font-weight:600;color:var(--fg-1);background:rgba(255,255,255,0.07);border:1px solid var(--hairline);border-radius:var(--r-pill);padding:6px 12px;cursor:pointer}
+.confirm-modal p.rf-help{margin:-4px 0 0;font-size:13px;line-height:1.55;color:var(--fg-2)}
+.rf-help b{color:var(--fg);font-weight:600}
+.confirm-modal p.rf-warn{margin:0 0 18px;font-size:14px;line-height:1.55;color:var(--warn)}
+.rf-sum{margin:0 0 20px;border-top:1px solid var(--hairline)}
+.rf-sum div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--hairline);font-size:14px}
+.rf-sum dt{color:var(--fg-3)}
+.rf-sum dd{margin:0;color:var(--fg);font-weight:500;overflow-wrap:anywhere}
+.rf-modal .auth-msg{margin:0 0 14px}
+.rf-done{width:56px;height:56px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:var(--ok-tint);color:var(--ok)}
+.rf-modal .rf-center{text-align:center}
+.confirm-modal p.rf-center{margin:0 0 22px}
+.rf-wide{width:100%;justify-content:center;min-height:44px}
+@media (max-width:640px){
+  .rf-listhead{margin-right:0}
+  .rf-listhead span:last-child{display:none}
+  .rf-prow{grid-template-columns:46px minmax(0,1fr) auto;gap:6px 12px}
+  .rf-prow .dr-thumb{grid-row:1/3}
+  .rf-ptitle{white-space:normal;line-height:1.35}
+  .rf-pcat{display:none}
+  .rf-pearn{grid-column:2;grid-row:2;flex-direction:row;align-items:baseline;gap:6px;text-align:left}
+  .rf-pearn b{font-size:14px}
+  .rf-copy{grid-column:3;grid-row:1/3}
+  .rf-earnrow .btn{width:100%}
+  .rf-figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;width:100%}
+  .rf-fig{padding:0;flex-wrap:wrap;column-gap:6px}
+  .rf-fig+.rf-fig{border-left:0}
+  .rf-fig:first-child,.rf-fig-wide{grid-column:1/-1}
+  .rf-fig:first-child b{font-size:24px}
+  .rf-fig b{font-size:17px}
+  .rf-fig span{font-size:13px}
+  .rf-overlay{align-items:flex-end;padding:0}
+  .rf-modal{width:100%;max-width:none;max-height:92vh;border-radius:var(--r) var(--r) 0 0;padding:22px 20px 26px}
+}
+  </style>
 </head>
 <body class="dash-body">
   <div class="backdrop"></div>
@@ -195,47 +303,25 @@
         </div>
       </section>
       <section class="dash-panel" id="panel-referrals" hidden>
-        <div class="dash-head"><h1>Referrals</h1><p>Earn 20% of the referred product's price after discounts. USD purchases earn USD; Robux purchases earn Robux. Store-credit purchases earn store credit.</p></div>
-        <div class="auth-field ref-source"><label for="refSourceCurrency">Earnings balance</label><select id="refSourceCurrency"><option value="usd">USD earnings</option><option value="robux">Robux earnings</option><option value="store_usd">USD store-credit earnings</option><option value="store_robux">Robux store-credit earnings</option></select><p id="refBalanceHelp" class="ref-detail-note"></p></div>
-        <div class="dash-stats">
-          <div class="dash-stat glass"><span class="ds-label">Total earned</span><span class="ds-num" id="refStatEarned"> - </span></div>
-          <div class="dash-stat glass"><span class="ds-label">Available</span><span class="ds-num" id="refStatAvailable"> - </span></div>
-          <div class="dash-stat glass"><span class="ds-label">Paid out</span><span class="ds-num" id="refStatPaid"> - </span></div>
+        <div class="dash-head"><h1>Referrals</h1><p>Earn 20% of every sale made through your product links.</p></div>
+        <div class="dash-card glass rf-share">
+          <div class="dash-card-head"><h2>Share a product</h2></div>
+          <label class="rf-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input id="refProdSearch" type="text" maxlength="120" placeholder="Search products" aria-label="Search products" autocomplete="off" /><button type="button" class="rf-clear" id="refProdClear" aria-label="Clear search" hidden><svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg></button></label>
+          <div class="rf-listhead"><span id="refListLabel">Popular</span><span>You earn per sale</span></div>
+          <div id="refProdBody"></div>
+          <button type="button" class="rf-more" id="refProdMore" hidden>Show more</button>
         </div>
-        <div class="dash-card glass" id="refPayoutCard">
-          <div class="dash-card-head"><h2>Request a payout</h2></div>
-          <p class="ref-payout-intro">Payouts are reviewed and fulfilled manually in around <strong>72 hours</strong>. We email you when a request is received, completed, denied, or needs corrected details. Allow around 72 hours again after resubmitting corrections.</p>
-          <p id="refCreditBalance" class="ref-detail-note"></p>
-          <form class="auth-form" id="refPayoutForm" style="max-width:560px;">
-            <p id="refEditReason" class="ref-detail-note" hidden></p>
-            <div class="auth-field"><label for="refPayoutMethod">Payout method</label><select id="refPayoutMethod" name="method"><option value="usd">PayPal (USD)</option><option value="store_credit">Store credit</option></select></div>
-            <div class="auth-field"><label id="refAmountLabel" for="refPayoutAmount">Amount (USD)</label><input id="refPayoutAmount" name="amount" type="number" min="0.01" step="0.01" required /></div>
-            <div class="auth-field" id="refPaypalField"><label for="refPaypalEmail">PayPal payout email</label><input id="refPaypalEmail" type="email" maxlength="254" autocomplete="email" required /><small>Use the email linked to your PayPal account. We save it for your next request.</small></div>
-            <div class="auth-field" id="refGamepassField" hidden><label for="refGamepassUrl">Your gamepass link</label><input id="refGamepassUrl" type="url" maxlength="300" placeholder="https://www.roblox.com/game-pass/123456789" /><small>Submit a gamepass you control. It must be on sale at the amount requested.</small></div>
-            <p id="refMethodHelp" class="ref-detail-note"></p>
-            <button class="btn btn-primary auth-submit" id="refPayoutSubmit" type="submit"><span class="btn-label">Request payout</span><span class="btn-spinner" hidden></span></button>
-            <button class="btn btn-ghost" id="refCancelEdit" type="button" hidden>Cancel editing</button>
-            <div class="auth-msg" role="status" aria-live="polite"></div>
-          </form>
+        <div class="dash-card glass rf-earn">
+          <div class="dash-card-head"><h2>Earnings</h2><div class="rf-seg" id="refCurSeg"><button type="button" class="on" data-cur="usd">USD</button><button type="button" data-cur="robux">Robux</button></div></div>
+          <div class="rf-earnrow"><div class="rf-figs" id="refFigs"></div><button class="btn btn-primary" type="button" id="refCashOut" disabled>Cash out</button></div>
+          <p class="rf-note" id="refNote" hidden></p>
         </div>
-        <div class="dash-card glass dash-tablewrap"><div class="dash-card-head"><h2>Referral sales</h2></div><table class="dash-table"><thead><tr><th>Product</th><th>Date</th><th>Earned</th></tr></thead><tbody id="refActivityBody">
-          <tr><td colspan="3" class="adm-empty">No referral sales yet.</td></tr>
-        </tbody></table></div>
-        <div class="dash-card glass dash-tablewrap"><div class="dash-card-head"><h2>Payout history</h2></div><table class="dash-table"><thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead><tbody id="refPayoutBody">
-          <tr><td colspan="4" class="adm-empty">No payout requests yet.</td></tr>
-        </tbody></table></div>
-        <div class="dash-card glass">
-          <div class="dash-card-head"><h2>Your product links</h2></div>
-          <div class="dash-searchbar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input maxlength="120" type="text" id="refProdSearch" placeholder="Search products…" aria-label="Search products" /></div>
-          <div class="dash-filter-row" style="margin-bottom:0;">
-            <label class="dash-filter-field"><span>Category</span>
-              <select id="refProdCat" data-csel>
-                <option value="all">All categories</option>
-              </select>
-            </label>
-          </div>
-          <div class="dash-rows" id="refProdBody"></div>
+        <div class="dash-card glass rf-act">
+          <div class="dash-card-head"><h2>Activity</h2></div>
+          <div id="refActivity"><p class="dash-empty-note">Loading…</p></div>
+          <button type="button" class="rf-more" id="refActMore" hidden>Show more</button>
         </div>
+        <div class="auth-msg" id="refLoadMsg" role="status" aria-live="polite"></div>
       </section>
       <section class="dash-panel" id="panel-account" hidden>
         <div class="dash-head"><h1>Account settings</h1><p>Update your details, manage security, or close your account.</p></div>
@@ -400,6 +486,12 @@
       </div>
     </div>
   </main>
+  <div class="confirm-overlay rf-overlay" id="refModal" hidden>
+    <div class="confirm-modal rf-modal" role="dialog" aria-modal="true" aria-labelledby="refModalTitle">
+      <div class="rf-mhead"><h3 class="confirm-title" id="refModalTitle">Cash out</h3><button type="button" class="rf-x" id="refModalClose" aria-label="Close"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg></button></div>
+      <div id="refModalBody"></div>
+    </div>
+  </div>
 
 
   <div class="confirm-overlay" id="pwModalOverlay" hidden>
