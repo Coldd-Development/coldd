@@ -6443,18 +6443,23 @@
         }, 0);
         return Math.round(scoped * (s.pct / 100) * 100) / 100;
       }
+      function stackDiscounts(sub, parts) {
+        if (!(sub > 0)) return 0;
+        var keep = 1;
+        parts.forEach(function (d) { keep *= 1 - Math.min(1, Math.max(0, Number(d) || 0) / sub); });
+        return Math.round(sub * (1 - keep) * 100) / 100;
+      }
       function computeDiscount() {
         var sub = subtotal();
-        var d = appliedCoupon ? appliedCoupon.discountUsd : 0;
-        d += saleEventDiscountUsd();
+        var parts = [saleEventDiscountUsd(), appliedCoupon ? appliedCoupon.discountUsd : 0];
         var tier = currentSpendTier(sub);
         var tierBase = cart.reduce(function (s, i) { return i.licence === 'resell' || /--resell$/.test(i.id) ? s : s + i.price * i.qty; }, 0);
-        if (tier) d += Math.round(tierBase * (tier.pct / 100) * 100) / 100;
-        return Math.min(d, sub);
+        if (tier) parts.push(Math.round(tierBase * (tier.pct / 100) * 100) / 100);
+        return Math.min(stackDiscounts(sub, parts), sub);
       }
       function computeRobuxDiscount(rbxSub) {
         var sub = subtotal();
-        var usdReduction = (appliedCoupon ? appliedCoupon.discountUsd : 0) + saleEventDiscountUsd();
+        var usdReduction = stackDiscounts(sub, [saleEventDiscountUsd(), appliedCoupon ? appliedCoupon.discountUsd : 0]);
         var afterUsd = rbxSub;
         if (usdReduction > 0 && sub > 0) {
           afterUsd = Math.round(rbxSub * (1 - usdReduction / sub));

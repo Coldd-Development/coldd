@@ -13,7 +13,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { reserveOrderDeals } from "../_shared/deal_reserve.ts";
-import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount } from "../_shared/coupon.ts";
+import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount, stackDiscounts } from "../_shared/coupon.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
 import { paypalToken, paypalFetch, money, approveLink, paypalEnv } from "../_shared/paypal.ts";
@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const marketingOptIn = !!body.marketingOptIn;
-    discount = clampCombinedDiscount(lines, discount + saleDisc + spendTierDiscount(lines).discount);
+    discount = clampCombinedDiscount(lines, stackDiscounts(subtotal, [saleDisc, discount, spendTierDiscount(lines).discount]));
     const productsTotal = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
     if (productsTotal <= 0 && addonsUsd <= 0) return json({ ok: false, error: "Order total must be greater than zero." }, 400);
     const total = Math.round((productsTotal + addonsUsd) * 100) / 100;

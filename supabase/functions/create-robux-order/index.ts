@@ -25,7 +25,7 @@ import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
 import {
   type PricedLine, priceItems, resolveCoupon, spendTierDiscountRobux, clampCombinedDiscount,
-  clampCombinedDiscountRobux, robuxLegalHeadroom, activeSaleEvent, saleEventDiscount,
+  clampCombinedDiscountRobux, robuxLegalHeadroom, activeSaleEvent, saleEventDiscount, stackDiscounts,
 } from "../_shared/coupon.ts";
 import { isSiteInMaintenance } from "../_shared/maintenance.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
@@ -160,7 +160,7 @@ Deno.serve(async (req: Request) => {
         }
         const saleUsd = saleEventDiscount(usdPriced.lines, saleEvent).discount;
         if (saleUsd > 0) saleEventSlug = saleEvent!.slug;
-        usdReduction = clampCombinedDiscount(usdPriced.lines, couponUsd + saleUsd);
+        usdReduction = clampCombinedDiscount(usdPriced.lines, stackDiscounts(usdPriced.subtotal, [saleUsd, couponUsd]));
       }
 
       let robuxAfterUsdDiscounts = totalRobux;

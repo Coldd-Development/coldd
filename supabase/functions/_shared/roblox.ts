@@ -206,6 +206,16 @@ export const ROBUX_PER_USD = 80; // matches app.js's ROBUX_PER_USD/admin.js's fa
 
 export const RESELL_MULT = 3; // must match _shared/coupon.ts / app.js
 
+// A resell licence costs the product's own resell price (set in the admin
+// editor, shown on every page), and 3x the price only when none is set. The
+// order functions charged the flat 3x until 2026-12-20 while all 205 resell
+// products showed their own price: up to US$160 under or US$12 over.
+// deno-lint-ignore no-explicit-any
+export function resellUsdOf(product: any): number {
+  const set = Number(product?.resell_price_usd);
+  return set > 0 ? set : Math.round(Number(product?.price_usd) * RESELL_MULT);
+}
+
 export type RobuxCartItem = { slug: string; qty: number; licence?: string };
 export type RobuxPricedLine = {
   slug: string;
@@ -245,9 +255,9 @@ export function robuxSalePrice(product: any, legal: any): number | null {
 // deno-lint-ignore no-explicit-any
 export function robuxUnitPrice(product: any, resell: boolean, legal?: any): { unitRobux: number; unitPriceUsd: number } {
   if (resell) {
-    // Resell USD basis matches _shared/coupon.ts priceItems (the flat 3x)
-    // so the two never disagree on the same order.
-    const resellUsd = Math.round(Number(product.price_usd) * RESELL_MULT);
+    // Same resell basis as _shared/coupon.ts priceItems, so the two never
+    // disagree on the same order.
+    const resellUsd = resellUsdOf(product);
     const unitRobux = Number(product.resell_robux_price) > 0
       ? Number(product.resell_robux_price)
       : Math.round(resellUsd * ROBUX_PER_USD);
@@ -284,7 +294,7 @@ export async function priceRobuxItems(
   const slugs = Array.from(new Set(items.map((i) => String(i.slug || ""))));
   const { data: products, error } = await admin
     .from("products")
-    .select("id, slug, title, price_usd, was_price, robux_price, robux_disabled, platform, resell_available, resell_robux_price, product_legal(min_sale_robux, disallow_sales, max_discount_pct, can_be_free)")
+    .select("id, slug, title, price_usd, was_price, robux_price, robux_disabled, platform, resell_available, resell_price_usd, resell_robux_price, product_legal(min_sale_robux, disallow_sales, max_discount_pct, can_be_free)")
     .in("slug", slugs)
     .eq("is_active", true);
   if (error) return { ok: false, error: "Could not load products." };

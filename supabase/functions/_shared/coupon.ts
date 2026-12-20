@@ -13,7 +13,7 @@
 // They collapse into one number per line - floorUsd / floorRobux - that
 // every discount path clamps against, so no caller has to know the rules.
 
-import { type RobuxPricedLine } from "./roblox.ts";
+import { type RobuxPricedLine, resellUsdOf } from "./roblox.ts";
 
 // If can_be_free is false and nothing else sets a floor, the price may
 // still be discounted but never all the way to zero.
@@ -73,7 +73,7 @@ export async function priceItems(
   const slugs = Array.from(new Set(items.map((i) => String(i.slug || ""))));
   const { data: products, error } = await admin
     .from("products")
-    .select("id, slug, title, price_usd, resell_available, platform, cat, product_legal(min_sale_usd, disallow_sales, max_discount_pct, can_be_free)")
+    .select("id, slug, title, price_usd, resell_available, resell_price_usd, platform, cat, product_legal(min_sale_usd, disallow_sales, max_discount_pct, can_be_free)")
     .in("slug", slugs)
     .eq("is_active", true);
   if (error) return { ok: false, error: "Could not load products." };
@@ -162,7 +162,7 @@ export async function priceItems(
     if (licence === "resell" && !product.resell_available) {
       return { ok: false, error: `${product.title} doesn't offer a resell licence.` };
     }
-    const baseUnitPrice = licence === "resell" ? Math.round(product.price_usd * RESELL_MULT) : Number(product.price_usd);
+    const baseUnitPrice = licence === "resell" ? resellUsdOf(product) : Number(product.price_usd);
     const legalRaw = Array.isArray(product.product_legal) ? product.product_legal[0] : product.product_legal;
     const minSaleUsd = Number(legalRaw?.min_sale_usd) || 0;
     const disallowSales = !!legalRaw?.disallow_sales;
@@ -370,6 +370,20 @@ export function spendTierDiscount(lines: PricedLine[]): { discount: number; pct:
     }
   }
   return { discount: 0, pct: 0, minSubtotal: 0 };
+}
+
+// Discounts stack in sequence, never added on one base (tamper audit
+// 2026-12-20): each part (sale event, coupon, spend tier) is worked out on
+// the full subtotal, then applied to what the earlier ones left, so a 30%
+// code with the 50% tier is 65% off, not 80%, and a 20% sale on top can no
+// longer take a cart to 100% (the $0.01 floor). app.js computeDiscount and
+// computeRobuxDiscount use the same formula. Scoped parts are treated as a
+// share of the whole subtotal, which can only round in the shop's favour.
+export function stackDiscounts(subtotal: number, parts: number[]): number {
+  if (!(subtotal > 0)) return 0;
+  let keep = 1;
+  for (const d of parts) keep *= 1 - Math.min(1, Math.max(0, Number(d) || 0) / subtotal);
+  return Math.round(subtotal * (1 - keep) * 100) / 100;
 }
 
 // Re-clamps the whole discount stack together - coupon + sale event +
