@@ -860,96 +860,21 @@
     })();
 
     (function () {
-      const wrap = document.getElementById('heroStats');
+      var wrap = document.getElementById('heroStats');
       if (!wrap) return;
-      const nums = Array.prototype.slice.call(wrap.querySelectorAll('.hn[data-target]'));
-      if (!nums.length) return;
-
-      const productsEl = document.getElementById('heroStatProducts');
-      if (productsEl) {
-        const count = (window.__CATALOG || []).length;
-        if (count > 0) {
-          productsEl.setAttribute('data-target', count);
-          productsEl.setAttribute('data-suffix', '');
-        }
+      var hs = window.__heroStats;
+      if (!hs) { wrap.classList.remove('hs-loading'); return; }
+      var count = (window.__CATALOG || []).length;
+      if (count > 0) hs.set({ p: count });
+      if (!window.coldSupabase) return;
+      function pull() {
+        return window.coldSupabase.functions.invoke('public-site-stats', { body: {} }).then(function (res) {
+          var d = (res && res.data) || {};
+          hs.set({ u: d.purchaseCount, d: d.discordMemberCount });
+        }).catch(function () {});
       }
-
-      const discordEl = document.getElementById('heroStatDiscord');
-      const purchasesEl = document.getElementById('heroStatPurchases');
-      function applyStats(res) {
-        var d = (res && res.data) || {};
-        if (discordEl && typeof d.discordMemberCount === 'number') {
-          discordEl.setAttribute('data-target', d.discordMemberCount);
-          discordEl.setAttribute('data-suffix', '');
-        }
-        if (purchasesEl && typeof d.purchaseCount === 'number') {
-          purchasesEl.setAttribute('data-target', d.purchaseCount);
-          purchasesEl.setAttribute('data-suffix', '');
-        }
-      }
-      const discordReady = ((discordEl || purchasesEl) && window.coldSupabase)
-        ? window.coldSupabase.functions.invoke('public-site-stats', { body: {} }).then(applyStats).catch(function () {})
-        : Promise.resolve();
-      if (purchasesEl && window.coldSupabase) {
-        setInterval(function () {
-          if (document.hidden || !played) return;
-          window.coldSupabase.functions.invoke('public-site-stats', { body: {} }).then(function (res) {
-            applyStats(res);
-            [purchasesEl, discordEl].forEach(function (el) { if (el) setFinal(el); });
-          }).catch(function () {});
-        }, 60000);
-      }
-
-      discordReady.then(function () { wrap.classList.remove('hs-loading'); });
-
-      function setFinal(el) {
-        var target = Number(el.getAttribute('data-target')) || 0;
-        el.textContent = target.toLocaleString('en-US') + (el.getAttribute('data-suffix') || '');
-      }
-
-      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      function countUp(el) {
-        var target = Number(el.getAttribute('data-target')) || 0;
-        var suffix = el.getAttribute('data-suffix') || '';
-        if (reduced || target <= 0) { setFinal(el); return; }
-
-        var dur = Math.min(1600, 700 + Math.log10(Math.max(target, 10)) * 260);
-        var start = 0;
-
-        function frame(now) {
-          if (!start) start = now;
-          var t = Math.min((now - start) / dur, 1);
-          var eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-          el.textContent = Math.round(target * eased).toLocaleString('en-US') + suffix;
-          if (t < 1) requestAnimationFrame(frame);
-          else setFinal(el);
-        }
-        requestAnimationFrame(frame);
-      }
-
-      var played = false;
-      function play() {
-        if (played) return;
-        played = true;
-        discordReady.then(function () { nums.forEach(countUp); });
-      }
-
-      if (!('IntersectionObserver' in window)) { play(); return; }
-      var statIo = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (e.isIntersecting) { play(); statIo.disconnect(); }
-        });
-      }, { threshold: 0.4 });
-      statIo.observe(wrap);
-
-      discordReady.then(function () {
-        setTimeout(function () {
-          if (played) return;
-          played = true;
-          nums.forEach(setFinal);
-        }, 1200);
-      });
+      pull();
+      setInterval(function () { if (!document.hidden) pull(); }, 60000);
     })();
 
     (function () {
@@ -2973,26 +2898,57 @@
         { minSubtotal: 50, minRobux: 13000, pct: 20 },
         { minSubtotal: 30, minRobux: 8000, pct: 10 }
       ];
-      var tierRelCache = { sig: '', list: null, pending: false };
+      var TIER_REL_KEY = 'coldd_tier_rel_v1';
+      var tierRel = { mem: {}, inflight: {}, waitUntil: {} };
+      var tierPickStick = { key: '', id: '' };
+      var tierNudgeHeld = false;
+      function tierSlugs() {
+        return cart.map(function (i) { return i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); }).sort();
+      }
+      function tierRelStored(sig) {
+        try {
+          var all = JSON.parse(localStorage.getItem(TIER_REL_KEY) || '{}') || {};
+          var e = all[sig];
+          return e && Array.isArray(e.l) && Date.now() - e.t < 21600000 ? e.l : null;
+        } catch (_) { return null; }
+      }
+      function tierRelStore(sig, list, rows) {
+        try {
+          var all = JSON.parse(localStorage.getItem(TIER_REL_KEY) || '{}') || {};
+          all[sig] = { t: Date.now(), l: list, r: rows };
+          Object.keys(all).sort(function (a, b) { return all[b].t - all[a].t; }).slice(12).forEach(function (k) { delete all[k]; });
+          localStorage.setItem(TIER_REL_KEY, JSON.stringify(all));
+        } catch (_) {}
+      }
       function tierRelevance() {
-        var slugs = cart.map(function (i) { return i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, ''); }).sort();
+        var slugs = tierSlugs();
         var sig = slugs.join(',');
         if (!sig) return null;
-        if (tierRelCache.sig === sig && tierRelCache.list) return tierRelCache.list;
-        if (!tierRelCache.pending && window.coldSupabase) {
-          tierRelCache.pending = true;
+        if (tierRel.mem[sig]) return tierRel.mem[sig];
+        var stored = tierRelStored(sig);
+        if (stored) { tierRel.mem[sig] = stored; return stored; }
+        if (!tierRel.inflight[sig] && window.coldSupabase) {
+          tierRel.inflight[sig] = true;
+          tierRel.waitUntil[sig] = Date.now() + 3000;
+          setTimeout(function () { if (tierSlugs().join(',') === sig) renderTierProgress(); }, 3050);
           window.coldSupabase.rpc('get_checkout_cross_sell', { p_slugs: slugs, p_limit: 25, p_interest: (window.__interest ? window.__interest.get() : {}) })
             .then(function (r) {
-              tierRelCache.sig = sig;
-              tierRelCache.list = (r.data || []).map(function (x) { return x.product_slug; });
-            }).catch(function () { tierRelCache.sig = sig; tierRelCache.list = []; }).then(function () {
-              tierRelCache.pending = false;
-              if (tierRelCache.sig === sig && typeof renderTierProgress === 'function') renderTierProgress();
+              var data = (r && r.data) || [];
+              var list = data.map(function (x) { return x.product_slug; });
+              tierRel.mem[sig] = list;
+              if (r && !r.error) tierRelStore(sig, list, data.map(function (x) { return [x.product_slug, x.list_price_usd, x.deal_price_usd]; }));
+            }).catch(function () { tierRel.mem[sig] = []; }).then(function () {
+              delete tierRel.inflight[sig];
+              if (tierSlugs().join(',') === sig) renderTierProgress();
             });
         }
-        return tierRelCache.sig === sig ? tierRelCache.list : null;
+        return null;
       }
-      function cheapestGapCloser(remaining, useRobux) {
+      function tierRelWaiting() {
+        var sig = tierSlugs().join(',');
+        return !!sig && !tierRel.mem[sig] && !!tierRel.inflight[sig] && Date.now() < (tierRel.waitUntil[sig] || 0);
+      }
+      function cheapestGapCloser(remaining, useRobux, rel, preferId) {
         var cat = window.__CATALOG || [];
         var cartIds = {};
         cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
@@ -3003,16 +2959,18 @@
         }
         var candidates = cat.filter(function (p) { return !cartIds[p.id] && priceOf(p) >= remaining && !(p.robuxDisabled && useRobux); });
         candidates.sort(function (a, b) { return priceOf(a) - priceOf(b); });
-        var pick = candidates[0] || null;
-        var rel = tierRelevance();
-        if (rel && candidates.length) {
-          var cap = Math.max(remaining * 2.5, remaining + 15);
-          var best = null, bestIdx = 1e9;
-          candidates.forEach(function (p) {
-            var idx = rel.indexOf(p.id);
-            if (idx >= 0 && idx < bestIdx && priceOf(p) <= cap) { best = p; bestIdx = idx; }
-          });
-          if (best) pick = best;
+        var pick = preferId ? (candidates.filter(function (p) { return p.id === preferId; })[0] || null) : null;
+        if (!pick) {
+          pick = candidates[0] || null;
+          if (rel && candidates.length) {
+            var cap = Math.max(remaining * 2.5, remaining + 15);
+            var best = null, bestIdx = 1e9;
+            candidates.forEach(function (p) {
+              var idx = rel.indexOf(p.id);
+              if (idx >= 0 && idx < bestIdx && priceOf(p) <= cap) { best = p; bestIdx = idx; }
+            });
+            if (best) pick = best;
+          }
         }
         if (pick) pick = Object.assign({}, pick, { gapPrice: priceOf(pick) });
         return pick;
@@ -3042,14 +3000,23 @@
         window.__coldTierLadder.apply(box, res);
         if (res.hidden) return;
         if (res.next) {
-          var pick = cheapestGapCloser(res.gap, useRobux);
+          var stickKey = (useRobux ? 'r' : 'u') + '|' + Math.round(res.gap * 100) + '|' + tierSlugs().join(',');
+          var prefer = tierPickStick.key === stickKey ? tierPickStick.id : '';
+          var rel = tierRelevance();
+          var pick = (prefer || rel || !tierRelWaiting()) ? cheapestGapCloser(res.gap, useRobux, rel, prefer) : null;
           if (pick) {
+            tierPickStick = { key: stickKey, id: pick.id };
             var pickPriceStr = useRobux ? ('R$ ' + Math.round(pick.gapPrice).toLocaleString('en-US')) : money(pick.priceNum);
             box.insertAdjacentHTML('beforeend', '<div class="co-tier-nudge" data-id="' + esc(pick.id) + '">' +
               '<span class="co-tier-nudge-thumb" style="background-image:url(\'' + pick.image + '\')"></span>' +
               '<div class="co-tier-nudge-body"><div class="co-tier-nudge-title">' + esc(pick.title) + '</div>' +
               '<div class="co-tier-nudge-sub">' + pickPriceStr + ' - unlocks ' + res.next.pct + '% off your order</div></div>' +
               '<button class="btn btn-tinted co-tier-nudge-add" type="button">Add</button></div>');
+            var nudgeEl = box.lastElementChild;
+            if (tierNudgeHeld && nudgeEl && nudgeEl.animate) nudgeEl.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+            tierNudgeHeld = false;
+          } else if (tierRelWaiting()) {
+            tierNudgeHeld = true;
           }
         }
       }
@@ -3066,8 +3033,11 @@
       function updateBadge() {
         var c = count();
         if (countEl) {
-          countEl.textContent = c > 99 ? '99+' : c;
-          countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump');
+          var countTxt = String(c > 99 ? '99+' : c);
+          if (countEl.textContent !== countTxt) {
+            countEl.textContent = countTxt;
+            countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump');
+          }
         }
         if (headCount) headCount.textContent = c + (c === 1 ? ' item' : ' items');
         if (fabTotal) {
@@ -6660,11 +6630,10 @@
         var key = slugs.slice().sort().join(',') + (allResell ? '|resell' : '');
         if (key === crossSellCartKey) { paintCrossSell(); return; }
         crossSellCartKey = key;
-        window.coldSupabase.rpc('get_checkout_cross_sell', { p_slugs: slugs, p_limit: 4, p_interest: (window.__interest ? window.__interest.get() : {}) }).then(function (res) {
-          if (key !== crossSellCartKey) return;
+        var cartIds = {}; cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
+        function fromRows(rows) {
           var cat = window.__CATALOG || [];
-          var cartIds = {}; cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
-          crossSellCache = (res.data || []).map(function (r) {
+          return (rows || []).map(function (r) {
             var p = cat.filter(function (x) { return x.id === r.product_slug; })[0];
             if (!p || cartIds[p.id]) return null;
             if (allResell) {
@@ -6678,6 +6647,16 @@
                      list: isFinite(list) ? list : p.priceNum,
                      deal: isFinite(deal) && deal > 0 ? deal : p.priceNum };
           }).filter(Boolean);
+        }
+        var stored = null;
+        try {
+          var se = (JSON.parse(localStorage.getItem('coldd_tier_rel_v1') || '{}') || {})[slugs.slice().sort().join(',')];
+          if (se && Array.isArray(se.r) && Date.now() - se.t < 1800000) stored = se.r.slice(0, 4).map(function (a) { return { product_slug: a[0], list_price_usd: a[1], deal_price_usd: a[2] }; });
+        } catch (_) {}
+        if (stored) { crossSellCache = fromRows(stored); paintCrossSell(); return; }
+        window.coldSupabase.rpc('get_checkout_cross_sell', { p_slugs: slugs, p_limit: 4, p_interest: (window.__interest ? window.__interest.get() : {}) }).then(function (res) {
+          if (key !== crossSellCartKey) return;
+          crossSellCache = fromRows(res.data);
           paintCrossSell();
         }).catch(function () { crossSellCache = []; paintCrossSell(); });
       }

@@ -194,11 +194,66 @@ html.js .nr-frame .nr-slide.is-active .nr-bg { animation-name: nrFitDrift; }
               Join Discord
             </a>
           </div>
-          <div class="hero-stats hs-loading" id="heroStats">
-            <div class="hstat"><span class="hn hn-live" id="heroStatProducts" data-target="850" data-suffix="">850</span><span class="hl2">products</span></div>
-            <div class="hstat"><span class="hn hn-live" id="heroStatPurchases" data-target="13000" data-suffix="">13,000</span><span class="hl2">purchases</span></div>
-            <div class="hstat"><span class="hn hn-live" id="heroStatDiscord" data-target="12400">12,400</span><span class="hl2">in Discord</span></div>
+          <div class="hero-stats" id="heroStats">
+            <div class="hstat"><span class="hn hn-live" id="heroStatProducts" data-target="726" data-suffix="">726</span><span class="hl2">products</span></div>
+            <div class="hstat"><span class="hn hn-live" id="heroStatPurchases" data-target="14774" data-suffix="">14,774</span><span class="hl2">purchases</span></div>
+            <div class="hstat"><span class="hn hn-live" id="heroStatDiscord" data-target="9645">9,645</span><span class="hl2">in Discord</span></div>
           </div>
+          <script>
+            (function () {
+              var w = document.getElementById('heroStats');
+              if (!w) return;
+              var K = 'coldd_site_stats_v1', c = {}, els = {}, cur = {}, anim = {}, raf = 0;
+              var ids = { p: 'heroStatProducts', u: 'heroStatPurchases', d: 'heroStatDiscord' };
+              try { c = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) {}
+              var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+              function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+              function tick(ts) {
+                raf = 0;
+                var more = false;
+                Object.keys(anim).forEach(function (k) {
+                  var a = anim[k];
+                  if (!a.t0) a.t0 = ts;
+                  var t = Math.min((ts - a.t0) / a.dur, 1);
+                  cur[k] = a.from + (a.to - a.from) * (t === 1 ? 1 : 1 - Math.pow(2, -10 * t));
+                  els[k].textContent = fmt(cur[k]);
+                  if (t < 1) more = true; else delete anim[k];
+                });
+                if (more) raf = requestAnimationFrame(tick);
+              }
+              function go(k, to, dur) {
+                var el = els[k];
+                if (!el || !(to > 0)) return;
+                to = Math.round(to);
+                el.setAttribute('data-target', to);
+                if (anim[k] ? anim[k].to === to : Math.round(cur[k]) === to) return;
+                if (reduce) { delete anim[k]; cur[k] = to; el.textContent = fmt(to); return; }
+                anim[k] = { from: cur[k] || 0, to: to, t0: 0, dur: dur };
+                if (!raf) raf = requestAnimationFrame(tick);
+              }
+              Object.keys(ids).forEach(function (k) {
+                var el = document.getElementById(ids[k]);
+                if (!el) return;
+                els[k] = el;
+                var n = Number(c[k]) > 0 ? Number(c[k]) : Number(el.getAttribute('data-target')) || 0;
+                cur[k] = n;
+                el.setAttribute('data-target', n);
+                el.textContent = fmt(n);
+              });
+              window.__heroStats = {
+                set: function (v) {
+                  var changed = false;
+                  Object.keys(ids).forEach(function (k) {
+                    var n = Math.round(Number(v && v[k]));
+                    if (!(n > 0)) return;
+                    if (Number(c[k]) !== n) { c[k] = n; changed = true; }
+                    go(k, n, 700);
+                  });
+                  if (changed) { try { localStorage.setItem(K, JSON.stringify(c)); } catch (e) {} }
+                }
+              };
+            })();
+          </script>
         </div>
         <div class="hero-show reveal d2">
           <a class="hero-card" href="/shop" aria-label="Featured: SCPF Armed Research Facility - Echo">
@@ -511,6 +566,7 @@ html.js .nr-frame .nr-slide.is-active .nr-bg { animation-name: nrFitDrift; }
     <span class="cart-fab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span class="cart-fab-count" id="cartCount">0</span></span>
     <span class="cart-fab-total" id="cartFabTotal">$0</span>
   </button>
+  <script>(function(){try{var k=localStorage.getItem('coldd_cart_v1')||'[]',c=JSON.parse(k)||[],f=document.getElementById('cartFab');if(!f||!c.length)return;f.classList.add('has-items');document.getElementById('cartCount').textContent=c.length>99?'99+':c.length;var p=JSON.parse(localStorage.getItem('coldd_cart_pill_v1')||'null');if(p&&p.k===k&&p.m===(localStorage.getItem('coldd_currency')||''))document.getElementById('cartFabTotal').textContent=String(p.t||'');}catch(e){}})();</script>
   </div>
 
 

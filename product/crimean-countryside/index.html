@@ -591,6 +591,7 @@
     <span class="cart-fab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span class="cart-fab-count" id="cartCount">0</span></span>
     <span class="cart-fab-total" id="cartFabTotal">$0</span>
   </button>
+  <script>(function(){try{var k=localStorage.getItem('coldd_cart_v1')||'[]',c=JSON.parse(k)||[],f=document.getElementById('cartFab');if(!f||!c.length)return;f.classList.add('has-items');document.getElementById('cartCount').textContent=c.length>99?'99+':c.length;var p=JSON.parse(localStorage.getItem('coldd_cart_pill_v1')||'null');if(p&&p.k===k&&p.m===(localStorage.getItem('coldd_currency')||''))document.getElementById('cartFabTotal').textContent=String(p.t||'');}catch(e){}})();</script>
   </div>
 
 
