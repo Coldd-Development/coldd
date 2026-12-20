@@ -5143,9 +5143,16 @@
       var refProdMore = document.getElementById('refProdMore');
       function refProducts() {
         var dem = refDemand || window.__DEMAND || {};
-        function pop(p) { var d = dem[p.id]; return d ? (d.sales || 0) * 1000 + (d.views || 0) : 0; }
-        return (window.__CATALOG || []).filter(function (p) { return p && p.id && p.priceNum > 0; }).map(function (p, i) { return { p: p, pop: pop(p), i: i }; })
-          .sort(function (a, b) { return (b.pop - a.pop) || ((b.p.reviews || 0) - (a.p.reviews || 0)) || ((b.p.rating || 0) - (a.p.rating || 0)) || (a.i - b.i); })
+        function pop(p) { var d = dem[p.id]; if (!d) return -1e9; return d.score != null ? d.score : (d.sales || 0) * 1000 + (d.views || 0); }
+        function pctOf(vals) {
+          var s = vals.slice().sort(function (a, b) { return a - b; }), first = {}, n = s.length;
+          s.forEach(function (v, i) { if (!(v in first)) first[v] = i; });
+          return function (v) { return n > 1 ? first[v] / (n - 1) : 1; };
+        }
+        var rows = (window.__CATALOG || []).filter(function (p) { return p && p.id && p.priceNum > 0; }).map(function (p, i) { return { p: p, pop: pop(p), i: i }; });
+        var popPct = pctOf(rows.map(function (x) { return x.pop; })), pricePct = pctOf(rows.map(function (x) { return x.p.priceNum; }));
+        rows.forEach(function (x) { x.v = popPct(x.pop) * pricePct(x.p.priceNum); });
+        return rows.sort(function (a, b) { return (b.v - a.v) || (b.pop - a.pop) || ((b.p.reviews || 0) - (a.p.reviews || 0)) || (a.i - b.i); })
           .map(function (x) { return x.p; });
       }
       function refRenderProds() {
@@ -5159,7 +5166,7 @@
         }) : all;
         if (refProdClear) refProdClear.hidden = !q;
         var label = document.getElementById('refListLabel');
-        if (label) label.textContent = words.length ? rows.length + (rows.length === 1 ? ' result' : ' results') : 'Popular';
+        if (label) label.textContent = words.length ? rows.length + (rows.length === 1 ? ' result' : ' results') : 'Best to share';
         if (refProdMore) refProdMore.hidden = rows.length <= refProdLimit;
         if (!rows.length) { refProdBody.innerHTML = '<p class="rf-empty">' + (all.length ? 'No products match.' : 'Loading…') + '</p>'; return; }
         refProdBody.innerHTML = rows.slice(0, refProdLimit).map(function (p) {
@@ -5392,7 +5399,7 @@
         if (!refDemand && !window.__DEMAND && window.coldSupabase) {
           refDemand = {};
           (window.__demandP || window.coldSupabase.rpc('catalog_demand_signals', {})).then(function (r) {
-            (r && r.data || []).forEach(function (row) { refDemand[row.product_slug] = { sales: Number(row.sales_rank) || 0, views: Number(row.views_rank) || 0 }; });
+            (r && r.data || []).forEach(function (row) { refDemand[row.product_slug] = { sales: Number(row.sales_rank) || 0, views: Number(row.views_rank) || 0, score: row.score == null ? null : Number(row.score) }; });
             if (!(refProdSearch && refProdSearch.value.trim())) refRenderProds();
           }, function () {});
         }
