@@ -157,6 +157,10 @@ Deno.serve(async (req: Request) => {
       if (wasProven !== true && providers.includes("email")) {
         const { error: unlinkErr } = await admin.from("roblox_accounts").delete().eq("user_id", userId);
         if (unlinkErr) console.error("[password-reset-code] roblox unlink failed:", unlinkErr.message);
+        // The same goes for a Discord or Google sign-in linked before the inbox
+        // was proven, unless that provider verified this same email.
+        const { error: idErr } = await admin.rpc("drop_unproven_identities", { p_user: userId, p_email: email });
+        if (idErr) console.error("[password-reset-code] identity unlink failed:", idErr.message);
       }
       await admin.from("password_reset_codes").delete().eq("email", email);
       // Whoever was signed in to this account before the reset is signed out.

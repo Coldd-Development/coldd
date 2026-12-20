@@ -187,6 +187,8 @@ Deno.serve(async (req: Request) => {
       if (wasProven !== true && providers.includes("email")) {
         const { error: unlinkErr } = await admin.from("roblox_accounts").delete().eq("user_id", user.id);
         if (unlinkErr) console.error("[email-otp] roblox unlink failed:", unlinkErr.message);
+        const { error: idErr } = await admin.rpc("drop_unproven_identities", { p_user: user.id, p_email: email });
+        if (idErr) console.error("[email-otp] identity unlink failed:", idErr.message);
       }
       await admin.from("profiles").update({ email, email_verified: true }).eq("id", user.id);
       await admin.from("email_otps").delete().eq("email", email);
