@@ -136,6 +136,152 @@
   .rf-modal{width:100%;max-width:none;max-height:92vh;border-radius:var(--r) var(--r) 0 0;padding:22px 20px 26px}
 }
   </style>
+  <style id="dashTabsCss">
+.dash.tcx{display:block}
+.tc-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.tc-user{display:flex;align-items:center;gap:14px;min-width:0}
+.dash-av.tc-av{width:52px;height:52px;font-size:20px}
+.tc-user-info{min-width:0}
+.tc-name{font-size:22px;font-weight:700;letter-spacing:-0.02em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-email{font-size:14px;color:var(--fg-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-top-act{display:flex;gap:8px;flex:none}
+.tc-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border-radius:var(--r-pill);border:1px solid var(--hairline-strong);background:rgba(255,255,255,0.05);color:var(--fg);font:inherit;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background .15s var(--ease),border-color .15s var(--ease)}
+.tc-btn:hover{background:rgba(255,255,255,0.1)}
+.tc-btn[hidden]{display:none}
+.tc-btn[disabled]{opacity:.6;cursor:default}
+.tc-btn svg{flex:none}
+.tc-btn.icon{width:38px;padding:0}
+.tc-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tc-btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
+.tc-tabs{display:flex;gap:26px;border-bottom:1px solid var(--hairline);margin-bottom:22px;overflow-x:auto;scrollbar-width:none}
+.tc-tabs::-webkit-scrollbar{display:none}
+.tc-tabs a{flex:none;padding:0 0 13px;font-size:15px;font-weight:600;color:var(--fg-3);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s var(--ease),border-color .15s var(--ease)}
+.tc-tabs a:hover{color:var(--fg-1)}
+.tc-tabs a.on{color:var(--fg);border-bottom-color:var(--fg)}
+.tcx .dash-claim-banner{margin-bottom:18px}
+.tc-tools{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.tc-search{flex:1 1 auto;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border:1px solid var(--hairline-strong);border-radius:var(--r-pill);background:var(--ink-25);color:var(--fg-3);cursor:text;transition:border-color .15s var(--ease)}
+.tc-search:focus-within{border-color:rgba(255,77,68,0.5)}
+.tc-search svg{flex:none}
+.tc-search input{flex:1;min-width:0;min-height:42px;border:0;background:none;outline:none;color:var(--fg);font:inherit;font-size:15px;padding:0}
+.tc-search input::placeholder{color:var(--fg-3)}
+.tc-seg{display:inline-flex;flex:none;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--ink-25);border:1px solid var(--hairline);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tc-seg button{flex:none;font:inherit;font-size:13px;font-weight:500;color:var(--fg-2);background:none;border:0;padding:8px 14px;border-radius:var(--r-pill);white-space:nowrap;cursor:pointer;transition:color .15s var(--ease),background .15s var(--ease)}
+.tc-seg button:hover{color:var(--fg)}
+.tc-seg button.on{background:rgba(255,255,255,0.11);color:var(--fg);font-weight:600}
+.tc-seg button[hidden]{display:none}
+.ac-seg{margin-bottom:18px}
+.tc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tc-card{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:var(--r-sm)}
+.tc-card.is-menu{z-index:6}
+.tc-cover{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r-sm) var(--r-sm) 0 0;background:#0f1014 center/cover no-repeat;box-shadow:inset 0 -1px 0 var(--hairline)}
+.tc-badge{position:absolute;left:10px;top:10px;display:inline-flex;align-items:center;padding:3px 9px;border-radius:var(--r-pill);font-size:12px;font-weight:600;line-height:1.4;background:rgba(10,12,18,0.85);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tc-badge.info{color:#7db8ff}
+.tc-badge.deal{color:#34e08a}
+.tc-x{position:absolute;right:10px;top:10px;z-index:1;display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;background:rgba(10,12,18,0.8);color:#fff;cursor:pointer;transition:background .15s var(--ease)}
+.tc-x:hover{background:rgba(10,12,18,0.95);color:var(--accent-ink)}
+.tc-body{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px 16px}
+.tc-title{font-size:15px;font-weight:600;line-height:1.35;color:var(--fg);text-decoration:none;overflow-wrap:anywhere}
+a.tc-title:hover{text-decoration:underline}
+.tc-sub{font-size:13px;color:var(--fg-3)}
+.tc-dot{display:inline-block;width:3px;height:3px;margin:0 7px;border-radius:50%;background:var(--fg-3);vertical-align:middle}
+.tc-price{font-size:16px;font-weight:700;color:var(--price)}
+.tc-price .dp-was{margin-right:6px}
+.tc-act{position:relative;display:flex;gap:8px;margin-top:auto;padding-top:12px}
+.tc-act>.tc-btn:not(.icon){flex:1;min-width:0}
+.tc-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:7;min-width:210px;padding:6px;border-radius:14px;border:1px solid var(--hairline-strong);background:var(--bg-3);box-shadow:0 18px 40px rgba(0,0,0,0.45)}
+.tc-menu[hidden]{display:none}
+.tc-menu a,.tc-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:none;color:var(--fg-1);font:inherit;font-size:14px;font-weight:500;text-align:left;text-decoration:none;cursor:pointer}
+.tc-menu a:hover,.tc-menu button:hover{background:rgba(255,255,255,0.07);color:var(--fg)}
+.tc-menu svg{flex:none;color:var(--fg-3)}
+.tc-menu small{margin-left:auto;padding-left:10px;font-size:12px;color:var(--fg-3)}
+.tc-grid+.dash-card{margin-top:28px}
+.tc-orders{padding:6px 24px}
+.tc-orders>.dash-empty-note{padding:16px 0}
+.tc-order{border-top:1px solid var(--hairline)}
+.tc-order:first-child{border-top:0}
+.tc-o-main{display:grid;grid-template-columns:72px minmax(0,1fr) 120px 110px 20px;align-items:center;gap:16px;width:100%;padding:14px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tc-o-thumb{position:relative;display:block;width:72px;height:41px;border-radius:8px;background:#0f1014 center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08)}
+.tc-o-more{position:absolute;right:4px;bottom:4px;padding:1px 6px;border-radius:var(--r-pill);background:rgba(10,12,18,0.82);color:#fff;font-size:11px;font-weight:700}
+.tc-o-text{min-width:0}
+.tc-o-title{display:block;font-size:15px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-o-sub{display:block;margin-top:4px;font-size:13px;color:var(--fg-3)}
+.tc-o-pay{font-size:13px;color:var(--fg-2)}
+.tc-o-total{font-size:15px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--fg)}
+.tc-o-chev{display:flex;color:var(--fg-3);transform:rotate(-90deg);transition:transform .2s var(--ease)}
+.tc-order.open .tc-o-chev{transform:none}
+.tc-order.open{margin:0 -24px;padding:0 24px;background:rgba(255,255,255,0.025)}
+.tc-o-detail{padding:2px 0 18px 88px}
+.tc-o-detail[hidden]{display:none}
+.tc-o-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 20px;flex-wrap:wrap}
+.tc-o-figs{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0}
+.tc-o-figs dt{font-size:12px;color:var(--fg-3)}
+.tc-o-figs dd{margin:4px 0 0;font-size:14px;font-weight:600;color:var(--fg)}
+.tc-o-btns{display:flex;flex-wrap:wrap;gap:8px}
+.tc-o-items{display:flex;flex-direction:column;margin-top:16px;border-top:1px solid var(--hairline)}
+.tc-o-item{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.tc-o-item:last-child{border-bottom:0;padding-bottom:0}
+.tc-o-item-t{min-width:0;font-size:14px;font-weight:500;color:var(--fg-1)}
+.tc-o-note{margin:14px 0 0;font-size:13px;line-height:1.5;color:var(--fg-2)}
+.dp-addons.tc-addon-body{padding-top:0;border-top:0}
+.tc-o-note a.tc-o-link{color:var(--fg-1);text-decoration:underline}
+[data-theme="light"] .tc-btn{background:rgba(0,0,0,0.03)}
+[data-theme="light"] .tc-btn:hover{background:rgba(0,0,0,0.07)}
+[data-theme="light"] .tc-btn.primary{background:var(--accent);color:#fff}
+[data-theme="light"] .tc-search,[data-theme="light"] .tc-seg{background:rgba(0,0,0,0.04)}
+[data-theme="light"] .tc-seg button.on{background:rgba(0,0,0,0.08)}
+[data-theme="light"] .tc-menu{box-shadow:0 18px 40px rgba(0,0,0,0.16)}
+[data-theme="light"] .tc-menu a:hover,[data-theme="light"] .tc-menu button:hover{background:rgba(0,0,0,0.05)}
+[data-theme="light"] .tc-order.open{background:rgba(0,0,0,0.025)}
+@media (max-width:1080px){
+  .tc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .tc-o-main{grid-template-columns:64px minmax(0,1fr) auto 20px;gap:14px}
+  .tc-o-pay{display:none}
+}
+@media (max-width:640px){
+  .tc-top{margin-bottom:18px}
+  .dash-av.tc-av{width:44px;height:44px;font-size:18px}
+  .tc-name{font-size:19px}
+  .tc-email{font-size:13px}
+  .tc-top-act .tc-btn{width:38px;padding:0}
+  .tc-top-act .tc-btn span{display:none}
+  .tc-tabs{gap:12px;justify-content:space-between;margin-bottom:18px}
+  .tc-tabs a{font-size:14px;padding-bottom:12px}
+  .tc-tools{flex-wrap:wrap}
+  .tc-search{flex:1 1 100%}
+  .tc-search input{font-size:16px}
+  .tc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .tc-body{padding:10px 12px 12px}
+  .tc-title{font-size:13px}
+  .tc-sub{font-size:12px}
+  .tc-dot{margin:0 5px}
+  .tc-price{font-size:14px}
+  .tc-act{gap:6px;padding-top:10px}
+  .tc-act .tc-btn{min-height:36px;padding:6px 10px;font-size:12px}
+  .tc-act .tc-btn.icon{width:36px;padding:0}
+  .tc-act-wl{flex-direction:column}
+  .tc-badge{left:8px;top:8px;font-size:11px;padding:2px 8px}
+  .tc-x{right:8px;top:8px;width:28px;height:28px}
+  .tc-menu{min-width:190px}
+  .tc-orders{padding:4px 16px}
+  .tc-o-main{grid-template-columns:56px minmax(0,1fr) auto;gap:12px}
+  .tc-o-thumb{width:56px;height:32px;border-radius:6px}
+  .tc-o-more{right:2px;bottom:2px;padding:0 4px;font-size:10px}
+  .tc-o-chev,.tc-o-id{display:none}
+  .tc-o-title{font-size:14px}
+  .tc-o-total{font-size:14px}
+  .tc-order.open{margin:0 -16px;padding:0 16px}
+  .tc-o-detail{padding-left:0}
+  .tc-o-row{display:block}
+  .tc-o-figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin-bottom:16px}
+  .tc-o-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tc-o-btns .tc-btn{padding:8px 6px;gap:5px;font-size:12px}
+  .tc-o-item{display:block}
+  .tc-o-item .tc-o-btns{margin-top:10px}
+}
+  </style>
 </head>
 <body class="dash-body">
   <div class="backdrop"></div>
@@ -224,21 +370,22 @@
   </div>
 
     <main class="page dash-page">
-    <div class="wrap dash">
-      <aside class="dash-side glass">
-        <div class="dash-user"><span class="dash-av" id="dashAvatar"></span><div class="dash-user-info"><div class="dash-name" id="dashName"></div><div class="dash-email" id="dashEmail"></div></div></div>
-        <nav class="dash-nav">
-        <a href="#" data-panel="overview" class="active"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Overview</span></a>
-        <a href="#" data-panel="purchases"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span>Purchase History</span></a>
-        <a href="#" data-panel="owned"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 7 4v6c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Licenses</span></a>
-        <a href="#" data-panel="wishlist"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Wishlist</span></a>
-        <a href="#" data-panel="referrals"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>Referrals</span></a>
-        <a href="#" data-panel="account"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Account Settings</span></a>
-        </nav>
-        <a class="dash-admin-link" id="dashAdminLink" href="/admin" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 7 4v6c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Admin Panel</span></a>
-        <button class="dash-signout" id="dashSignout" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Sign out</button>
-      </aside>
+    <div class="wrap dash tcx">
       <div class="dash-main">
+      <div class="tc-top">
+        <div class="tc-user"><span class="dash-av tc-av" id="dashAvatar"></span><div class="tc-user-info"><div class="tc-name" id="dashName"></div><div class="tc-email" id="dashEmail"></div></div></div>
+        <div class="tc-top-act">
+          <a class="tc-btn" id="dashAdminLink" href="/admin" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 7 4v6c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Admin</span></a>
+          <button class="tc-btn" id="dashSignout" type="button"><svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h299v60H180v600h299v60H180Zm486-185-43-43 102-102H360v-60h363L621-612l43-43 176 176-174 174Z"/></svg><span>Sign out</span></button>
+        </div>
+      </div>
+      <nav class="tc-tabs" aria-label="Dashboard">
+        <a href="?panel=owned" data-panel="owned" class="on" aria-current="page">Library</a>
+        <a href="?panel=purchases" data-panel="purchases">Orders</a>
+        <a href="?panel=wishlist" data-panel="wishlist">Wishlist</a>
+        <a href="?panel=referrals" data-panel="referrals">Referrals</a>
+        <a href="?panel=account" data-panel="account">Settings</a>
+      </nav>
       <div class="dash-claim-banner" id="dashClaimBanner" hidden>
         <div class="dcb-text">
           <strong>Claim your account</strong>
@@ -249,16 +396,10 @@
           <button type="button" class="dcb-x" id="dashClaimBannerX" aria-label="Dismiss">&times;</button>
         </div>
       </div>
-      <section class="dash-panel" id="panel-overview">
-        <div class="dash-head"><h1>Welcome back<span id="dashWelcomeName"></span>.</h1><p>Here's a snapshot of your coldd account.</p></div>
-        <div class="dash-card glass">
-          <div class="dash-card-head"><h2>Recent purchases</h2><a href="#" data-panel="purchases">View all</a></div>
-          <div class="dash-rows" id="dashRecentPurchases"><p class="dash-empty-note">Loading…</p></div>
-        </div>
-        <div class="dash-card glass">
-          <div class="dash-card-head"><h2>Wishlist</h2><a href="#" data-panel="wishlist">View all</a></div>
-          <div class="dash-rows" id="dashWishlistPreview"><p class="dash-empty-note">Loading…</p></div>
-        </div>
+      <section class="dash-panel" id="panel-owned">
+        <h1 class="sr-only">Library</h1>
+        <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashOwnedSearch" placeholder="Search your products" aria-label="Search your products" autocomplete="off" /></label><div class="tc-seg" id="dashOwnedSort"><button type="button" class="on" data-sort="recent">Recent</button><button type="button" data-sort="az">A to Z</button></div></div>
+        <div class="tc-grid" id="dashOwnedGrid"><p class="dash-empty-note">Loading…</p></div>
         <div class="dash-card glass" id="dashSetDealCard" hidden>
           <div class="dash-card-head"><h2 id="dashSetDealTitle">Complete your collection</h2></div>
           <p class="dash-empty-note" id="dashSetDealSub" style="margin:0 0 14px;"></p>
@@ -271,37 +412,13 @@
         </div>
       </section>
       <section class="dash-panel" id="panel-purchases" hidden>
-        <div class="dash-head"><h1>Purchase history</h1><p>Every order on your account.</p></div>
-        <div class="dash-searchbar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input maxlength="120" type="text" id="dashPurchSearch" placeholder="Search by product or order number…" aria-label="Search purchase history" /></div>
-        <div class="dash-filter-row">
-          <label class="dash-filter-field"><span>From</span><input type="date" id="dashPurchFrom" data-cdate data-placeholder="Any date" /></label>
-          <label class="dash-filter-field"><span>To</span><input type="date" id="dashPurchTo" data-cdate data-placeholder="Any date" /></label>
-          <label class="dash-filter-field"><span>Min amount</span><input type="number" id="dashPurchMinAmt" min="0" step="0.01" placeholder="$0" /></label>
-          <label class="dash-filter-field"><span>Max amount</span><input type="number" id="dashPurchMaxAmt" min="0" step="0.01" placeholder="Any" /></label>
-          <label class="dash-filter-field"><span>Status</span>
-            <select id="dashPurchStatus" data-csel>
-              <option value="all">All</option>
-              <option value="paid">Paid</option>
-              <option value="gifted">Gifted</option>
-              <option value="sent">Sent as gift</option>
-            </select>
-          </label>
-          <button class="btn btn-ghost dash-filter-clear" id="dashPurchClear" type="button">Clear filters</button>
-        </div>
-        <div class="dash-card glass flat">
-          <div class="dash-rows" id="dashPurchasesBody"><p class="dash-empty-note">Loading…</p></div>
-        </div>
-      </section>
-      <section class="dash-panel" id="panel-owned" hidden>
-        <div class="dash-head"><h1>Licenses</h1><p>Everything you have access to.</p></div>
-        <div class="dash-searchbar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input maxlength="120" type="text" id="dashOwnedSearch" placeholder="Search your licenses…" aria-label="Search your licenses" /></div>
-        <div class="dash-grid" id="dashOwnedGrid"><p class="dash-empty-note">Loading…</p></div>
+        <h1 class="sr-only">Orders</h1>
+        <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashPurchSearch" placeholder="Search orders" aria-label="Search orders" autocomplete="off" /></label><div class="tc-seg" id="dashPurchSeg"><button type="button" class="on" data-f="all">All</button><button type="button" data-f="paid">Paid</button><button type="button" data-f="gift">Gifts</button></div></div>
+        <div class="dash-card glass tc-orders" id="dashPurchasesBody"><p class="dash-empty-note">Loading…</p></div>
       </section>
       <section class="dash-panel" id="panel-wishlist" hidden>
-        <div class="dash-head"><h1>Wishlist</h1><p>Saved for later.</p></div>
-        <div class="dash-card glass flat">
-          <div class="dash-grid" id="dashWishlistRows"><p class="dash-empty-note">Loading…</p></div>
-        </div>
+        <h1 class="sr-only">Wishlist</h1>
+        <div class="tc-grid" id="dashWishlistRows"><p class="dash-empty-note">Loading…</p></div>
       </section>
       <section class="dash-panel" id="panel-referrals" hidden>
         <div class="dash-head"><h1>Referrals</h1><p>Earn 20% of every sale made through your product links.</p></div>
@@ -325,12 +442,12 @@
         <div class="auth-msg" id="refLoadMsg" role="status" aria-live="polite"></div>
       </section>
       <section class="dash-panel" id="panel-account" hidden>
-        <div class="dash-head"><h1>Account settings</h1><p>Update your details, manage security, or close your account.</p></div>
-        <div class="pd-tabs ac-tabs" id="acTabs" role="tablist">
-          <button class="pd-tab active" type="button" data-actab="profile">Profile</button>
-          <button class="pd-tab" type="button" data-actab="security">Security</button>
-          <button class="pd-tab" type="button" data-actab="notifications">Notifications</button>
-          <button class="pd-tab" type="button" data-actab="seller" id="acSellerTab" hidden>Seller profile</button>
+        <h1 class="sr-only">Settings</h1>
+        <div class="tc-seg ac-seg" id="acTabs" role="tablist">
+          <button class="on" type="button" data-actab="profile">Profile</button>
+          <button type="button" data-actab="security">Security</button>
+          <button type="button" data-actab="notifications">Notifications</button>
+          <button type="button" data-actab="seller" id="acSellerTab" hidden>Seller profile</button>
         </div>
 
         <div class="ac-tabpanel" data-actabpanel="profile">
@@ -487,6 +604,12 @@
       </div>
     </div>
   </main>
+  <div class="confirm-overlay rf-overlay" id="addonModal" hidden>
+    <div class="confirm-modal rf-modal" role="dialog" aria-modal="true" aria-labelledby="addonModalTitle">
+      <div class="rf-mhead"><h3 class="confirm-title" id="addonModalTitle">Add-ons</h3><button type="button" class="rf-x" id="addonModalClose" aria-label="Close"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg></button></div>
+      <div id="addonModalBody"></div>
+    </div>
+  </div>
   <div class="confirm-overlay rf-overlay" id="refModal" hidden>
     <div class="confirm-modal rf-modal" role="dialog" aria-modal="true" aria-labelledby="refModalTitle">
       <div class="rf-mhead"><h3 class="confirm-title" id="refModalTitle">Cash out</h3><button type="button" class="rf-x" id="refModalClose" aria-label="Close"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg></button></div>
@@ -705,7 +828,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261220av"></script>
   <script src="/site-gate.js?v=20261216gate"></script>
-  <script src="/catalog.js?v=20261220rsp" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261220tab" data-then="/app.js?v=20261026-credit"></script>
   <script>
     (function () {
       try {
