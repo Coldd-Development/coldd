@@ -12,6 +12,7 @@
 // Body: { type, sessionId, visitorId, meta }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { visitorDayKey } from "../_shared/visitor_key.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 // list_view: the products a list showed (ids in order, which list, page); product_click: a card
@@ -64,7 +65,7 @@ Deno.serve(async (req: Request) => {
     const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown").trim();
     const { data: underLimit } = await admin.rpc("check_rate_limit", { p_key: "beacon:" + ip.slice(0, 64), p_max: 400, p_window_seconds: 600 });
     if (underLimit === false) return json({ ok: true });
-    await admin.from("client_events").insert({ type, session_id: sessionId, visitor_id: visitorId, meta });
+    await admin.from("client_events").insert({ type, session_id: sessionId, visitor_id: visitorId, meta, ip_key: await visitorDayKey(ip) });
     return json({ ok: true });
   } catch (err) {
     console.error("[track-event] error:", err);
