@@ -7003,6 +7003,7 @@
         }
 
         window.coldAuth.robloxLinkStatus().then(function (res) {
+          robuxLinkedAt = res && res.linked ? Date.now() : 0;
           if ((!res || !res.linked) && !robuxCreditPaysAll()) {
             linkBlock.hidden = false;
             updateRobuxLinkCopy(false);
@@ -7346,18 +7347,25 @@
           startRobuxOrder();
         });
       }
+      var robuxLinkedAt = 0;
       function startRobuxOrder() {
         if (!window.coldAuth) return;
-        window.coldAuth.robloxLinkStatus().then(function (res) {
+        var veil = window.__coldVeil;
+        if (veil) veil.show('Preparing your order…', 45000);
+        var linkCheck = robuxLinkedAt && Date.now() - robuxLinkedAt < 600000 ? Promise.resolve({ linked: true }) : window.coldAuth.robloxLinkStatus();
+        linkCheck.then(function (res) {
+          if (res && res.linked) robuxLinkedAt = Date.now();
           if ((!res || !res.linked) && !robuxCreditPaysAll()) {
+            if (veil) veil.hide();
             renderRobuxPanel();
             if (msg) { msg.className = 'co-msg err show'; msg.textContent = 'Link your Roblox account first.'; }
             return;
           }
           var robuxItems = cartToItems();
           var offs = robuxOffItems();
-          if (offs.length) { showRobuxBlockedModal(offs); return; }
+          if (offs.length) { if (veil) veil.hide(); showRobuxBlockedModal(offs); return; }
           if (!robuxItems.length) {
+            if (veil) veil.hide();
             var nicode = logRobuxFail('Robux checkout started with no Robux-eligible items in cart', { phase: 'start_no_items' });
             if (msg) { msg.className = 'co-msg err show'; msg.innerHTML = withSupportLine('Your cart has nothing that can be bought with Robux.') + refSuffix({ errCode: nicode }); }
             return;
@@ -7386,8 +7394,11 @@
             deleteCartSnapshot();
             placeBtn.removeAttribute('data-busy');
             placeBtn.disabled = false; placeBtn.textContent = prevText;
+            if (veil) veil.hide();
             openRobuxModal();
           }).catch(function (err) {
+            if (veil) veil.hide();
+            if (err && err.code === 'NOT_LINKED') robuxLinkedAt = 0;
             placeBtn.removeAttribute('data-busy');
             placeBtn.disabled = false; placeBtn.textContent = prevText;
             if (msg) { msg.className = 'co-msg err show'; msg.innerHTML = withSupportLine((err && err.message) || 'Could not start Robux checkout.') + refSuffix(err); }
@@ -7400,6 +7411,7 @@
             }
           });
         }).catch(function (err) {
+          if (veil) veil.hide();
           var lscode = logRobuxFail('robloxLinkStatus check failed before Robux order: ' + ((err && err.message) || 'unknown'), { phase: 'start_link_check', errCode: err && err.errCode });
           if (msg) { msg.className = 'co-msg err show'; msg.innerHTML = withSupportLine('Could not check your Roblox account link.') + refSuffix({ errCode: (err && err.errCode) || lscode }); }
         });
