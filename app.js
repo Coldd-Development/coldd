@@ -3740,6 +3740,7 @@
             '<div class="p-thumb" style="background-image:url(\'' + p.image + '\')"></div>' +
             '<div class="p-body"><h3 class="p-name">' + esc(p.title) + '</h3>' +
             '<div class="p-price-row"><span class="p-price" data-usd="' + p.priceNum + '">' + priceText + '</span></div>' +
+            (window.__coldRating ? window.__coldRating.starsHtmlFor(p) : '') +
             '<p class="p-sum">' + esc(p.desc) + '</p>' +
             '<div class="p-actions"><button class="p-buy" type="button">Buy now</button>' +
             '<button class="p-add" type="button">Add to cart</button></div></div></article>';
