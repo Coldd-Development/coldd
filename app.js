@@ -3479,7 +3479,9 @@
             : isVfx ? 'Yes, you can change the colours, sizes and timing of every effect in Roblox Studio.'
             : isModel ? 'Yes. You can recolour, resize or take apart any part of it in Roblox Studio.'
             : 'Yes, you can edit or modify any part of it in Roblox Studio.']);
-          var r6 = /\bR6\b(?!\s*rigs?\b)/.test(all), r15 = /\bR15\b(?!\s*rigs?\b)/.test(all);
+          list.push(['Can I monetize this?', 'Yes. You can use it in your own games and projects and earn from them, including game passes, developer products and ads. You can\'t resell, share or give the file itself to anyone else' +
+            (p.resell ? ' unless you buy the [Resell Licence](/resell-license)' : '') + '. For the full rules, read our [Terms of Service](/terms-of-service).']);
+          var r6 =/\bR6\b(?!\s*rigs?\b)/.test(all), r15 = /\bR15\b(?!\s*rigs?\b)/.test(all);
           if (r6 || r15) {
             list.push(['Does it work with R6 and R15?', r6 && r15 ? 'Yes, it works with both R6 and R15.' : r6 ? 'It\'s made for R6 characters.' : 'It\'s made for R15 characters.']);
           }
