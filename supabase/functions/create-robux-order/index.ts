@@ -91,27 +91,33 @@ Deno.serve(async (req: Request) => {
     if (!priced.ok) return json({ ok: false, error: priced.error }, 400);
     const { lines } = priced;
 
-    // The same cart priced in USD. Carries the curated-bundle percentage each
-    // line earned (see priceItems), which is applied to the Robux price here,
-    // and is reused below to turn coupon / sale discounts into Robux.
+    // The same cart priced in USD. Carries the percentage each line's deal
+    // took off (bundle, bundle token or checkout cross-sell, see priceItems),
+    // which is applied to the Robux price here, and is reused below to turn
+    // coupon / sale discounts into Robux.
     const usdPriced = items.length
-      ? await priceItems(admin, items)
+      ? await priceItems(admin, items, { bundleToken: body.bundleToken ? String(body.bundleToken) : undefined, userId: userData.user.id })
       : { ok: true as const, lines: [] as PricedLine[], subtotal: 0 };
+    let bundleTokenUsed: string | null = null;
     if (usdPriced.ok) {
+      const taken = new Set<PricedLine>();
       for (const li of lines) {
         if (li.licence === "resell" || li.disallowSales) continue;
-        const u = usdPriced.lines.find((x) => x.slug === li.slug && x.licence === "standard");
-        if (!u || !(u.bundlePct > 0)) continue;
+        const u = usdPriced.lines.find((x) => x.slug === li.slug && x.licence === "standard" && !taken.has(x));
+        if (!u) continue;
+        taken.add(u);
+        if (!(u.dealPct > 0)) continue;
         // Never below the product's own Robux floor (min_sale_robux /
         // max_discount_pct) - the same floor the USD line already respected.
-        const discounted = Math.round(li.unitRobux * (1 - u.bundlePct / 100));
+        const discounted = Math.round(li.unitRobux * (1 - u.dealPct / 100));
         const floored = Math.max(discounted, li.floorRobux);
         if (floored < li.unitRobux) {
           li.unitRobux = floored;
           li.unitPriceUsd = u.unitPrice;
-          li.title += ` (Bundle ${u.bundlePct}% off)`;
+          li.title = u.title;
         }
       }
+      bundleTokenUsed = usdPriced.bundleToken ?? null;
     }
     const totalRobux = lines.reduce((sum, li) => sum + li.unitRobux * li.qty, 0);
 
@@ -215,6 +221,7 @@ Deno.serve(async (req: Request) => {
         total_usd: Math.round((finalTotalUsd + addonsUsd) * 100) / 100,
         total_robux: finalTotalRobux + addonsRobux,
         coupon_code: appliedCouponCode,
+        bundle_token: bundleTokenUsed,
         sale_event_slug: saleEventSlug,
         roblox_buyer_id: robloxAcct?.roblox_id || null,
         campaign_code: campaignCode,
@@ -225,8 +232,9 @@ Deno.serve(async (req: Request) => {
       .select()
       .single();
     if (orderErr || !order) return json({ ok: false, error: "Could not create order." }, 500);
-    // Takes one use of a limited code now, so it cannot be spread over several unpaid orders.
-    if (appliedCouponCode) {
+    // Takes one use of a limited code and spends a one-time deal now, so
+    // neither can be spread over several unpaid orders.
+    if (appliedCouponCode || bundleTokenUsed) {
       const reserved = await reserveOrderDeals(admin, order.id, userData.user.id);
       if (!reserved.ok) return json({ ok: false, error: reserved.error }, 409);
     }

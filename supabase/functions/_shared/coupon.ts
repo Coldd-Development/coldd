@@ -53,10 +53,12 @@ export type PricedLine = {
   floorUsd: number;
   // The licence-adjusted list price before any line-level deal, and the
   // bundle percentage that was actually applied to this line (0 = none).
-  // The Robux checkout reads bundlePct to give the same bundle discount on
-  // the line's Robux price.
+  // dealPct is the percentage the line-level deal took off baseUnitPrice
+  // (a bundle, a bundle token or the checkout cross-sell); the Robux
+  // checkout takes the same percentage off the line's Robux price.
   baseUnitPrice: number;
   bundlePct: number;
+  dealPct: number;
 };
 
 export async function priceItems(
@@ -215,6 +217,7 @@ export async function priceItems(
       floorUsd,
       baseUnitPrice,
       bundlePct: bundlePctApplied,
+      dealPct: bundlePctApplied || (isCrossSellDeal ? CROSS_SELL_PCT : 0),
     });
   }
 

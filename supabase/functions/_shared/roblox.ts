@@ -199,7 +199,23 @@ export type RobuxPricedLine = {
 // licence's USD price at ROBUX_PER_USD. `> 0` (not `!= null`) so a stray
 // 0 in the field falls back to the estimate rather than selling for free.
 // deno-lint-ignore no-explicit-any
-export function robuxUnitPrice(product: any, resell: boolean): { unitRobux: number; unitPriceUsd: number } {
+// A product on sale (was_price above price_usd) takes the same percentage off
+// its Robux price as the storefront badge shows (catalog.js robuxSaleOf), held
+// at the product_legal Robux floor. null when it is not on sale for Robux.
+// deno-lint-ignore no-explicit-any
+export function robuxSalePrice(product: any, legal: any): number | null {
+  const robux = Number(product.robux_price) || 0, usd = Number(product.price_usd) || 0, was = Number(product.was_price) || 0;
+  if (product.robux_disabled || legal?.disallow_sales || !(robux > 0) || !(usd > 0) || !(was > usd)) return null;
+  const pct = Math.round((1 - usd / was) * 100);
+  if (!(pct > 0)) return null;
+  const maxPct = Math.max(0, Math.min(100, Number(legal?.max_discount_pct) || 0));
+  const floor = Math.max(Number(legal?.min_sale_robux) || 0, maxPct > 0 ? Math.round(robux * (1 - maxPct / 100)) : 0, legal?.can_be_free ? 0 : 1);
+  const sale = Math.max(Math.round(robux * (100 - pct) / 100), floor);
+  return sale < robux ? sale : null;
+}
+
+// deno-lint-ignore no-explicit-any
+export function robuxUnitPrice(product: any, resell: boolean, legal?: any): { unitRobux: number; unitPriceUsd: number } {
   if (resell) {
     // Resell USD basis matches _shared/coupon.ts priceItems (the flat 3x)
     // so the two never disagree on the same order.
@@ -209,9 +225,10 @@ export function robuxUnitPrice(product: any, resell: boolean): { unitRobux: numb
       : Math.round(resellUsd * ROBUX_PER_USD);
     return { unitRobux, unitPriceUsd: resellUsd };
   }
-  const unitRobux = Number(product.robux_price) > 0
+  const unitRobux = robuxSalePrice(product, legal)
+    ?? (Number(product.robux_price) > 0
     ? Number(product.robux_price)
-    : Math.round(Number(product.price_usd) * ROBUX_PER_USD);
+    : Math.round(Number(product.price_usd) * ROBUX_PER_USD));
   return { unitRobux, unitPriceUsd: Number(product.price_usd) };
 }
 
@@ -239,7 +256,7 @@ export async function priceRobuxItems(
   const slugs = Array.from(new Set(items.map((i) => String(i.slug || ""))));
   const { data: products, error } = await admin
     .from("products")
-    .select("id, slug, title, price_usd, robux_price, robux_disabled, platform, resell_available, resell_robux_price, product_legal(min_sale_robux, disallow_sales, max_discount_pct, can_be_free)")
+    .select("id, slug, title, price_usd, was_price, robux_price, robux_disabled, platform, resell_available, resell_robux_price, product_legal(min_sale_robux, disallow_sales, max_discount_pct, can_be_free)")
     .in("slug", slugs)
     .eq("is_active", true);
   if (error) return { ok: false, error: "Could not load products." };
@@ -266,8 +283,8 @@ export async function priceRobuxItems(
     if (isResell && !product.resell_available) {
       return { ok: false, error: `${product.title} doesn't offer a resell licence.` };
     }
-    const { unitRobux, unitPriceUsd } = robuxUnitPrice(product, isResell);
     const legal = Array.isArray(product.product_legal) ? product.product_legal[0] : product.product_legal;
+    const { unitRobux, unitPriceUsd } = robuxUnitPrice(product, isResell, legal);
     const disallowSales = !!legal?.disallow_sales;
     const minSaleRobux = Number(legal?.min_sale_robux) || 0;
     const maxPct = Math.max(0, Math.min(100, Number(legal?.max_discount_pct) || 0));

@@ -25,7 +25,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // The columns every function here needs from `products` (+ product_legal).
 export const BUNDLE_PRODUCT_COLS =
-  "id, slug, title, price_usd, robux_price, robux_disabled, platform, cat, subcat, reviews_count, rating, is_active, " +
+  "id, slug, title, price_usd, was_price, robux_price, robux_disabled, platform, cat, subcat, reviews_count, rating, is_active, " +
   "product_legal(min_sale_usd, min_sale_robux, max_discount_pct, can_be_free, disallow_sales)";
 
 // deno-lint-ignore no-explicit-any
@@ -69,7 +69,12 @@ export function productMaxBundlePct(p: BundleProduct): ProductLimit {
 
   // Robux side, only if this product is actually sold for Robux.
   if (p.platform === "Roblox" && !p.robux_disabled) {
-    const robux = Number(p.robux_price) > 0 ? Number(p.robux_price) : Math.round(price * ROBUX_PER_USD);
+    // A product on sale takes the same percentage off its Robux price (robuxSalePrice in roblox.ts).
+    const fullRobux = Number(p.robux_price) || 0, wasUsd = Number(p.was_price) || 0;
+    const salePct = fullRobux > 0 && wasUsd > price ? Math.round((1 - price / wasUsd) * 100) : 0;
+    const robux = fullRobux > 0
+      ? (salePct > 0 ? Math.min(fullRobux, Math.max(1, Math.round(fullRobux * (100 - salePct) / 100))) : fullRobux)
+      : Math.round(price * ROBUX_PER_USD);
     const pctFloorRobux = l.maxDiscountPct > 0 ? Math.round(robux * (1 - l.maxDiscountPct / 100)) : 0;
     const floorRobux = Math.max(l.minSaleRobux, pctFloorRobux, l.canBeFree ? 0 : 1);
     let rp = BUNDLE_MAX_PCT;
