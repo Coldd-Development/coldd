@@ -34,6 +34,7 @@ import { queueEmail, drainEmailQueue } from "../_shared/email_delivery.ts";
 //    delay_hours, sent once (reengagement_email_sent_at gates repeats).
 
 import { dispatchReferralEmails } from "../_shared/referral_emails.ts";
+import { refreshAvatars } from "../_shared/avatars.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { secretMatches } from "../_shared/cron.ts";
 import { ctaButtonHtml, emailConfigured, itemsTableHtml, productHeroHtml, renderAutomationEmail, unsubscribeHeaders } from "../_shared/email.ts";
@@ -61,6 +62,11 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey);
+
+    const at = new Date();
+    if (at.getUTCHours() % 6 === 0 && at.getUTCMinutes() < 30) {
+      try { console.log("[avatars]", JSON.stringify(await refreshAvatars(admin))); } catch (error) { console.error("[avatars] refresh failed", String(error)); }
+    }
 
     try { await dispatchReferralEmails(admin); } catch (error) { console.error("[referral-email] retry deferred", String(error)); }
     await drainEmailQueue(admin);

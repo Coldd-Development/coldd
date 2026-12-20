@@ -263,10 +263,7 @@
     var own = safeImgUrl(p.avatar);
     if (own) return own;
     function enc(s) { return encodeURIComponent(String(s)).replace(/[!'()*]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); }); }
-    if (p.robloxId) {
-      return 'https://www.roblox.com/headshot-thumbnail/image?userId=' + enc(p.robloxId) + '&width=150&height=150&format=png';
-    }
-    if (p.provider === 'discord') return '';
+    if (p.robloxId || p.provider === 'discord' || p.provider === 'roblox') return '';
     var seed = p.id || p.email || p.name || 'coldd';
     return 'https://api.dicebear.com/9.x/identicon/svg?seed=' + enc(seed) + '&backgroundType=solid&backgroundColor=1f2127';
   }
@@ -289,8 +286,19 @@
     });
 
     function paintAvatar(url) {
+      url = safeImgUrl(url);
+      if (url) {
+        var probe = new Image();
+        probe.onerror = function () {
+          var cur = getProfile();
+          if (cur && cur.avatar === url) { cur.avatar = ''; saveProfile(cur); }
+          if (p.avatar === url) p.avatar = '';
+          var next = safeImgUrl(avatarUrlFor(p));
+          paintAvatar(next === url ? '' : next);
+        };
+        probe.src = url;
+      }
       document.querySelectorAll('#dashAvatar, #coAvatar, #acAvatarPreview, .account-menu-av').forEach(function (el) {
-        url = safeImgUrl(url);
         if (url) {
           el.style.backgroundImage = 'url("' + url + '")';
           el.style.backgroundSize = 'cover';
@@ -348,9 +356,18 @@
       var provider = row.roblox_id || meta.roblox_id ? 'roblox'
         : row.discord_id || meta.provider === 'discord' ? 'discord'
         : (meta.provider || 'email');
+      var stored = String(row.avatar_url || ''), fresh = String(meta.avatar_url || '');
+      var discordPic = /^https:\/\/cdn\.discordapp\.com\//;
+      var avatar = stored || fresh;
+      if (fresh.length <= 500 && discordPic.test(fresh) && fresh !== stored && (!stored || discordPic.test(stored))) {
+        avatar = fresh;
+        if (existingRes && !existingRes.error && existingRes.data) {
+          client.from('profiles').update({ avatar_url: fresh, updated_at: now }).eq('id', user.id).then(function () {}, function () {});
+        }
+      }
       var profile = {
         id: user.id, provider: provider, name: name, email: email,
-        avatar: row.avatar_url || meta.avatar_url || '',
+        avatar: avatar,
         robloxId: row.roblox_id || meta.roblox_id || null,
         discordId: row.discord_id || null
       };
