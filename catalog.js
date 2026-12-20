@@ -548,6 +548,7 @@
 
   function toCard(row) {
     var priceNum = Number(row.price_usd) || 0;
+    var rbxSale = row.robux_sale_price !== undefined ? (Number(row.robux_sale_price) > 0 ? Number(row.robux_sale_price) : null) : robuxSaleOf(row);
     return {
       id: row.slug,
       dbId: row.id,
@@ -569,8 +570,8 @@
       platform: row.platform,
       page: (row.page === '/assets' || row.page === 'assets.html') ? '/shop' : row.page,
       createdAt: row.created_at || null,
-      robuxPrice: robuxSaleOf(row) || (row.robux_price != null ? Number(row.robux_price) : null),
-      robuxWas: robuxSaleOf(row) ? Number(row.robux_price) : null,
+      robuxPrice: rbxSale || (row.robux_price != null ? Number(row.robux_price) : null),
+      robuxWas: rbxSale ? Number(row.robux_price) : null,
       robuxDisabled: !!row.robux_disabled,
       resellPrice: row.resell_price_usd != null ? Number(row.resell_price_usd) : null,
       resellRobuxPrice: row.resell_robux_price != null ? Number(row.resell_robux_price) : null,
@@ -854,7 +855,7 @@
   var dataThenAttr = (thisScript && thisScript.getAttribute('data-then')) || '';
   var needsContent = dataThenAttr.indexOf('blog.js') >= 0;
   var contentTypes = needsContent ? ['post', 'tutorial', 'release', 'sale_event'] : ['sale_event'];
-  var PRODUCT_PUBLIC_COLS = 'id, slug, title, description, long_description, image, gallery, video, cat, subcat, platform, page, tech, price_usd, was_price, robux_price, robux_disabled, test_url, resell_available, resell_price_usd, resell_robux_price, roblox_gamepass_id, roblox_universe_id, version, versions, changelog, last_released_version, featured, featured_order, priority, rating, reviews_count, is_active, weekly_deal, weekly_deal_auto, weekly_deal_excluded, weekly_deal_pct, created_at, updated_at';
+  var PRODUCT_PUBLIC_COLS = 'id, slug, title, description, long_description, image, gallery, video, cat, subcat, platform, page, tech, price_usd, was_price, robux_price, robux_disabled, robux_sale_price, test_url, resell_available, resell_price_usd, resell_robux_price, roblox_gamepass_id, roblox_universe_id, version, versions, changelog, last_released_version, featured, featured_order, priority, rating, reviews_count, is_active, weekly_deal, weekly_deal_auto, weekly_deal_excluded, weekly_deal_pct, created_at, updated_at';
   var contentQuery = window.coldSupabase.from('content').select('*').in('type', contentTypes).eq('visible', true).order('created_at', { ascending: false }).limit(20000);
 
   if (dataThenAttr.indexOf('app.js') >= 0) {
