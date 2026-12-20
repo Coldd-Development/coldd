@@ -2,7 +2,7 @@
   var thisScript = document.currentScript;
 
   window.imgUrl = function (p) {
-    if (!p) return '/banner.jpg';
+    if (!p || typeof p !== 'string' || /["'()<>\\\s]/.test(p)) return '/banner.jpg';
     if (p.charAt(0) === '/' || /^https?:\/\//.test(p) || p.indexOf('data:') === 0 || p.indexOf('blob:') === 0) return p;
     return '/' + p;
   };
@@ -578,7 +578,7 @@
       tech: row.tech || {},
       versions: row.versions || [],
       longDesc: row.long_description || '',
-      gallery: row.gallery || [],
+      gallery: (Array.isArray(row.gallery) ? row.gallery : []).filter(function (g) { return typeof g === 'string' && !/["'()<>\\\s]/.test(g); }),
       video: row.video || '',
       testUrl: row.test_url || ''
     };
@@ -726,7 +726,7 @@
     });
     var rbxOk = prods.every(function (p) { return bundleItemRobux(p, 0) != null; });
     return { b: b, token: b.token, title: b.title, desc: b.description || '', pct: pct, prods: prods, cover: cover,
-             image: b.image || cover.image, listUsd: round2(listUsd), priceUsd: round2(priceUsd),
+             image: window.imgUrl(b.image || cover.image), listUsd: round2(listUsd), priceUsd: round2(priceUsd),
              listRbx: rbxOk ? listRbx : null, priceRbx: rbxOk ? priceRbx : null };
   };
   function bundleItemRobux(p, pct) {

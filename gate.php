@@ -270,7 +270,7 @@ if (isset($_GET['pass']) || isset($_GET['clear'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') gate_json(405, ['ok' => false]);
     if (isset($_GET['clear'])) { gate_set_cookie('', 0); gate_json(200, ['ok' => true]); }
     $t = (string)($_POST['t'] ?? '');
-    if ($t === '' || strlen($t) > 8192 || substr_count($t, '.') !== 2) gate_json(400, ['ok' => false]);
+    if ($t === '' || strlen($t) > 8192 || !preg_match('/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/D', $t)) gate_json(400, ['ok' => false]);
     $pre = json_decode(b64u_dec(explode('.', $t)[1]), true);
     if (!is_array($pre) || (int)($pre['exp'] ?? 0) <= time() || (string)($pre['sub'] ?? '') === '') gate_json(400, ['ok' => false]);
     $ra = gate_http('POST', '/rest/v1/rpc/is_admin', ['Authorization: Bearer ' . $t, 'Content-Type: application/json'], '{}');
