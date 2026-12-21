@@ -96,7 +96,8 @@ async function setupStripe() {
 
   const cfg = await stripe(key, 'GET', '/payment_method_configurations?limit=20');
   if (cfg.ok) {
-    const def = (cfg.data.data || []).find((c) => c.is_default) || (cfg.data.data || [])[0];
+    const own = (cfg.data.data || []).filter((c) => !c.application);
+    const def = own.find((c) => c.is_default) || own[0];
     if (def) {
       const off = STRIPE_METHODS.filter((m) => !def[m] || def[m].available !== true);
       if (off.length) console.log('  Not switched on in live mode yet (their checkout buttons will fail until they are): ' + off.join(', ') + '.\n  Turn them on in Stripe > Settings > Payment methods, or tell Claude to hide them.');
