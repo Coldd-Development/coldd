@@ -11,14 +11,14 @@
 //      Live > your app.
 // Each key is checked with Stripe / PayPal before anything is saved. Then it:
 //   - makes sure the Stripe account can take live charges;
-//   - creates the live Stripe webhook for stripe-webhook with the events it handles (or,
-//     when one already exists for that address, asks for its signing secret, because
-//     Stripe only shows a secret when the webhook is created);
+//   - creates the live Stripe webhook for stripe-webhook with the events it handles (one left
+//     by an earlier run is replaced, because Stripe only shows a signing secret on creation);
 //   - lists the checkout's Stripe methods (Klarna, Afterpay...) that are not switched on
 //     in live mode yet, so those buttons can be fixed before a buyer hits them;
-//   - saves STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PAYPAL_CLIENT_ID,
-//     PAYPAL_CLIENT_SECRET and PAYPAL_ENV=live as Supabase secrets (a temporary file,
-//     deleted straight after), then clears the clipboard.
+//   - saves each side as soon as its own checks pass (Stripe: STRIPE_SECRET_KEY +
+//     STRIPE_WEBHOOK_SECRET; PayPal: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV=live)
+//     as Supabase secrets through a temporary file deleted straight after, then clears the
+//     clipboard. Stopping during the PayPal part keeps Stripe saved.
 // After it: the PayPal webhook is registered for live with paypal-webhook {"action":"register"}.
 const { spawnSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
@@ -79,29 +79,14 @@ async function setupStripe() {
 
   const hooks = await stripe(key, 'GET', '/webhook_endpoints?limit=100');
   if (!hooks.ok) stop('Could not read the Stripe webhooks (HTTP ' + hooks.status + '). A restricted key needs Webhook Endpoints: write.');
-  const existing = (hooks.data.data || []).find((h) => h.url === STRIPE_HOOK_URL);
-  let secret;
-  if (existing) {
-    const missing = STRIPE_EVENTS.filter((e) => !(existing.enabled_events || []).includes(e) && !(existing.enabled_events || []).includes('*'));
-    if (missing.length || existing.status !== 'enabled') {
-      const form = { disabled: 'false' };
-      [...new Set([...(existing.enabled_events || []), ...STRIPE_EVENTS])].forEach((e, i) => { form['enabled_events[' + i + ']'] = e; });
-      const up = await stripe(key, 'POST', '/webhook_endpoints/' + existing.id, form);
-      if (!up.ok) stop('Could not update the existing live webhook (HTTP ' + up.status + ').');
-      console.log('  Existing live webhook updated (events added: ' + (missing.join(', ') || 'none') + ').');
-    } else {
-      console.log('  A live webhook for stripe-webhook already exists.');
-    }
-    console.log('  Stripe only shows its signing secret in the dashboard: Developers > Webhooks > that endpoint > Signing secret > Reveal.');
-    secret = await copied('webhook signing secret (whsec_...)', (v) => /^whsec_/.test(v) ? null : 'That does not look like a webhook signing secret.');
-  } else {
-    const form = { url: STRIPE_HOOK_URL, description: 'coldd.dev checkout (stripe-webhook)' };
-    STRIPE_EVENTS.forEach((e, i) => { form['enabled_events[' + i + ']'] = e; });
-    const made = await stripe(key, 'POST', '/webhook_endpoints', form);
-    if (!made.ok || !made.data.secret) stop('Could not create the live webhook (HTTP ' + made.status + ': ' + ((made.data.error || {}).message || 'unknown') + ').');
-    secret = made.data.secret;
-    console.log('  Live webhook created for stripe-webhook (' + STRIPE_EVENTS.length + ' events).');
-  }
+  const old = (hooks.data.data || []).filter((h) => h.url === STRIPE_HOOK_URL);
+  const form = { url: STRIPE_HOOK_URL, description: 'coldd.dev checkout (stripe-webhook)' };
+  STRIPE_EVENTS.forEach((e, i) => { form['enabled_events[' + i + ']'] = e; });
+  const made = await stripe(key, 'POST', '/webhook_endpoints', form);
+  if (!made.ok || !made.data.secret) stop('Could not create the live webhook (HTTP ' + made.status + ': ' + ((made.data.error || {}).message || 'unknown') + ').');
+  const secret = made.data.secret;
+  for (const h of old) await stripe(key, 'DELETE', '/webhook_endpoints/' + h.id);
+  console.log('  Live webhook ' + (old.length ? 'replaced' : 'created') + ' for stripe-webhook (' + STRIPE_EVENTS.length + ' events).');
 
   const cfg = await stripe(key, 'GET', '/payment_method_configurations?limit=20');
   if (cfg.ok) {
@@ -119,8 +104,8 @@ async function setupStripe() {
 
 async function setupPaypal() {
   console.log('\n--- PayPal (live) ---');
-  const id = await copied('PayPal LIVE Client ID', (v) => v.length < 40 ? 'That looks too short for a PayPal Client ID.' : null);
-  const secret = await copied('PayPal LIVE Secret', (v) => v === id ? 'That is the Client ID again: copy the Secret.' : v.length < 40 ? 'That looks too short for a PayPal Secret.' : null);
+  const id = await copied('PayPal "Client ID" (the long text at the top of your Live app)', (v) => v.length < 40 ? 'That looks too short for a PayPal Client ID.' : null);
+  const secret = await copied('PayPal "Secret" (under the Client ID; click its copy button)', (v) => v === id ? 'That is the Client ID again: copy the Secret.' : v.length < 40 ? 'That looks too short for a PayPal Secret.' : null);
   const res = await fetch('https://api-m.paypal.com/v1/oauth2/token', {
     method: 'POST',
     headers: { Authorization: 'Basic ' + Buffer.from(id + ':' + secret).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -146,11 +131,13 @@ async function setupPaypal() {
   const go = (await ask('Type LIVE to continue: ')).trim();
   if (go !== 'LIVE') stop('Cancelled.');
 
-  const secrets = {};
-  if (!onlyPaypal) Object.assign(secrets, await setupStripe());
-  if (!onlyStripe) Object.assign(secrets, await setupPaypal());
+  if (!onlyPaypal) save(await setupStripe(), 'Stripe card checkout is now LIVE.');
+  if (!onlyStripe) save(await setupPaypal(), 'PayPal checkout is now LIVE.');
   rl.close();
+  console.log('\nDone. Tell Claude so it checks checkout' + (onlyStripe ? '.' : ' and registers the live PayPal webhook.'));
+})();
 
+function save(secrets, done) {
   const quote = (v) => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
   const file = path.join(os.tmpdir(), 'coldd-pay-' + crypto.randomBytes(6).toString('hex') + '.env');
   let ok = false;
@@ -165,7 +152,6 @@ async function setupPaypal() {
     try { fs.unlinkSync(file); } catch (_) { /* already gone */ }
   }
   clearClipboard();
-  if (!ok) process.exit(1);
-  console.log('\nSaved: ' + Object.keys(secrets).join(', ') + '. Clipboard cleared.');
-  console.log('Checkout uses them from the next order. Tell Claude it is done so it registers the live PayPal webhook and checks both.');
-})();
+  if (!ok) { rl.close(); process.exit(1); }
+  console.log('  Saved ' + Object.keys(secrets).join(', ') + '. Clipboard cleared.\n  ' + done);
+}
