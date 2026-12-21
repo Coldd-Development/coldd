@@ -1274,9 +1274,9 @@
         var gap = next ? Math.max(0, next.at - sub) : 0;
         var msg = next
           ? (tier
-              ? '<b>' + tier.pct + '% off</b> applied - add ' + fmt(gap) + ' for ' + next.pct + '%'
+              ? '<b>' + tier.pct + '% off</b> applied. Add ' + fmt(gap) + ' for ' + next.pct + '%'
               : 'Add ' + fmt(gap) + ' to unlock ' + next.pct + '% off')
-          : '<b>' + tier.pct + '% off</b> applied - you’re at the top tier';
+          : '<b>' + tier.pct + '% off</b> applied. You’re at the top tier';
         var tick = tier
           ? '<svg class="co-tier-tick" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>'
           : '';
@@ -1288,7 +1288,7 @@
         }).join('');
         var html =
           '<div class="co-tier-status' + (tier ? ' unlocked' : '') + '">' + tick + '<span>' + msg + '</span></div>' +
-          '<div class="co-tier-meter"><div class="co-tier-fill" style="width:' + fillPct.toFixed(1) + '%"></div></div>' +
+          '<div class="co-tier-meter" style="--n:' + tiers.length + '"><div class="co-tier-fill" style="width:' + fillPct.toFixed(1) + '%"></div></div>' +
           '<div class="co-tier-scale">' + steps + '</div>' +
           (opts.resellLines > 0 ? '<p class="co-tier-note" style="margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--fg-3)">Resell licences count toward these tiers but are never discounted.</p>' : '');
         return { hidden: false, html: html, tier: tier, next: next, gap: gap };
@@ -2892,6 +2892,16 @@
         for (var k = 0; k < desc.length; k++) { if (after >= desc[k].minRobux) { pct = desc[k].pct; break; } }
         return Math.max(0, after - Math.round(after * (pct / 100))) + addonsRobux();
       }
+      function savedMoney() {
+        if (window.__currencyMode && window.__currencyMode() === 'robux') {
+          var full = 0;
+          cart.forEach(function (i) { full += lineRobux(i) * i.qty; });
+          var rsave = Math.round(full + addonsRobux()) - Math.round(orderRobuxTotal());
+          return rsave > 0 ? 'R$ ' + rsave.toLocaleString('en-US') : '';
+        }
+        var usave = Math.round(Math.min(orderOffUsd(), subtotal()) * 100) / 100;
+        return usave > 0.004 ? money(usave) : '';
+      }
       function orderTotalMoney() {
         if (window.__currencyMode && window.__currencyMode() === 'robux') return 'R$ ' + Math.round(orderRobuxTotal()).toLocaleString('en-US');
         return money(Math.max(0, subtotal() - orderOffUsd()) + addonsUsd());
@@ -3016,7 +3026,7 @@
             box.insertAdjacentHTML('beforeend', '<div class="co-tier-nudge" data-id="' + esc(pick.id) + '">' +
               '<span class="co-tier-nudge-thumb" style="background-image:url(\'' + pick.image + '\')"></span>' +
               '<div class="co-tier-nudge-body"><div class="co-tier-nudge-title">' + esc(pick.title) + '</div>' +
-              '<div class="co-tier-nudge-sub">' + pickPriceStr + ' - unlocks ' + res.next.pct + '% off your order</div></div>' +
+              '<div class="co-tier-nudge-sub">' + pickPriceStr + '. Unlocks ' + res.next.pct + '% off your order</div></div>' +
               '<button class="btn btn-tinted co-tier-nudge-add" type="button">Add</button></div>');
             var nudgeEl = box.lastElementChild;
             if (tierNudgeHeld && nudgeEl && nudgeEl.animate) nudgeEl.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
@@ -3139,6 +3149,17 @@
           var subTxt = subtotalMoney(), totTxt = orderTotalMoney(), subLab = subEl.previousElementSibling;
           if (totTxt !== subTxt) { subEl.innerHTML = '<s class="ci-was">' + esc(subTxt) + '</s> ' + esc(totTxt); if (subLab) subLab.textContent = 'Total'; }
           else { subEl.textContent = subTxt; if (subLab) subLab.textContent = 'Subtotal'; }
+          var footEl = drawer && drawer.querySelector('.cart-foot'), saveEl = footEl && footEl.querySelector('.cart-save');
+          if (footEl && !saveEl) {
+            saveEl = document.createElement('p');
+            saveEl.className = 'cart-save';
+            footEl.insertBefore(saveEl, footEl.querySelector('.cart-checkout'));
+          }
+          if (saveEl) {
+            var savedTxt = totTxt !== subTxt ? savedMoney() : '';
+            saveEl.hidden = !savedTxt;
+            if (savedTxt && saveEl.textContent !== 'You save ' + savedTxt) saveEl.textContent = 'You save ' + savedTxt;
+          }
         }
         renderTierProgress();
       }
