@@ -28,6 +28,22 @@ const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   apiVersion: "2024-06-20",
 });
 
+// Adaptive Pricing lets a buyer pay in their own currency. On API versions
+// before 2025-03-31 (ours is 2024-06-20, and webhook events use the account's
+// default version) the session's currency and amount_total are what the buyer
+// paid (e.g. AUD) and currency_conversion holds the amount in the currency the
+// session was made in; from 2025-03-31 the session keeps its own currency and
+// the buyer's side moves to presentment_details. Read the session's own money
+// either way, so an AUD payment of a USD order is not held as a mismatch.
+type SessionMoneyIn = { currency?: string | null; amount_total?: number | null; currency_conversion?: { source_currency?: string | null; amount_total?: number | null } | null };
+function sessionMoney(session: SessionMoneyIn) {
+  const conv = session.currency_conversion;
+  if (conv && conv.source_currency && typeof conv.amount_total === "number") {
+    return { currency: String(conv.source_currency).toLowerCase(), cents: conv.amount_total };
+  }
+  return { currency: String(session.currency || "").toLowerCase(), cents: Number(session.amount_total ?? NaN) };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
@@ -65,9 +81,10 @@ Deno.serve(async (req: Request) => {
         // currency it was made for. Anything else is held for the owner.
         const { data: expect } = await admin.from("orders").select("stripe_checkout_session_id, stripe_charge_amount, stripe_charge_currency").eq("id", orderId).maybeSingle();
         const wantCents = Math.round(Number(expect?.stripe_charge_amount ?? NaN) * 100);
-        const gotCents = Number(session.amount_total ?? NaN);
+        const paid = sessionMoney(session as unknown as SessionMoneyIn);
+        const gotCents = paid.cents;
         const sameSession = !!expect && expect.stripe_checkout_session_id === session.id;
-        const sameMoney = String(expect?.stripe_charge_currency || "").toLowerCase() === String(session.currency || "").toLowerCase()
+        const sameMoney = String(expect?.stripe_charge_currency || "").toLowerCase() === paid.currency
           && Number.isFinite(wantCents) && Number.isFinite(gotCents) && Math.abs(gotCents - wantCents) <= Math.max(5, Math.round(wantCents * 0.01));
         if (!sameSession || !sameMoney) {
           console.error("[stripe-webhook] session does not match its order:", orderId, session.id);
