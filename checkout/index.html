@@ -149,6 +149,8 @@
     html[data-theme="light"] .cdx-hold { background: rgba(0,0,0,0.03); }
 
     .robux-modal-msg a { color: var(--accent); font-weight: 600; text-decoration: none; }
+    .co-region-tip { position: fixed; z-index: 1000; max-width: 240px; padding: 8px 11px; border-radius: 9px; background: var(--bg-3); border: 1px solid var(--hairline); color: var(--fg); font-size: 12px; font-weight: 500; line-height: 1.45; box-shadow: 0 10px 28px rgba(0,0,0,0.45); pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity 0.12s ease, transform 0.12s ease; }
+    .co-region-tip.on { opacity: 1; transform: none; }
     .robux-modal-msg a:hover { text-decoration: underline; }
     @media (max-width: 520px) {
       .co-offer .co-offer-title, .co-methods .co-offer-title { padding: 22px 56px 0 20px; }
@@ -421,7 +423,7 @@
         <button type="button" class="co-method-tile" data-method-type="google_pay" data-method-country="all regions" aria-label="Google Pay"><span class="co-method-badge" style="--z:0.9"><img src="/pay-google_pay.png" alt="" loading="lazy" /></span><span class="co-method-name">Google Pay<span class="co-method-region">All regions</span></span></button>
         <button type="button" class="co-method-tile" data-method-type="link" data-method-country="all regions" aria-label="Link"><span class="co-method-badge" style="--chip:#f6f8fa"><img src="/pay-link.png" alt="" loading="lazy" /></span><span class="co-method-name">Link<span class="co-method-region">All regions</span></span></button>
         <button type="button" class="co-method-tile" data-method-type="klarna" data-method-country="all regions" aria-label="Klarna"><span class="co-method-badge"><img src="/pay-klarna.webp" alt="" loading="lazy" /></span><span class="co-method-name">Klarna<span class="co-method-region">All regions</span></span></button>
-        <button type="button" class="co-method-tile" data-method-type="afterpay_clearpay" data-method-country="australia canada new zealand united kingdom united states" aria-label="Afterpay / Clearpay"><span class="co-method-badge co-method-badge-wide" style="--z:1.3;--pad:0"><img src="/pay-afterpay_clearpay.png" alt="" loading="lazy" /></span><span class="co-method-name">Afterpay<span class="co-method-region">Australia, Canada +3</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="afterpay_clearpay" data-method-country="australia canada new zealand united kingdom united states" aria-label="Afterpay / Clearpay"><span class="co-method-badge co-method-badge-wide" style="--z:1.3;--pad:0"><img src="/pay-afterpay_clearpay.png" alt="" loading="lazy" /></span><span class="co-method-name">Afterpay<span class="co-method-region" data-full="Australia, Canada, New Zealand, United Kingdom and United States">Australia, Canada +3</span></span></button>
         <button type="button" class="co-method-tile" data-method-type="zip" data-method-country="australia united states" aria-label="Zip"><span class="co-method-badge"><img src="/pay-zip.png" alt="" loading="lazy" /></span><span class="co-method-name">Zip<span class="co-method-region">Australia and United States</span></span></button>
         <button type="button" class="co-method-tile" data-method-type="mb_way" data-method-country="portugal" aria-label="MB WAY"><span class="co-method-badge" style="--z:0.86"><img src="/pay-mb_way.png" alt="" loading="lazy" /></span><span class="co-method-name">MB WAY<span class="co-method-region">Portugal</span></span></button>
         <button type="button" class="co-method-tile" data-method-type="satispay" data-method-country="italy" aria-label="Satispay"><span class="co-method-badge" style="--z:0.9;--chip:#ff3d00"><img src="/pay-satispay.png" alt="" loading="lazy" /></span><span class="co-method-name">Satispay<span class="co-method-region">Italy</span></span></button>
@@ -669,6 +671,36 @@
           var pill = JSON.parse(localStorage.getItem('coldd_cart_pill_v1') || 'null'); totalEl.textContent = pill && pill.k === (localStorage.getItem('coldd_cart_v1') || '[]') && pill.m === (localStorage.getItem('coldd_currency') || '') ? String(pill.t || '') : (!robux ? window.__money(subtotal) : (rbxKnown ? 'R$ ' + Math.round(rbx).toLocaleString('en-US') : ''));
         }
       } catch (e) {}
+    })();
+  </script>
+  <script>
+    (function () {
+      var tip = null, cur = null;
+      function hide() { cur = null; if (tip) tip.classList.remove('on'); }
+      function show(reg) {
+        if (cur === reg) return;
+        if (!reg.getBoundingClientRect().width) return hide();
+        cur = reg;
+        if (!tip) { tip = document.createElement('div'); tip.className = 'co-region-tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+        tip.textContent = reg.getAttribute('data-full');
+        tip.style.left = '0px'; tip.style.top = '0px';
+        var r = reg.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+        var x = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+        var y = r.top - h - 8;
+        if (y < 8) y = r.bottom + 8;
+        tip.style.left = Math.round(x) + 'px'; tip.style.top = Math.round(y) + 'px';
+        tip.classList.add('on');
+      }
+      function check(e) {
+        var tile = e.target && e.target.closest ? e.target.closest('.co-method-tile') : null;
+        var reg = tile ? tile.querySelector('.co-method-region[data-full]') : null;
+        if (reg && !tile.hidden) show(reg); else hide();
+      }
+      document.addEventListener('mouseover', check);
+      document.addEventListener('focusin', check);
+      document.addEventListener('scroll', hide, true);
+      document.addEventListener('click', hide, true);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
     })();
   </script>
 </body>
