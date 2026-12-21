@@ -31,6 +31,26 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261221flw" />
+  <style id="resellSumCss">
+    .legal-card .rl-sum { display: grid; grid-template-columns: 1fr 1fr; margin: 28px 0 40px; border-top: 1px solid var(--hairline-strong); border-bottom: 1px solid var(--hairline-strong); }
+    .legal-card .rl-col { padding: 22px 28px 14px 0; }
+    .legal-card .rl-col + .rl-col { padding: 22px 0 14px 28px; border-left: 1px solid var(--hairline); }
+    .legal-card .rl-col h2 { margin: 0 0 8px; font-size: 20px; }
+    .legal-card .rl-col ul { list-style: none; margin: 0; padding: 0; }
+    .legal-card .rl-col li { display: grid; grid-template-columns: 18px 1fr auto; column-gap: 12px; align-items: start; margin: 0; padding: 11px 0; font-size: 15px; line-height: 1.45; color: var(--fg-1); }
+    .legal-card .rl-col li + li { border-top: 1px solid var(--hairline); }
+    .rl-col svg { width: 18px; height: 18px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .rl-do svg { color: var(--ok); }
+    .rl-dont svg { color: var(--accent); }
+    .legal-card .rl-col li a { color: var(--fg-3); font-size: 13px; font-weight: 500; line-height: 22px; text-decoration: none; }
+    .legal-card .rl-col li a:hover, .legal-card .rl-col li a:focus-visible { color: var(--fg); text-decoration: underline; }
+    .legal-card h3[id] { scroll-margin-top: 96px; }
+    @media (max-width: 720px) {
+      .legal-card .rl-sum { grid-template-columns: 1fr; }
+      .legal-card .rl-col, .legal-card .rl-col + .rl-col { padding: 20px 0 10px; }
+      .legal-card .rl-col + .rl-col { border-left: 0; border-top: 1px solid var(--hairline-strong); }
+    }
+  </style>
   <!-- ld:start -->
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://coldd.dev/"}, {"@type": "ListItem", "position": 2, "name": "Resell Licence Terms", "item": "https://coldd.dev/resell-license"}]}</script>
   <!-- ld:end -->
@@ -136,7 +156,34 @@
         <div class="glass legal-card">
                     <p class="legal-meta">Last updated: December 22, 2026</p>
 
-          <p>These terms apply when you buy or are given a resell licence for a coldd product. "coldd", "we" and "us" mean coldd Development (ABN 34 127 589 633), "you" means the licence holder, and "the product" means the coldd product named on your licence. Our <a href="/terms-of-service">Terms of Service</a> also apply, but where the two differ on reselling, these terms come first.</p>
+          <p>These terms apply when you buy or are given a resell licence for a coldd product. "coldd", "we" and "us" mean coldd Development (ABN 34 127 589 633), "you" means the licence holder, and "the product" means the coldd product named on your licence. Our <a href="/terms-of-service">Terms of Service</a> also apply, but where the two differ on reselling, these terms come first. The summary below is a guide, and the full terms apply.</p>
+
+          <div class="rl-sum">
+            <div class="rl-col rl-do">
+              <h2>Do</h2>
+              <ul>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Sell the product in your own store</span><a href="#s2-1" aria-label="Section 2.1">§ 2.1</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Tell us everywhere you sell it</span><a href="#s2-2" aria-label="Section 2.2">§ 2.2</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Keep your price in line with ours</span><a href="#s3-3" aria-label="Section 3.3">§ 3.3</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Use your own branding and images</span><a href="#s4-1" aria-label="Section 4.1">§ 4.1</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Handle your own tax, fees and support</span><a href="#s5-1" aria-label="Section 5.1">§ 5.1</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Give customers terms that ban reselling</span><a href="#s5-2" aria-label="Section 5.2">§ 5.2</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Send us any bug fix within 7 days</span><a href="#s6-2" aria-label="Section 6.2">§ 6.2</a></li>
+              </ul>
+            </div>
+            <div class="rl-col rl-dont">
+              <h2>Don't</h2>
+              <ul>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span>Let anyone else resell the product</span><a href="#s1-2" aria-label="Section 1.2">§ 1.2</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span>Sell through stores involved in leaking</span><a href="#s2-1" aria-label="Section 2.1">§ 2.1</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span>Sell below the minimum price</span><a href="#s3-1" aria-label="Section 3.1">§ 3.1</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span>Give the product away</span><a href="#s3-2" aria-label="Section 3.2">§ 3.2</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span>Use coldd's logos, thumbnails or videos</span><a href="#s4-1" aria-label="Section 4.1">§ 4.1</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span>Claim you made or own the product</span><a href="#s4-2" aria-label="Section 4.2">§ 4.2</a></li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span>Sell modified versions, except bug fixes</span><a href="#s6-1" aria-label="Section 6.1">§ 6.1</a></li>
+              </ul>
+            </div>
+          </div>
 
           <h2>§ 1 · Licence Grant</h2>
 
@@ -148,7 +195,7 @@
           </div>
 
           <div class="legal-sub">
-            <h3>§ 1.2 · Ownership &amp; Transfer</h3>
+            <h3 id="s1-2">§ 1.2 · Ownership &amp; Transfer</h3>
             <div class="legal-clause"><p><span class="lc-num">§1.2(a)</span>Your licence is permission to sell the product. It does not give you copyright, ownership or authorship of it, which stay with coldd or the original owner (see <a href="/terms-of-service">§ 1.4 of our Terms of Service</a>).</p></div>
             <div class="legal-clause"><p><span class="lc-num">§1.2(b)</span>You may not sell, trade, transfer or assign your licence, including through the sale of an account, group, server or business. You also may not sell resell rights, or let another person or store resell the product under your licence.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§1.2(c)</span>Selling, sharing or distributing a coldd product without a resell licence for it is prohibited, and may lead to a copyright takedown notice or other legal action.</p></div>
@@ -157,14 +204,14 @@
           <h2>§ 2 · Storefronts</h2>
 
           <div class="legal-sub">
-            <h3>§ 2.1 · Storefront Requirements</h3>
+            <h3 id="s2-1">§ 2.1 · Storefront Requirements</h3>
             <div class="legal-clause"><p><span class="lc-num">§2.1(a)</span>You may sell through your own website, or through your own store on a marketplace that allows it. You must follow that marketplace's rules.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§2.1(b)</span>You must keep control of your store. Staff may help you run it, but you are responsible for what they do with the product.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§2.1(c)</span>You may not sell the product on or through, or advertise it alongside, any person, store, marketplace, company or other entity involved in asset theft, leaking, unauthorised distribution or other unlawful activity.</p></div>
           </div>
 
           <div class="legal-sub">
-            <h3>§ 2.2 · Seller Information</h3>
+            <h3 id="s2-2">§ 2.2 · Seller Information</h3>
             <div class="legal-clause"><p><span class="lc-num">§2.2(a)</span>You must give us a contact email and links to every place you sell the product, and tell us when they change. We use this to manage your licence, confirm that listings are genuine and contact you about the product, as explained in our <a href="/privacy-policy">Privacy Policy</a>.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§2.2(b)</span>If you sell or distribute the product on a platform or at a location you have not told us about, we may form a reasonable belief that the seller does not have permission, and issue a DMCA or other copyright takedown notice against the listing. If this happens to a listing covered by your licence, email <a href="mailto:support@coldd.dev">support@coldd.dev</a> with a link to it and your order number.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§2.2(c)</span>If we find that you did hold a valid licence for the listing, we will withdraw the takedown notice. To the maximum extent permitted by law, coldd is not liable for any loss or damage, direct or indirect, caused by a notice we issued in the reasonable belief that the listing was not licensed. This includes lost sales, removed listings, and action a platform takes against your account or store.</p></div>
@@ -173,21 +220,21 @@
           <h2>§ 3 · Pricing</h2>
 
           <div class="legal-sub">
-            <h3>§ 3.1 · Minimum Price</h3>
+            <h3 id="s3-1">§ 3.1 · Minimum Price</h3>
             <div class="legal-clause"><p><span class="lc-num">§3.1(a)</span>Your price must be at least $0.25 USD above coldd's listed USD price for the product. If you sell in another currency, this is checked using the USD value of your price at the time of sale, at a reasonable and verifiable exchange rate.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§3.1(b)</span>Where coldd lists a Robux price for the product, your Robux price must be at least 25 Robux above it.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§3.1(c)</span>The minimum applies to what the customer actually pays, after any coupon, discount, promotion or bundle.</p></div>
           </div>
 
           <div class="legal-sub">
-            <h3>§ 3.2 · Discounts, Bundles &amp; Giveaways</h3>
+            <h3 id="s3-2">§ 3.2 · Discounts, Bundles &amp; Giveaways</h3>
             <div class="legal-clause"><p><span class="lc-num">§3.2(a)</span>You may discount the product as long as the final price stays at or above the minimum. A discount may run for up to 14 days in a row, and no more than once every 30 days for the same product.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§3.2(b)</span>If you bundle the product with products that are not from coldd, you must show its individual price.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§3.2(c)</span>You may not give the product away, release it for free, or sell it for $0 or an equivalent value.</p></div>
           </div>
 
           <div class="legal-sub">
-            <h3>§ 3.3 · Price Changes</h3>
+            <h3 id="s3-3">§ 3.3 · Price Changes</h3>
             <div class="legal-clause"><p><span class="lc-num">§3.3(a)</span>We may raise, lower or otherwise change the price of any product at any time, at our discretion. It is your responsibility to keep up to date with our listed prices. If a change puts your price below the minimum in § 3.1, you must adjust it to meet the minimum.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§3.3(b)</span>If your price is too low, we will generally ask you to raise it before we revoke your licence. We are not required to ask first, and whether we do is at our discretion under § 8.1.</p></div>
           </div>
@@ -195,12 +242,12 @@
           <h2>§ 4 · Marketing &amp; Branding</h2>
 
           <div class="legal-sub">
-            <h3>§ 4.1 · Branding &amp; Media</h3>
+            <h3 id="s4-1">§ 4.1 · Branding &amp; Media</h3>
             <div class="legal-clause"><p><span class="lc-num">§4.1(a)</span>Use your own store name, branding and listing images. You may take your own screenshots and videos of the product, but you may not use coldd's logos, thumbnails, videos or other promotional material, or trade under our name.</p></div>
           </div>
 
           <div class="legal-sub">
-            <h3>§ 4.2 · Product Claims</h3>
+            <h3 id="s4-2">§ 4.2 · Product Claims</h3>
             <div class="legal-clause"><p><span class="lc-num">§4.2(a)</span>Your listing must describe the product accurately, including anything it needs in order to work. You may not advertise features, updates or improvements that are not in the product and that coldd has not announced, or hide the fact that a feature has been removed.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§4.2(b)</span>You may not claim that you made or own the product, that you have exclusive rights to it, or that your store is run or endorsed by coldd. You may tell customers and marketplaces that you hold a resell licence.</p></div>
           </div>
@@ -208,14 +255,14 @@
           <h2>§ 5 · Reseller Responsibilities</h2>
 
           <div class="legal-sub">
-            <h3>§ 5.1 · Independent Seller</h3>
+            <h3 id="s5-1">§ 5.1 · Independent Seller</h3>
             <div class="legal-clause"><p><span class="lc-num">§5.1(a)</span>coldd is not a marketplace and does not sell on your behalf. We are not your agent, partner, employer or payment processor, and we do not list the product for you, collect money from your customers, or take a share of your sales. When someone buys from you, the sale is between you and them, and coldd is not part of it.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§5.1(b)</span>You are responsible for everything that comes with running your own business. This includes reporting your income, working out, collecting and paying any tax (such as income tax, GST, VAT or sales tax), any business registration you need, and all marketplace, payment processing and currency conversion fees. We do not report income or pay tax or fees for you.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§5.1(c)</span>You must follow the laws that apply to your sales, including consumer and privacy laws in the places you sell to.</p></div>
           </div>
 
           <div class="legal-sub">
-            <h3>§ 5.2 · Customer Terms</h3>
+            <h3 id="s5-2">§ 5.2 · Customer Terms</h3>
             <div class="legal-clause"><p><span class="lc-num">§5.2(a)</span>You must give every customer written terms or rules for the product before they pay. You may write your own or link to <a href="/terms-of-service">our Terms of Service</a>, but they must prohibit everything that our Terms prohibit for a Standard Usage Licence.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§5.2(b)</span>At a minimum, your terms must say that the customer may not:</p>
               <ul style="margin:10px 0 0;">
@@ -236,13 +283,13 @@
           <h2>§ 6 · Modifications &amp; Bug Fixes</h2>
 
           <div class="legal-sub">
-            <h3>§ 6.1 · Modified Versions</h3>
+            <h3 id="s6-1">§ 6.1 · Modified Versions</h3>
             <div class="legal-clause"><p><span class="lc-num">§6.1(a)</span>Apart from the bug fixes allowed by § 6.2, you must sell the product as we supply it. You may not sell or share a modified version, a copy built from it, or a new product made from its parts.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§6.1(b)</span>This does not affect your own projects. You and your customers may edit the product for use in your own projects, as described in <a href="/terms-of-service">§ 1.3 of our Terms of Service</a>.</p></div>
           </div>
 
           <div class="legal-sub">
-            <h3>§ 6.2 · Bug Fixes</h3>
+            <h3 id="s6-2">§ 6.2 · Bug Fixes</h3>
             <div class="legal-clause"><p><span class="lc-num">§6.2(a)</span>If you find a bug, error or other issue in the product, you may fix it yourself and supply the fixed version to your customers. The fix must only correct the issue. It may not be used to add features, rebrand the product or turn it into a different one.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§6.2(b)</span>If you make a fix, you must send it to us within 7 days of making it, through an approved support channel: email <a href="mailto:support@coldd.dev">support@coldd.dev</a>, our <a href="/contact">Contact Form</a> or a ticket in our <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a>. Include what was wrong and what you changed. By sending it, you allow coldd to use, change and release the fix in any of our products, without payment or credit.</p></div>
             <div class="legal-clause"><p><span class="lc-num">§6.2(c)</span>You may instead report the issue to us through the same channels. We decide whether, when and how to fix issues reported by resellers. This does not limit any right you have under <a href="/terms-of-service">§ 2 of our Terms of Service</a> as a customer.</p></div>
