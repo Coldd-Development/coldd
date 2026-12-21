@@ -90,6 +90,10 @@ function toRow(p: Obj) {
   };
 }
 
+// A free asset (the public ODM sounds, old test uploads) still shows in Roblox's sales list as a
+// payment of 0. It is not a sale, so it is never stored and never alerts.
+const isPaid = (r: ReturnType<typeof toRow>) => !!r && (r.amount > 0 || r.net_amount > 0);
+
 // Roblox money: { currencyCode, quantity: { significand, exponent } } (exponent -9 when missing).
 function money(m: Obj | undefined) {
   const q = m?.quantity;
@@ -200,7 +204,7 @@ async function auditSales(admin: Obj, sess: Parameters<typeof robloxFetch>[0], f
     for (const p of (Array.isArray(d.sellerPayments) ? d.sellerPayments : []) as Obj[]) {
       if (!sample) sample = { top: Object.keys(p), base: Object.keys(p.basePayment || {}) };
       const r = toRow(p);
-      if (r && r.sold_at >= a.toISOString() && r.sold_at < b.toISOString()) ledger.push(r);
+      if (r && isPaid(r) && r.sold_at >= a.toISOString() && r.sold_at < b.toISOString()) ledger.push(r);
     }
     if (!d.pageInfo?.hasMore || !d.pageInfo?.nextCursor) break;
     cursor = String(d.pageInfo.nextCursor);
@@ -361,7 +365,7 @@ Deno.serve(async (req) => {
       let anyNew = false;
       for (const p of list) {
         const r = toRow(p);
-        if (!r) continue;
+        if (!r || !isPaid(r)) continue;
         if (new Date(r.sold_at).getTime() >= cutoff) anyNew = true;
         rows.push(r);
       }
@@ -369,9 +373,11 @@ Deno.serve(async (req) => {
       if (!data.pageInfo?.hasMore || !data.pageInfo?.nextCursor) break;
       if (cutoff && !anyNew) break;
       if (!deep) {
-        const ids = list.map(toRow).filter(Boolean).map((r) => (r as Obj).external_id);
-        const { data: have } = await admin.from("platform_sales").select("external_id").eq("platform", "creatorstore").in("external_id", ids);
-        if ((have || []).length >= ids.length) break;
+        const ids = list.map(toRow).filter(isPaid).map((r) => (r as Obj).external_id);
+        if (ids.length) {
+          const { data: have } = await admin.from("platform_sales").select("external_id").eq("platform", "creatorstore").in("external_id", ids);
+          if ((have || []).length >= ids.length) break;
+        }
       }
       cursor = data.pageInfo.nextCursor;
       await sleep(250);

@@ -125,6 +125,7 @@ Deno.serve(async (req) => {
     if (isNaN(soldAt.getTime()) || soldAt.getTime() > Date.now() + 86400000) { skipped.push({ index: i, reason: "bad sold_at" }); continue; }
     const amount = money(s.amount);
     if (amount == null) { skipped.push({ index: i, reason: "bad amount" }); continue; }
+    if (amount <= 0) { skipped.push({ index: i, reason: "free" }); continue; }
     const currency = String(s.currency || "USD").toUpperCase();
     if (currency !== "ROBUX" && !/^[A-Z]{3}$/.test(currency)) { skipped.push({ index: i, reason: "bad currency" }); continue; }
     let perUnit: number;
