@@ -4579,7 +4579,7 @@
           window.coldSupabase.functions.invoke('get-bundle-deal', { body: { token: token } }).then(function (res) {
             var data = res && res.data;
             wishBundleFetched = true;
-            wishBundleCache = (data && data.ok) ? { slugs: data.slugs, itemPct: data.itemPct, bundlePct: data.bundlePct } : false;
+            wishBundleCache = (data && data.ok) ? { slugs: data.slugs, itemPct: data.itemPct, bundlePct: data.bundlePct, anchorSlug: data.anchorSlug || null, anchorPct: Number(data.anchorPct) || 0 } : false;
             cb();
           }).catch(function () { wishBundleFetched = true; wishBundleCache = false; cb(); });
         }
@@ -4587,7 +4587,7 @@
           var data = res && res.data;
           if (data && data.ok) {
             wishBundleFetched = true;
-            wishBundleCache = { slugs: data.slugs, itemPct: data.itemPct, bundlePct: data.bundlePct };
+            wishBundleCache = { slugs: data.slugs, itemPct: data.itemPct, bundlePct: data.bundlePct, anchorSlug: data.anchorSlug || null, anchorPct: Number(data.anchorPct) || 0 };
             cb();
             return;
           }
@@ -4609,7 +4609,11 @@
         var dealItems = bundle ? items.filter(function (p) { return bundle.slugs.indexOf(p.id) !== -1; }) : [];
         var allDealItemsWished = bundle ? bundle.slugs.every(function (s) { return wishedSlugs.indexOf(s) !== -1; }) : false;
         var banner = '';
-        if (dealItems.length) {
+        var anchorShown = dealItems.length && bundle.anchorPct > 0 && dealItems.some(function (p) { return p.id === bundle.anchorSlug; });
+        var anchorTop = anchorShown ? Math.max(bundle.anchorPct, allDealItemsWished ? bundle.itemPct + bundle.bundlePct : 0) : 0;
+        if (anchorShown && anchorTop > (allDealItemsWished ? bundle.itemPct + bundle.bundlePct : bundle.itemPct)) {
+          banner = '<div class="wish-deal-banner"><strong>Up to ' + anchorTop + '% off</strong> ' + dealItems.length + ' item' + (dealItems.length > 1 ? 's' : '') + ' below.</div>';
+        } else if (dealItems.length) {
           banner = '<div class="wish-deal-banner">' +
             (allDealItemsWished
               ? ('<strong>' + (bundle.itemPct + bundle.bundlePct) + '% off</strong> all ' + dealItems.length + ' discounted items below if you get them together.')
@@ -4621,7 +4625,8 @@
           var inDeal = bundle && bundle.slugs.indexOf(p.id) !== -1;
           var priceHtml = wishPriceText(p);
           if (inDeal) {
-            var pct = allDealItemsWished ? (bundle.itemPct + bundle.bundlePct) : bundle.itemPct;
+            var basePct = bundle.anchorSlug === p.id && bundle.anchorPct > 0 ? bundle.anchorPct : bundle.itemPct;
+            var pct = allDealItemsWished ? Math.max(basePct, bundle.itemPct + bundle.bundlePct) : basePct;
             var discounted = Math.round(p.priceNum * (1 - pct / 100) * 100) / 100;
             var wishRbx = window.__currencyMode && window.__currencyMode() === 'robux' && !p.robuxDisabled && p.robuxPrice > 0;
             priceHtml = '<span class="dp-was">' + wishPriceText(p) + '</span>' + (wishRbx ? 'R$ ' + Math.round(p.robuxPrice * (1 - pct / 100)).toLocaleString('en-US') : (p.robuxDisabled && window.__fiat) ? window.__fiat(discounted) : (window.__money ? window.__money(discounted) : ('$' + discounted)));
@@ -8151,7 +8156,7 @@
           var subEl2 = document.getElementById('upsellSub');
           if (subEl2) subEl2.textContent = allResell
             ? 'Resell licences for other products like the ones you just picked up.'
-            : 'More like what you just picked up, each ' + data.itemPct + '% off.';
+            : (data.anchorPct > 0 ? 'More like what you just picked up, up to ' + data.anchorPct + '% off.' : 'More like what you just picked up, each ' + data.itemPct + '% off.');
           var selected = {};
           var dealEl = document.getElementById('upsellDeal');
           var addSelBtn = document.getElementById('upsellAddAll');
@@ -8164,7 +8169,7 @@
                 ? '<strong class="tu-now">' + money2(it.itemPriceUsd) + '</strong> <span class="tu-off">Resell licence</span>'
                 : '<span class="tu-was">' + money2(it.priceUsd) + '</span> <strong class="tu-now">' + money2(it.itemPriceUsd) + '</strong> <span class="tu-off">' +
                   Math.round((1 - it.itemPriceUsd / it.priceUsd) * 100) + '% off</span>';
-              return '<div class="dash-card glass dl-item tu-item' + (on ? ' is-in' : '') + '" data-slug="' + esc(it.slug) + '">' +
+              return '<div class="dash-card glass dl-item tu-item' + (on ? ' is-in' : '') + (it.anchor && !it.resell && it.itemPriceUsd < it.priceUsd - 0.005 ? ' is-anchor' : '') + '" data-slug="' + esc(it.slug) + '">' +
                 '<div class="dl-top">' +
                   '<span class="dl-thumb" style="background-image:url(\'' + window.imgUrl(it.image) + '\')"></span>' +
                   '<div class="dl-info"><div class="dl-name">' + esc(it.title) + '</div><div class="dl-meta">' + metaHtml + '</div></div>' +
@@ -8178,6 +8183,7 @@
               addSelBtn.textContent = n ? ('Add ' + n + ' to cart') : 'Add selected to cart';
             }
             if (noteEl) noteEl.textContent = allResell ? (n + ' of ' + items.length + ' selected.')
+              : data.anchorPct > 0 ? (n ? (n + ' selected.') : 'Pick any of them.')
               : (n ? (n + ' selected, ' + data.itemPct + '% off each.') : 'Pick any of them at ' + data.itemPct + '% off each.');
           }
 
@@ -8192,7 +8198,7 @@
             if (all.state === 'ended') {
               dealEl.className = 'tu-deal is-ended';
               dealEl.innerHTML = '<div class="tu-deal-main"><div class="tu-deal-head"><span class="tu-deal-title">The ' + all.pct + '% offer on all ' + items.length + ' has ended</span></div>' +
-                '<p class="tu-deal-note">' + CLOCK + '<span>It was only available while this page was open. Each product above is still ' + data.itemPct + '% off.</span></p></div>';
+                '<p class="tu-deal-note">' + CLOCK + '<span>It was only available while this page was open. ' + (data.anchorPct > 0 ? 'The prices above still stand.' : 'Each product above is still ' + data.itemPct + '% off.') + '</span></p></div>';
               return;
             }
             var claimed = all.state === 'claimed';

@@ -29,6 +29,12 @@ import { allocateCents } from "../_shared/coupon.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const ITEM_PCT = 25;
+// Price anchor (owner 2026-12-20): the highest-priced offer that floors still
+// let go at least ANCHOR_MIN_REAL_PCT off takes ANCHOR_PCT, the rest ITEM_PCT.
+// Picked once when the order's token is minted and stored on it (anchor_slug,
+// anchor_pct), so a reload and checkout always agree.
+const ANCHOR_PCT = 40;
+const ANCHOR_MIN_REAL_PCT = 30;
 const ALL_PCT = 50; // every offered product together, on this page only
 const LIMIT = 6;
 const EXPIRES_DAYS = 3;
@@ -142,7 +148,7 @@ Deno.serve(async (req: Request) => {
     // A reload shows the same products and reuses the order's 25% token.
     const { data: eachRow } = await admin
       .from("bundle_deals")
-      .select("token, slugs, expires_at")
+      .select("token, slugs, expires_at, anchor_slug, anchor_pct")
       .eq("order_id", order.id)
       .eq("source", "post_purchase")
       .order("created_at", { ascending: false })
@@ -171,16 +177,39 @@ Deno.serve(async (req: Request) => {
     if (!eligible.length) return json({ ok: true, items: [] });
     const slugs = eligible.map((p: { slug: string }) => p.slug);
 
+    // deno-lint-ignore no-explicit-any
+    const floorOf = (p: any) => {
+      const legal = Array.isArray(p.product_legal) ? p.product_legal[0] : p.product_legal;
+      const list = Number(p.price_usd);
+      const minSaleUsd = Number(legal?.min_sale_usd) || 0;
+      const maxPct = Math.max(0, Math.min(100, Number(legal?.max_discount_pct) || 0));
+      const pctFloor = maxPct > 0 ? Math.round(list * (1 - maxPct / 100) * 100) / 100 : 0;
+      return Math.max(minSaleUsd, pctFloor, legal?.can_be_free ? 0 : NONFREE_MIN_USD);
+    };
+    const priceAt = (list: number, floor: number, pct: number) => Math.min(list, Math.max(Math.round(list * (1 - pct / 100) * 100) / 100, floor));
+
     let token = eachRow && live(eachRow) ? eachRow.token : null;
     let tokenExpiresAt = eachRow && live(eachRow) ? eachRow.expires_at : null;
+    let anchorSlug: string | null = token ? (eachRow?.anchor_slug || null) : null;
+    let anchorPct = token && anchorSlug ? Number(eachRow?.anchor_pct) || 0 : 0;
     if (!token) {
+      // deno-lint-ignore no-explicit-any
+      const pick = eligible.filter((p: any) => {
+        const list = Number(p.price_usd);
+        return list > 0 && priceAt(list, floorOf(p), ANCHOR_PCT) <= Math.round(list * (1 - ANCHOR_MIN_REAL_PCT / 100) * 100) / 100;
+      // deno-lint-ignore no-explicit-any
+      }).sort((a: any, b: any) => Number(b.price_usd) - Number(a.price_usd))[0];
+      anchorSlug = pick ? pick.slug : null;
+      anchorPct = pick ? ANCHOR_PCT : 0;
       token = await mintBundleDeal(admin, {
         slugs, itemPct: ITEM_PCT, bundlePct: 0, source: "post_purchase",
         userId: order.user_id, orderId: order.id, expiresInDays: EXPIRES_DAYS,
+        anchorSlug, anchorPct,
       });
       tokenExpiresAt = isoIn(EXPIRES_DAYS * 86_400);
     }
     if (!token) return json({ ok: true, items: [] });
+    if (!anchorSlug || !slugs.includes(anchorSlug)) { anchorSlug = null; anchorPct = 0; }
 
     // The page-only offer: made once per order, only with 2+ products. Its
     // token stays on the server until "Buy all" is pressed. user_id stays
@@ -190,6 +219,7 @@ Deno.serve(async (req: Request) => {
       const allToken = await mintBundleDeal(admin, {
         slugs, itemPct: ITEM_PCT, bundlePct: ALL_PCT - ITEM_PCT, source: "post_purchase_all",
         orderId: order.id, expiresInSeconds: ALL_TTL_SECONDS,
+        anchorSlug, anchorPct,
       });
       state = allToken ? "active" : "none";
     } else if (state !== "none" && allRow && allRow.slugs.join(",") !== slugs.join(",")) {
@@ -202,24 +232,22 @@ Deno.serve(async (req: Request) => {
     // floors included, so the page never promises less than checkout takes.
     // deno-lint-ignore no-explicit-any
     const items = eligible.map((p: any) => {
-      const legal = Array.isArray(p.product_legal) ? p.product_legal[0] : p.product_legal;
       const list = Number(p.price_usd);
-      const minSaleUsd = Number(legal?.min_sale_usd) || 0;
-      const maxPct = Math.max(0, Math.min(100, Number(legal?.max_discount_pct) || 0));
-      const pctFloor = maxPct > 0 ? Math.round(list * (1 - maxPct / 100) * 100) / 100 : 0;
-      const floor = Math.max(minSaleUsd, pctFloor, legal?.can_be_free ? 0 : NONFREE_MIN_USD);
-      const at = (pct: number) => Math.min(list, Math.max(Math.round(list * (1 - pct / 100) * 100) / 100, floor));
+      const floor = floorOf(p);
+      const isAnchor = p.slug === anchorSlug;
       return {
         slug: p.slug,
         title: p.title,
         description: p.description || "",
         image: p.image,
         priceUsd: list,
-        itemPriceUsd: at(ITEM_PCT),
-        bundlePriceUsd: at(ALL_PCT),
+        itemPriceUsd: priceAt(list, floor, isAnchor ? anchorPct : ITEM_PCT),
+        bundlePriceUsd: priceAt(list, floor, ALL_PCT),
+        anchor: isAnchor,
         floorUsd: floor,
       };
-    });
+    // deno-lint-ignore no-explicit-any
+    }).sort((a: any, b: any) => Number(b.anchor) - Number(a.anchor));
 
     // "Buy all" prices are rounded together exactly as priceItems() does for a full bundle,
     // so the deal is exactly half the list total (floors aside).
@@ -232,7 +260,7 @@ Deno.serve(async (req: Request) => {
 
     return json({
       // bundlePct describes `token` (no extra for taking them all); the 50% offer is `all`.
-      ok: true, token, tokenExpiresAt, itemPct: ITEM_PCT, bundlePct: 0, items,
+      ok: true, token, tokenExpiresAt, itemPct: ITEM_PCT, anchorPct: anchorSlug ? anchorPct : 0, bundlePct: 0, items,
       all: { state, pct: ALL_PCT, pingSeconds: 60, expiresAt: state === "claimed" ? allRow.expires_at : null },
     });
   } catch (err) {

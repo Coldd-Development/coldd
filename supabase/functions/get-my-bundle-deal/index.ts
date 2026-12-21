@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: row } = await admin
       .from("bundle_deals")
-      .select("token, slugs, item_pct, bundle_pct, expires_at")
+      .select("token, slugs, item_pct, bundle_pct, anchor_slug, anchor_pct, expires_at")
       .eq("user_id", userData.user.id)
       .or("expires_at.is.null,expires_at.gt.now()")
       .order("created_at", { ascending: false })
@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
     if (!row) return json({ ok: false, error: "No active deal." }, 404);
 
-    return json({ ok: true, token: row.token, slugs: row.slugs, itemPct: row.item_pct, bundlePct: row.bundle_pct });
+    return json({ ok: true, token: row.token, slugs: row.slugs, itemPct: row.item_pct, bundlePct: row.bundle_pct, anchorSlug: row.anchor_slug || null, anchorPct: Number(row.anchor_pct) || 0 });
   } catch (err) {
     console.error("[get-my-bundle-deal] error:", err);
     return json({ ok: false, error: "Server error." }, 500);

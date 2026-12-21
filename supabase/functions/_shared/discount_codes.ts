@@ -66,7 +66,7 @@ export async function mintOneTimeCoupon(
 export async function mintBundleDeal(
   // deno-lint-ignore no-explicit-any
   admin: any,
-  opts: { slugs: string[]; itemPct: number; bundlePct: number; source: string; email?: string | null; userId?: string | null; expiresInDays?: number; expiresInSeconds?: number; orderId?: string | null },
+  opts: { slugs: string[]; itemPct: number; bundlePct: number; source: string; email?: string | null; userId?: string | null; expiresInDays?: number; expiresInSeconds?: number; orderId?: string | null; anchorSlug?: string | null; anchorPct?: number | null },
 ): Promise<string | null> {
   if (!opts.slugs.length) return null;
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -87,6 +87,10 @@ export async function mintBundleDeal(
     expires_at: expiresAt,
   };
   if (opts.orderId) row.order_id = opts.orderId;
+  if (opts.anchorSlug && Number(opts.anchorPct) > 0 && opts.slugs.includes(opts.anchorSlug)) {
+    row.anchor_slug = opts.anchorSlug;
+    row.anchor_pct = Number(opts.anchorPct);
+  }
   const { error } = await admin.from("bundle_deals").insert(row);
   if (error) { console.error("[discount_codes] failed to mint bundle deal:", error); return null; }
   return token;

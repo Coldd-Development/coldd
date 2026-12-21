@@ -84,11 +84,11 @@ export async function priceItems(
   // the deal is actually present in this cart - not just some of them.
   // Expired/unknown tokens are silently ignored (same "quietly doesn't
   // apply" rule a stale coupon code gets) rather than failing checkout.
-  let bundle: { slugs: string[]; item_pct: number; bundle_pct: number } | null = null;
+  let bundle: { slugs: string[]; item_pct: number; bundle_pct: number; anchor_slug?: string | null; anchor_pct?: number | null } | null = null;
   if (opts?.bundleToken) {
     const { data: row } = await admin
       .from("bundle_deals")
-      .select("slugs, item_pct, bundle_pct, expires_at, source, active, user_id, used_order_id")
+      .select("slugs, item_pct, bundle_pct, anchor_slug, anchor_pct, expires_at, source, active, user_id, used_order_id")
       .eq("token", opts.bundleToken)
       .maybeSingle();
     // A deal made for one account only works for that account, and a deal an
@@ -201,9 +201,16 @@ export async function priceItems(
       if (floored < baseUnitPrice) { unitPrice = floored; crossSellPct = Math.max(1, Math.round((1 - floored / baseUnitPrice) * 100)); }
     }
     let bundlePctApplied = 0;
+    let bundleLabelPct = 0;
     let bundleFromCurated = false;
-    const tokenPct = bundle && bundle.slugs.includes(slug)
-      ? bundle.item_pct + (bundleFullySatisfied ? bundle.bundle_pct : 0)
+    // A token's anchor product takes anchor_pct instead of item_pct; with the
+    // whole deal in the cart every product takes item_pct + bundle_pct when
+    // that is bigger (get-post-purchase-upsell prices its rows the same way).
+    const tokenBasePct = bundle && bundle.slugs.includes(slug)
+      ? (bundle.anchor_slug === slug && Number(bundle.anchor_pct) > 0 ? Number(bundle.anchor_pct) : Number(bundle.item_pct))
+      : 0;
+    const tokenPct = tokenBasePct > 0
+      ? Math.max(tokenBasePct, bundleFullySatisfied ? Number(bundle!.item_pct) + Number(bundle!.bundle_pct) : 0)
       : 0;
     const curatedPct = curatedPctBySlug.get(slug) || 0;
     if ((tokenPct > 0 || curatedPct > 0) && !disallowSales && licence !== "resell") {
@@ -211,13 +218,13 @@ export async function priceItems(
       bundleFromCurated = curatedPct >= tokenPct;
       const discounted = Math.round(baseUnitPrice * (1 - pct / 100) * 100) / 100;
       const floored = floorUsd > 0 ? Math.max(discounted, floorUsd) : discounted;
-      if (floored < unitPrice) { unitPrice = floored; bundlePctApplied = pct; }
+      if (floored < unitPrice) { unitPrice = floored; bundlePctApplied = pct; bundleLabelPct = Math.max(1, Math.round((1 - floored / baseUnitPrice) * 100)); }
     }
     lines.push({
       slug,
       title: product.title + (licence === "resell" ? " (Resell licence)" : "")
         + (crossSellPct ? ` (${crossSellPct}% off)` : "")
-        + (bundlePctApplied ? (bundleFromCurated ? ` (Bundle ${bundlePctApplied}% off)` : ` (${bundlePctApplied}% off)`) : ""),
+        + (bundlePctApplied ? (bundleFromCurated ? ` (Bundle ${bundleLabelPct}% off)` : ` (${bundleLabelPct}% off)`) : ""),
       unitPrice,
       qty,
       licence,

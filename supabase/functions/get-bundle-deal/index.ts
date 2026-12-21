@@ -46,13 +46,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: row } = await admin
       .from("bundle_deals")
-      .select("slugs, item_pct, bundle_pct, expires_at")
+      .select("slugs, item_pct, bundle_pct, anchor_slug, anchor_pct, expires_at")
       .eq("token", token)
       .maybeSingle();
     if (!row) return json({ ok: false, error: "Not found." }, 404);
     if (row.expires_at && new Date(row.expires_at) < new Date()) return json({ ok: false, error: "Expired." }, 410);
 
-    return json({ ok: true, slugs: row.slugs, itemPct: row.item_pct, bundlePct: row.bundle_pct });
+    return json({ ok: true, slugs: row.slugs, itemPct: row.item_pct, bundlePct: row.bundle_pct, anchorSlug: row.anchor_slug || null, anchorPct: Number(row.anchor_pct) || 0 });
   } catch (err) {
     console.error("[get-bundle-deal] error:", err);
     return json({ ok: false, error: "Server error." }, 500);
