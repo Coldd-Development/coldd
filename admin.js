@@ -6988,6 +6988,7 @@
   function openProductEdit(id, opts) {
     var p = findProduct(id); if (!p) return;
     var refill = !!(opts && opts.refill);
+    if (!refill) clearInvalidMarks();
     pendingStoragePath = null;
     ensureGifPreviews(p.image, p.title + ' thumbnail');
     $('admEditId').value = p.id;
@@ -7511,6 +7512,7 @@
   });
 
   function openProductCreate(opts) {
+    clearInvalidMarks();
     pendingStoragePath = null;
     pendingUnreleasedFileId = null;
     $('admEditId').value = '';
