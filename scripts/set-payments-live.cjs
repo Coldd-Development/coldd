@@ -4,7 +4,8 @@
 // Only one side:          add --stripe-only or --paypal-only
 //
 // It asks for each value in turn and reads it from the clipboard (copy it, then press
-// Enter), so no key passes through a chat, the screen or the repo:
+// Enter; a key pasted at the prompt also works and is never shown), so no key passes
+// through a chat, the screen or the repo:
 //   1. Stripe live secret key: dashboard.stripe.com, live mode, Developers > API keys
 //      (sk_live_... or a restricted rk_live_...).
 //   2. PayPal live Client ID and 3. Secret: developer.paypal.com > Apps & Credentials >
@@ -43,12 +44,17 @@ function clearClipboard() {
 }
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 const ask = (q) => new Promise((res) => rl.question(q, res));
+const askHidden = (q) => new Promise((res) => {
+  const write = rl._writeToOutput;
+  rl._writeToOutput = (str) => { if (str.includes(q) || str === '\r\n' || str === '\n') write.call(rl, str); };
+  rl.question(q, (a) => { rl._writeToOutput = write; res(a); });
+});
 function stop(msg) { console.error('\n' + msg + '\nNothing was saved.'); rl.close(); process.exit(1); }
 
 async function copied(what, check) {
   for (let i = 0; i < 3; i++) {
-    await ask('Copy the ' + what + ', then press Enter... ');
-    const v = readClipboard().trim();
+    const typed = (await askHidden('Copy the ' + what + ', then press Enter (nothing is shown here)... ')).trim();
+    const v = typed || readClipboard().trim();
     const bad = !v || /\s/.test(v) ? 'The clipboard is empty or has spaces in it.' : check(v);
     if (!bad) return v;
     console.log('  ' + bad + ' Try again.');
@@ -144,8 +150,9 @@ function save(secrets, done) {
   try {
     fs.writeFileSync(file, Object.entries(secrets).map(([k, v]) => k + '=' + quote(v)).join('\n') + '\n', { mode: 0o600 });
     const win = process.platform === 'win32';
-    const r = spawnSync('supabase', ['secrets', 'set', '--project-ref', 'ekinmytmudjwfaqaqswp', '--env-file', win ? '"' + file + '"' : file],
-      { cwd: path.join(__dirname, '..'), stdio: ['ignore', 'ignore', 'pipe'], shell: win, encoding: 'utf8' });
+    const r = win
+      ? spawnSync('supabase secrets set --project-ref ekinmytmudjwfaqaqswp --env-file "' + file + '"', { cwd: path.join(__dirname, '..'), stdio: ['ignore', 'ignore', 'pipe'], shell: true, encoding: 'utf8' })
+      : spawnSync('supabase', ['secrets', 'set', '--project-ref', 'ekinmytmudjwfaqaqswp', '--env-file', file], { cwd: path.join(__dirname, '..'), stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
     ok = r.status === 0;
     if (!ok) console.error('Supabase CLI could not save the secrets:', (r.stderr || '').split('\n').filter(Boolean).slice(-3).join(' '));
   } finally {
