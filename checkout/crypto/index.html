@@ -78,6 +78,56 @@
       .cp-copy { width: 38px; padding: 0; justify-content: center; }
     }
   </style>
+  <style id="cp-flow">
+    .cp-page .co-main h1 { margin-bottom: 18px; }
+    .cp-page .co-sec { padding: 22px 26px; }
+    .cp-page .co-sec-head h2 { font-size: 17px; letter-spacing: -0.01em; }
+    .cp-page #cpPick > .co-hint, .cp-page #cpPay > .co-hint, .cp-page .cp-settle { display: none; }
+    .cp-page #cpSearch { border-radius: var(--r-ctl); margin-bottom: 6px; }
+    .cp-page .cp-coins { gap: 0; padding: 0; max-height: 470px; border-top: 1px solid var(--hairline); }
+    .cp-page .cp-coins .cp-coin { grid-template-columns: 28px 1fr auto 12px; gap: 13px; margin: 0; padding: 12px 6px; min-height: 0; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; box-shadow: none; }
+    @media (hover: hover) and (pointer: fine) { .cp-page .cp-coins .cp-coin:hover { background: rgba(255,255,255,0.035); } }
+    .cp-page .cp-coins .cp-coin::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--fg-3); border-top: 1.5px solid var(--fg-3); transform: rotate(45deg); justify-self: start; }
+    .cp-page .cp-coins .co-pay-name { font-size: 14px; color: var(--fg); }
+    .cp-page .cp-coins .co-pay-sub { font-size: 12px; color: var(--fg-3); }
+    .cp-page .cp-coins .co-pay-amt { font-size: 12px; font-weight: 500; color: var(--fg-3); }
+    .cp-page .cp-coins .co-pay-amt.cp-low-fee { color: var(--price); font-weight: 600; }
+
+    .cp-page .cp-pay-head { margin-bottom: 10px; }
+    .cp-page #cpChange { min-height: 32px; padding: 0 14px; font-size: 12.5px; background: transparent; border-color: var(--hairline-strong); }
+    .cp-page .cp-status { margin: 0 0 20px; padding: 0 0 14px; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; font-size: 14px; }
+    @media (min-width: 641px) { .cp-page .cp-grid { grid-template-columns: 176px minmax(0, 1fr); gap: 26px; } }
+    .cp-page .cp-qr { width: 176px; padding: 10px; border-radius: 12px; }
+    .cp-page .cp-fields { gap: 0; }
+    .cp-page .cp-coin-line { padding-bottom: 12px; font-size: 15px; }
+    .cp-page .cp-fields > div:not(.cp-coin-line) { padding: 12px 0; border-top: 1px solid var(--hairline); }
+    .cp-page .cp-label { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--fg-3); }
+    .cp-page .cp-row { gap: 14px; padding: 0; background: none; border: 0; border-radius: 0; }
+    .cp-page .cp-amt { font-size: 22px; }
+    .cp-page .cp-mono { font-size: 13px; color: var(--fg); }
+    .cp-page .cp-copy { height: 30px; padding: 0 11px; font-size: 12.5px; background: transparent; }
+    .cp-page .cp-status--bad .cp-status-note { margin-top: 8px; font-size: 13.5px; color: var(--fg); line-height: 1.5; }
+    .cp-page .cp-status--bad .cp-status-note strong { font-weight: 700; }
+.cp-page .cp-status-note a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 3px; }
+    .cp-page .cp-warn { margin: 18px 0 8px; padding: 2px 0 2px 12px; background: none; border: 0; border-left: 2px solid var(--warn); border-radius: 0; font-size: 13px; color: var(--fg-2); }
+
+    .cp-page .co-sum { padding: 22px 24px; }
+    .cp-page .co-sum h2 { font-size: 17px; letter-spacing: -0.01em; }
+    .cp-page .cp-order-no { margin: 2px 0 14px; font-size: 12.5px; }
+    .cp-page .cp-items { gap: 0; margin: 0 0 6px; border-top: 1px solid var(--hairline); }
+    .cp-page .cp-item { padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 13.5px; }
+    .cp-page .cp-item-amt { color: var(--fg); font-weight: 600; }
+    .cp-page .co-totals { border-top: 0; padding-top: 4px; margin-top: 0; }
+
+    @media (max-width: 640px) {
+      .cp-page .co-sec { padding: 20px; }
+      .cp-page .cp-grid { gap: 16px; }
+      .cp-page .cp-qr { width: 176px; margin: 0 auto; }
+      .cp-page .cp-copy span { display: none; }
+      .cp-page .cp-copy { width: 34px; padding: 0; justify-content: center; }
+      .cp-page .cp-fields { margin-top: 6px; }
+    }
+  </style>
 </head>
 <body>
   <div class="backdrop"></div>

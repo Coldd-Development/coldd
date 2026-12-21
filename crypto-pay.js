@@ -317,7 +317,7 @@
         '<span class="co-pay-ic">' + (c.logo ? '<img src="' + esc(c.logo) + '" alt="" width="26" height="26" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</span>' +
         '<span class="co-pay-tx"><span class="co-pay-name">' + esc(ticker(c)) + '</span><span class="co-pay-sub">' + esc(c.name) +
         (c.network && String(c.name).toLowerCase().indexOf(netName(c.network).toLowerCase()) === -1 ? ' · ' + esc(netName(c.network)) : '') + '</span></span>' +
-        '<span class="co-pay-amt">' + (low ? 'Min ' + usd(c.minUsd) : '') + '</span></button>';
+        '<span class="co-pay-amt' + (!low && /^(usdc|usdt)?(sol|matic|polygon|pol)$/i.test(c.code) ? ' cp-low-fee">Lowest fees' : '">' + (low ? 'Min ' + usd(c.minUsd) : '')) + '</span></button>';
     }).join('');
   }
 
@@ -364,8 +364,8 @@
     extraRow.hidden = !pay.extraId;
     if (pay.extraId) $('cpExtra').innerHTML = '<span class="cp-val cp-mono">' + esc(pay.extraId) + '</span>' + copyBtn(pay.extraId, 'memo');
     $('cpQr').innerHTML = QR.svg(pay.address);
-    $('cpWarn').innerHTML = 'Send exactly <strong>' + esc(amount) + ' ' + esc(tk) + '</strong> in one transfer' + (net ? ' on the <strong>' + esc(net) + '</strong> network' : '') +
-      '. Another coin or network can lose the payment.' + (pay.extraId ? ' Include the memo, or the payment can\'t be matched to your order.' : '');
+    $('cpWarn').innerHTML = 'Send exactly <strong>' + esc(amount) + ' ' + esc(tk) + '</strong>' + (net ? ' on <strong>' + esc(net) + '</strong>' : '') +
+      ', in one transfer. Any other coin or network can be lost.' + (pay.extraId ? ' Include the memo.' : '');
     renderStatus();
     startPolling();
   }
@@ -376,7 +376,7 @@
     confirmed: ['ok', 'Payment confirmed. Finishing your order'],
     sending: ['ok', 'Payment confirmed. Finishing your order'],
     finished: ['ok', 'Payment confirmed. Finishing your order'],
-    partially_paid: ['bad', 'Only part of the payment arrived'],
+    partially_paid: ['bad', 'Payment short'],
     expired: ['bad', 'This payment window closed before a payment arrived'],
     failed: ['bad', 'This payment failed'],
     refunded: ['bad', 'This payment was refunded']
@@ -389,7 +389,7 @@
     el.className = 'cp-status cp-status--' + m[0];
     var extra = '';
     if (st === 'partially_paid' && S.pay) {
-      extra = '<p class="cp-status-note">We received ' + esc(amountText(S.live.actuallyPaid)) + ' of ' + esc(amountText(S.pay.amount)) + ' ' + esc(ticker(S.pay)) + '. ' + supportLine() + '</p>';
+      extra = '<p class="cp-status-note"><strong>' + esc(amountText(S.live.actuallyPaid)) + '</strong> of ' + esc(amountText(S.pay.amount)) + ' ' + esc(ticker(S.pay)) + ' arrived. ' + supportLine() + '</p>';
     } else if (st === 'expired' || st === 'failed') {
       extra = '<p class="cp-status-note">Nothing was taken. <button type="button" class="lnk-btn" id="cpRenew">Get a new address</button></p>';
     } else if (st === 'refunded') {
