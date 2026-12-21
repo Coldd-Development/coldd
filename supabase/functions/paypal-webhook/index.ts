@@ -8,7 +8,7 @@
 // this endpoint's own webhook id before anything changes; the raw body is sent
 // back unchanged so PayPal checks exactly what it signed.
 //
-// Events: PAYMENT.CAPTURE.REFUNDED, PAYMENT.CAPTURE.REVERSED, CUSTOMER.DISPUTE.CREATED.
+// Events: PAYMENT.CAPTURE.REFUNDED, PAYMENT.CAPTURE.REVERSED, CUSTOMER.DISPUTE.CREATED, CUSTOMER.DISPUTE.RESOLVED.
 //
 // Setup, once per PayPal environment (sandbox now, again after switching
 // PAYPAL_ENV to live): POST {"action":"register"} with the x-cron-secret header.
@@ -26,7 +26,7 @@ import { recordGstRefund } from "../_shared/gst.ts";
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
 
-const EVENTS = ["PAYMENT.CAPTURE.REFUNDED", "PAYMENT.CAPTURE.REVERSED", "CUSTOMER.DISPUTE.CREATED"];
+const EVENTS = ["PAYMENT.CAPTURE.REFUNDED", "PAYMENT.CAPTURE.REVERSED", "CUSTOMER.DISPUTE.CREATED", "CUSTOMER.DISPUTE.RESOLVED"];
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -159,6 +159,25 @@ Deno.serve(async (req: Request) => {
         const { data: hit } = await admin.from("orders").update({ status: "revoked", refund_reason: ("PayPal dispute " + disputeId).slice(0, 200) })
           .eq("paypal_capture_id", captureId).eq("status", "paid").select("id");
         for (const r of hit ?? []) await todo(admin, `pp-dispute:${disputeId}:${r.id}`, `PayPal dispute ${disputeId} opened on order ${r.id}. Its downloads are off; answer it in PayPal.`);
+      }
+      return json({ ok: true });
+    }
+
+    if (type === "CUSTOMER.DISPUTE.RESOLVED") {
+      // Terms 4.1(d): when the payment stands, the buyer gets their downloads
+      // back. Any outcome that is not clearly in our favour goes to staff.
+      const disputeId = String(resource.dispute_id || resource.id || "");
+      const outcome = String(resource.dispute_outcome?.outcome_code || "");
+      if (!disputeId) return json({ ok: true, skipped: "no dispute id" });
+      const reason = ("PayPal dispute " + disputeId).slice(0, 200);
+      if (outcome === "RESOLVED_SELLER_FAVOUR" || outcome === "CANCELED_BY_BUYER") {
+        const { data: hit, error } = await admin.from("orders").update({ status: "paid", refund_reason: null })
+          .eq("status", "revoked").eq("refund_reason", reason).select("id");
+        if (error) throw error;
+        for (const r of hit ?? []) await todo(admin, `pp-dispute-closed:${disputeId}:${r.id}`, `PayPal dispute ${disputeId} on order ${r.id} closed and the payment stands. Its downloads are back on.`);
+      } else if (outcome !== "RESOLVED_BUYER_FAVOUR") {
+        const { data: held } = await admin.from("orders").select("id").eq("status", "revoked").eq("refund_reason", reason);
+        for (const r of held ?? []) await todo(admin, `pp-dispute-closed:${disputeId}:${r.id}`, `PayPal dispute ${disputeId} on order ${r.id} closed (${outcome || "no outcome given"}). Check in PayPal whether the payment stands; its downloads are still off.`);
       }
       return json({ ok: true });
     }

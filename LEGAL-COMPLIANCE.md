@@ -2,7 +2,7 @@
 
 Internal notes that sit behind the public legal pages (terms-of-service, privacy-policy, refund-policy, resell-license). Not published. This is a working checklist, not legal advice; have a lawyer review the items marked "ask a lawyer".
 
-Last reviewed: 2026-10-14.
+Last reviewed: 2026-12-22.
 
 ## 1. When you ship a feature, check these
 
@@ -19,7 +19,7 @@ Update the pages in the same commit as the feature.
 | changes who can use a product commercially | Terms section 1 and the product FAQ |
 | moves hosting or a processor | Privacy sections 3 and 4 |
 
-Then bump the "Last updated" date on every page you touched and bump the `?v=` cache tags.
+Then bump the "Last updated" date on every page you touched and bump the `?v=` cache tags. When the Terms of Service or Resell Licence Terms change, also set the new date in `supabase/functions/_shared/terms.ts` and redeploy the four order functions, because that version is saved with each order.
 
 ## 2. Data subject requests (access, deletion, etc.)
 
@@ -75,5 +75,6 @@ GDPR: notify the supervisory authority within 72 hours of becoming aware, unless
 - [ ] Ask a lawyer: do you need an EU and UK representative (GDPR Art. 27)? You sell to people there without an establishment there.
 - [ ] Ask a lawyer: does Privacy need a postal address for the controller (GDPR Art. 13)? Today it gives an email address and an ABN.
 - [ ] Ask a lawyer: review the gifting clause 3.8(c) (refunds on gifts) and the referral clauses 3.7(c) and (e).
+- [ ] Ask a lawyer: Terms 4.1 (revocation) and Refund Policy section 4 (resell licences) against the Australian unfair contract terms and consumer guarantee rules, and whether resellers should cover claims caused by their own sales.
 - [ ] Decide whether the analytics tables (`page_views`, `client_events`) should be pruned after a fixed period. The Privacy Policy currently says "as long as useful".
 - [ ] Keep an eye on how the Hestia server stores request logs (IP addresses) and add a retention period.

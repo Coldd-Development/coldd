@@ -7606,6 +7606,8 @@
           placeBtn.disabled = true; placeBtn.textContent = 'Preparing your order…';
           if (msg) { msg.className = 'co-msg'; msg.textContent = ''; }
           var robuxOrderBody = { items: robuxItems,useStoreCredit:creditApplies('robux') };
+          robuxOrderBody.termsAccepted = !!(document.getElementById('coTos') || {}).checked;
+          robuxOrderBody.resellTermsAccepted = !((document.getElementById('coResellWrap') || {}).hidden) && !!(document.getElementById('coResell') || {}).checked;
           var creditValue=(document.getElementById('coCreditAmount')||{}).value;if(robuxOrderBody.useStoreCredit&&creditValue)robuxOrderBody.storeCreditAmount=Number(creditValue);
           if (window.coldAuth.getCampaignCode()) robuxOrderBody.campaignCode = window.coldAuth.getCampaignCode();
           var robuxRefAttr = window.coldAuth.getReferralAttribution();
@@ -7927,6 +7929,8 @@
         if (msg) { msg.className = 'co-msg'; msg.textContent = ''; }
 
         var checkoutBody = { items: cartToItems(), country: coCountryValue() };
+        checkoutBody.termsAccepted = !!(document.getElementById('coTos') || {}).checked;
+        checkoutBody.resellTermsAccepted = !((document.getElementById('coResellWrap') || {}).hidden) && !!(document.getElementById('coResell') || {}).checked;
         checkoutBody.useStoreCredit=creditApplies('usd');
         var creditValue=(document.getElementById('coCreditAmount')||{}).value;if(checkoutBody.useStoreCredit&&creditValue)checkoutBody.storeCreditAmount=Number(creditValue);
         if (appliedCoupon) checkoutBody.couponCode = appliedCoupon.code;

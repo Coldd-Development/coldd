@@ -16,6 +16,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { reserveOrderDeals } from "../_shared/deal_reserve.ts";
+import { termsAcceptance } from "../_shared/terms.ts";
 import { type PricedLine, priceItems, resolveCoupon, spendTierDiscount, clampCombinedDiscount, activeSaleEvent, saleEventDiscount, stackDiscounts } from "../_shared/coupon.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
@@ -328,6 +329,7 @@ Deno.serve(async (req: Request) => {
         crypto_provider: provider.name,
         campaign_code: campaignCode,
         marketing_opt_in: marketingOptIn,
+        terms_accepted: termsAcceptance(body),
         referrer_id: productReferral?.referrerId ?? null,
         ref_product_slug: productReferral?.slug ?? null,
       })

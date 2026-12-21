@@ -29,7 +29,7 @@ const PROJECT_URL = 'https://ekinmytmudjwfaqaqswp.supabase.co';
 const STRIPE_HOOK_URL = PROJECT_URL + '/functions/v1/stripe-webhook';
 const STRIPE_EVENTS = [
   'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed',
-  'checkout.session.expired', 'charge.refunded', 'charge.dispute.created',
+  'checkout.session.expired', 'charge.refunded', 'charge.dispute.created', 'charge.dispute.closed',
 ];
 const STRIPE_METHODS = ['link', 'klarna', 'afterpay_clearpay', 'zip', 'mb_way', 'satispay', 'bancontact', 'blik', 'eps', 'p24', 'bizum', 'pay_by_bank', 'pix', 'apple_pay', 'google_pay'];
 

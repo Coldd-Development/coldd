@@ -1,4 +1,5 @@
 import { sendOrderReceipt } from "../_shared/email.ts";
+import { termsAcceptance } from "../_shared/terms.ts";
 // supabase/functions/create-checkout-session/index.ts
 //
 // Deploy with:
@@ -245,6 +246,7 @@ Deno.serve(async (req: Request) => {
         campaign_code: campaignCode,
         sale_event_slug: saleEvent && saleDisc > 0 ? saleEvent.slug : null,
         marketing_opt_in: marketingOptIn,
+        terms_accepted: termsAcceptance(body),
         referrer_id: productReferral?.referrerId ?? null,
         ref_product_slug: productReferral?.slug ?? null,
       })

@@ -21,6 +21,7 @@ import Stripe from "https://esm.sh/stripe@17?target=deno";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { resolveGiftReceipt } from "../_shared/gift.ts";
 import { recordMarketingOptIn } from "../_shared/marketing.ts";
+import { isCronCall } from "../_shared/cron.ts";
 import { applyOrderGst, recordGstRefund, type GatewayMoney } from "../_shared/gst.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
@@ -44,8 +45,35 @@ function sessionMoney(session: SessionMoneyIn) {
   return { currency: String(session.currency || "").toLowerCase(), cents: Number(session.amount_total ?? NaN) };
 }
 
+const EVENTS = [
+  "checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
+  "checkout.session.expired", "charge.refunded", "charge.dispute.created", "charge.dispute.closed",
+];
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+  // Setup, cron secret only: adds any event this function handles that the
+  // Stripe endpoint is not subscribed to yet. Never removes one.
+  if (req.headers.get("x-cron-secret") !== null) {
+    if (!(await isCronCall(req))) return new Response("Not permitted", { status: 403 });
+    const { action } = await req.json().catch(() => ({ action: "" }));
+    if (action !== "register" && action !== "status") return new Response("Unknown action", { status: 400 });
+    const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/stripe-webhook`;
+    try {
+      let hook = (await stripe.webhookEndpoints.list({ limit: 100 })).data.find((w: Stripe.WebhookEndpoint) => w.url === url);
+      if (!hook) return Response.json({ ok: false, error: "No Stripe endpoint for this function." }, { status: 404 });
+      const have = hook.enabled_events;
+      if (action === "register" && !have.includes("*") && EVENTS.some((e) => !have.includes(e))) {
+        hook = await stripe.webhookEndpoints.update(hook.id, {
+          enabled_events: [...new Set([...have, ...EVENTS])] as Stripe.WebhookEndpointUpdateParams.EnabledEvent[],
+        });
+      }
+      return Response.json({ ok: true, livemode: hook.livemode, status: hook.status, events: hook.enabled_events });
+    } catch (e) {
+      return Response.json({ ok: false, error: (e as Error).message }, { status: 502 });
+    }
+  }
 
   const signature = req.headers.get("stripe-signature") ?? "";
   // Signature verification needs the exact raw byte string Stripe signed -
@@ -190,6 +218,19 @@ Deno.serve(async (req: Request) => {
           .eq("stripe_payment_intent_id", pi).eq("status", "paid").select("id");
         for (const r of hit ?? []) {
           await admin.from("admin_todos").insert({ title: `Card dispute ${dispute.id} opened on order ${r.id}. Its downloads are off; answer the dispute in Stripe.`.slice(0, 300), kind: "payment_check", message_id: "dispute:" + dispute.id + ":" + r.id });
+        }
+      }
+    } else if (event.type === "charge.dispute.closed") {
+      // Terms 4.1(d): when the payment stands, the buyer gets their downloads
+      // back. The exact reason must match, so an order staff revoked for
+      // something else stays revoked.
+      const dispute = event.data.object as Stripe.Dispute;
+      if (dispute.status === "won" || dispute.status === "warning_closed") {
+        const { data: hit, error } = await admin.from("orders").update({ status: "paid", refund_reason: null })
+          .eq("status", "revoked").eq("refund_reason", "Card dispute " + dispute.id).select("id");
+        if (error) throw error;
+        for (const r of hit ?? []) {
+          await admin.from("admin_todos").insert({ title: `Card dispute ${dispute.id} on order ${r.id} closed and the payment stands. Its downloads are back on.`.slice(0, 300), kind: "payment_check", message_id: "dispute-closed:" + dispute.id + ":" + r.id });
         }
       }
     } else if (event.type === "checkout.session.async_payment_failed" || event.type === "checkout.session.expired") {

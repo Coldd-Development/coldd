@@ -1,4 +1,5 @@
 import { sendOrderReceipt } from "../_shared/email.ts";
+import { termsAcceptance } from "../_shared/terms.ts";
 // supabase/functions/create-robux-order/index.ts
 //
 // Deploy with:
@@ -226,6 +227,7 @@ Deno.serve(async (req: Request) => {
         roblox_buyer_id: robloxAcct?.roblox_id || null,
         campaign_code: campaignCode,
         marketing_opt_in: marketingOptIn,
+        terms_accepted: termsAcceptance(body),
         referrer_id: productReferral?.referrerId ?? null,
         ref_product_slug: productReferral?.slug ?? null,
       })
