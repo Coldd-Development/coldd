@@ -47,6 +47,104 @@
     .tu-deal.is-ended .tu-deal-note svg { color: var(--fg-3); }
     @media (max-width: 640px) { .tu-deal { flex-direction: column; align-items: stretch; } .tu-deal-btn { width: 100%; } }
   </style>
+  <style id="ty-flow">
+    .success-page .checkout { grid-template-columns: min(680px, 100%); }
+    .success-page .ty-mark { width: 44px; height: 44px; margin-bottom: 16px; }
+    .success-page .ty-mark svg { width: 22px; height: 22px; }
+    .success-page #successTitle { font-size: 30px; letter-spacing: -0.03em; }
+    .success-page #successSub { margin-top: 8px; font-size: 14px; color: var(--fg-2); }
+
+    .success-page .tyd-h { margin: 30px 0 10px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+    .success-page .tyd-h:has(+ #successItems:empty) { display: none; }
+    .success-page #successItems:empty { display: none; }
+    .success-page #successItems { gap: 0; margin-top: 0; padding: 2px 22px; }
+    .success-page #successItems .dl-item { margin: 0; padding: 14px 0; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; box-shadow: none; }
+    .success-page #successItems .dl-item:last-child { border-bottom: 0; }
+    .success-page #successItems .dl-top { flex-wrap: nowrap; gap: 14px; }
+    .success-page #successItems .dl-thumb { flex: 0 0 96px; width: 96px; height: 54px; border-radius: 8px; }
+    .success-page #successItems .dl-name { font-size: 14px; font-weight: 600; }
+    .success-page #successItems .dl-meta { margin-top: 3px; font-size: 12.5px; }
+    .success-page #successItems .dl-actions { flex: 0 0 auto; gap: 14px; flex-wrap: nowrap; }
+    .success-page #successItems .dl-review { min-height: 0; padding: 0; background: none; border: 0; color: var(--fg-3); font-size: 12.5px; font-weight: 500; }
+    .success-page #successItems .dl-review:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+    .success-page #successItems .dl-get { min-height: 36px; padding: 0 16px; font-size: 13px; }
+    .success-page #successItems .dl-setup-note { display: flex; align-items: center; gap: 16px; padding: 14px 0 14px 12px; border-left: 2px solid var(--warn); border-bottom: 1px solid var(--hairline); }
+    .success-page #successItems .dl-setup-note .dl-name { font-size: 13.5px; }
+    .success-page #successItems .dl-setup-note .dl-meta { color: var(--fg-2); line-height: 1.5; }
+    .success-page #successItems .dl-setup-note .btn { min-height: 34px; padding: 0 14px; font-size: 12.5px; background: transparent; color: var(--fg); border-color: var(--hairline-strong); }
+
+    .success-page .ty-guest-note { margin: 12px 2px 0; padding: 0; background: none; border: 0; font-size: 12.5px; color: var(--fg-3); }
+
+    .success-page .ty-survey { margin-top: 28px; padding: 20px 22px 22px; }
+    .success-page .ty-survey-q { margin: 0 0 14px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--fg); }
+    .success-page .ty-survey-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .success-page .ty-survey-opts[hidden] { display: none; }
+    .success-page .ty-survey-opts button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: var(--r-sm);
+      background: rgba(255,255,255,0.03); border: 1px solid var(--hairline); color: var(--fg); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer;
+      transition: border-color .16s var(--ease), background .16s var(--ease); }
+    .success-page .ty-survey-opts button:hover { border-color: var(--hairline-strong); background: rgba(255,255,255,0.05); }
+    .success-page .tys-ic { flex: 0 0 18px; width: 18px; height: 18px; color: var(--fg-2); }
+    .success-page .tys-ic svg { display: block; width: 100%; height: 100%; }
+    .success-page .ty-survey-done { margin: 0; font-size: 13.5px; color: var(--fg-2); }
+    html[data-theme="light"] .success-page .ty-survey-opts button { background: rgba(0,0,0,0.02); }
+
+    .success-page .ty-upsell { margin-top: 30px; padding: 22px 22px 18px; }
+    .success-page .ty-upsell-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
+    .success-page .ty-upsell-sub { font-size: 13px; color: var(--fg-3); margin-bottom: 8px; }
+    .success-page .ty-upsell-list { gap: 0; border-top: 1px solid var(--hairline); }
+    .success-page .tu-item { margin: 0; padding: 12px 0; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; box-shadow: none; }
+    .success-page .tu-item.is-in { border-color: var(--hairline); }
+    .success-page .tu-item .dl-top { flex-wrap: nowrap; gap: 14px; }
+    .success-page .tu-item .dl-thumb { flex: 0 0 80px; width: 80px; height: 45px; border-radius: 7px; }
+    .success-page .tu-item .dl-name { font-size: 13.5px; font-weight: 600; }
+    .success-page .tu-item .dl-meta { font-size: 12.5px; margin-top: 3px; }
+    .success-page .tu-now { color: var(--fg); }
+    .success-page .tu-off { margin-left: 6px; padding: 0; background: none; color: var(--price); font-size: 11.5px; font-weight: 600; }
+    .success-page .ty-upsell .tu-toggle { min-height: 32px; min-width: 0; padding: 0 14px; font-size: 12.5px; background: transparent; border-color: var(--hairline-strong); }
+    .success-page .tu-deal { margin-top: 0; padding: 16px 0 4px; gap: 18px; background: none; border: 0; border-radius: 0; }
+    .success-page .tu-deal-badge { padding: 0; background: none; color: var(--price); font-size: 13px; }
+    .success-page .tu-deal-title { font-size: 14px; font-weight: 700; }
+    .success-page .tu-deal-price { margin-top: 4px; gap: 8px; }
+    .success-page .tu-deal-price s { font-size: 13px; }
+    .success-page .tu-deal-price strong { color: var(--fg); font-size: 18px; }
+    .success-page .tu-deal-price span { color: var(--price); font-size: 12.5px; font-weight: 600; }
+    .success-page .tu-deal-note { margin-top: 6px; font-size: 12px; color: var(--fg-3); }
+    .success-page .tu-deal-note svg { color: var(--fg-3); width: 14px; height: 14px; }
+    .success-page .tu-deal-note strong { color: var(--fg-2); font-weight: 600; }
+    .success-page .tu-deal-btn { min-height: 40px; padding: 0 18px; font-size: 13.5px; font-weight: 700; color: var(--fg); background: transparent; border-color: var(--hairline-strong); }
+    .success-page .tu-deal-btn:hover { background: rgba(255,255,255,0.06); }
+    .success-page .ty-actions { margin-top: 26px; }
+    .success-page .ty-actions .btn { flex: 0 0 auto; min-width: 0; min-height: 42px; padding: 0 20px; }
+    .success-page .ty-actions .btn-primary { color: var(--fg); background: transparent; border-color: var(--hairline-strong); }
+    .success-page .ty-actions .btn-primary:hover { background: rgba(255,255,255,0.06); }
+
+    .success-page .tyn { margin-top: 40px; }
+    .success-page .tyn h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .success-page .tyn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .success-page .tyn-card { display: flex; flex-direction: column; padding: 18px 18px 16px; border-radius: var(--r-sm); }
+    .success-page .tyn-ic { width: 22px; height: 22px; color: var(--fg-2); margin-bottom: 14px; }
+    .success-page .tyn-ic svg { display: block; width: 100%; height: 100%; }
+    .success-page .tyn-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--fg); }
+    .success-page .tyn-card p { margin: 0 0 14px; font-size: 13px; line-height: 1.55; color: var(--fg-2); }
+    .success-page .tyn-card p b { color: var(--fg); font-weight: 600; }
+    .success-page .tyn-links { display: flex; gap: 16px; margin-top: auto; }
+    .success-page .tyn-go { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; font-size: 13px; font-weight: 600; color: var(--fg); text-decoration: none; }
+    .success-page .tyn-links .tyn-go { margin-top: 0; }
+    .success-page .tyn-go::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: rotate(45deg); }
+    .success-page .tyn-go:hover { color: var(--accent); }
+
+    @media (max-width: 640px) {
+      .success-page .ty-survey-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .success-page .tyn-grid { grid-template-columns: minmax(0, 1fr); }
+      .success-page #successItems { padding: 2px 16px; }
+      .success-page #successItems .dl-top, .success-page .tu-item .dl-top { flex-wrap: wrap; }
+      .success-page #successItems .dl-thumb { flex-basis: 72px; width: 72px; height: 41px; }
+      .success-page #successItems .dl-info { flex: 1 1 calc(100% - 90px); }
+      .success-page #successItems .dl-actions { width: 100%; justify-content: flex-end; }
+      .success-page #successItems .dl-setup-note { flex-wrap: wrap; }
+      .success-page .tu-deal { flex-direction: column; align-items: stretch; }
+    }
+  </style>
 </head>
 <body>
   <div class="backdrop"></div>
@@ -152,20 +250,22 @@
         <h1 id="successTitle">Confirming your payment…</h1>
         <p class="co-hint" id="successSub">Hang tight, this only takes a moment.</p>
 
-        <div id="successItems"></div>
+        <h2 class="tyd-h">Your files</h2>
+        <div id="successItems" class="glass"></div>
 
         <section class="ty-survey glass" id="tySurvey" hidden>
-          <p class="ty-survey-q">Quick one - how did you find coldd?</p>
+          <p class="ty-survey-q">How did you find coldd?</p>
           <div class="ty-survey-opts" id="tySurveyOpts">
-            <button type="button" data-src="youtube">YouTube</button>
-            <button type="button" data-src="tiktok">TikTok</button>
-            <button type="button" data-src="discord">Discord</button>
-            <button type="button" data-src="friend">A friend</button>
-            <button type="button" data-src="search">Google / search</button>
-            <button type="button" data-src="roblox">In a Roblox game</button>
-            <button type="button" data-src="other">Somewhere else</button>
+            <button type="button" data-src="youtube"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></span><span>YouTube</span></button>
+            <button type="button" data-src="tiktok"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></span><span>TikTok</span></button>
+            <button type="button" data-src="discord"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg></span><span>Discord</span></button>
+            <button type="button" data-src="x"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span><span>X</span></button>
+            <button type="button" data-src="search"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></span><span>Google</span></button>
+            <button type="button" data-src="friend"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg></span><span>A friend</span></button>
+            <button type="button" data-src="roblox"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M6.3 1.6 22.4 6.3 17.7 22.4 1.6 17.7Zm4.2 7.2-1.3 4.7 4.7 1.3 1.3-4.7Z"/></svg></span><span>A Roblox game</span></button>
+            <button type="button" data-src="other"><span class="tys-ic"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></span><span>Other</span></button>
           </div>
-          <p class="ty-survey-done" id="tySurveyDone" hidden>Thanks - that helps us a lot.</p>
+          <p class="ty-survey-done" id="tySurveyDone" hidden>Thanks, that helps.</p>
         </section>
 
         <section class="ty-upsell glass" id="upsellSection" hidden>
@@ -173,10 +273,7 @@
           <p class="ty-upsell-sub" id="upsellSub">More like what you just picked up, each discounted.</p>
           <div class="ty-upsell-list" id="upsellGrid"></div>
           <div class="tu-deal" id="upsellDeal" hidden></div>
-          <div class="ty-upsell-actions">
-            <button class="btn btn-ghost" id="upsellAddAll" type="button" disabled>Add selected to cart</button>
-            <span class="ty-upsell-selected-note" id="upsellNote"></span>
-          </div>
+          
         </section>
 
         <div class="ty-actions" id="tyActions">
@@ -185,49 +282,29 @@
           <a class="btn btn-ghost" href="/shop">Keep shopping</a>
         </div>
 
-        <section class="ty-next" aria-labelledby="tyNextTitle">
-          <h2 id="tyNextTitle">What happens next</h2>
-          <ol class="ty-steps">
-            <li>
-              <strong>Download your files</strong>
-              Download through the button above. Additionally, you can always
-              download them in the <a href="/dashboard?panel=owned">customer dashboard</a>.
-            </li>
-            <li>
-              <strong>Install them</strong>
-              <ul class="ty-substeps">
-                <li><strong>.rbxl</strong> - open in Roblox Studio via File → Open.</li>
-                <li><strong>.rbxm</strong> - drag straight into your workspace in Studio.</li>
-              </ul>
-              Still stuck? The <a href="/faq">FAQ</a> walks through it in detail.
-            </li>
-            <li>
-              <strong>Updates are free, forever</strong>
-              When we publish a new version, it appears in your
-              <a href="/dashboard?panel=owned">dashboard</a> at no extra cost.
-            </li>
-          </ol>
-        </section>
-
-        <section class="ty-links" aria-labelledby="tyLinksTitle">
-          <h2 id="tyLinksTitle">Where to go from here</h2>
-          <div class="ty-link-grid">
-            <a class="ty-link" href="/dashboard?panel=owned">
-              <span class="ty-link-t">Your purchases</span>
-              <span class="ty-link-d">Re-download anything you own, any time.</span>
-            </a>
-            <a class="ty-link" href="/shop">
-              <span class="ty-link-t">More Roblox assets</span>
-              <span class="ty-link-d">Templates, maps, scripts, UI and VFX.</span>
-            </a>
+        <section class="tyn" aria-labelledby="tyNextTitle">
+          <h2 id="tyNextTitle">Next steps</h2>
+          <div class="tyn-grid">
+            <div class="tyn-card glass">
+              <span class="tyn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8 3.8 7.2v9.6L12 21.2l8.2-4.4V7.2Z"/><path d="m3.8 7.2 8.2 4.5 8.2-4.5M12 11.7v9.5"/></svg></span>
+              <h3>Install in Studio</h3>
+              <p><b>.rbxm</b>: drag into Workspace.<br /><b>.rbxl</b>: File, then Open.</p>
+              <a class="tyn-go" href="/faq">Install guide</a>
+            </div>
+            <div class="tyn-card glass">
+              <span class="tyn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10A7.7 7.7 0 0 0 5.4 6.6M4.6 3.8v3.4H8"/><path d="M4.5 14a7.7 7.7 0 0 0 14.1 3.4M19.4 20.2v-3.4H16"/></svg></span>
+              <h3>Updates are free</h3>
+              <p>New versions show up in your library at no cost.</p>
+              <a class="tyn-go" href="/dashboard?panel=owned">Your library</a>
+            </div>
+            <div class="tyn-card glass">
+              <span class="tyn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4.5h16v11.5H10l-6 4.5Z"/></svg></span>
+              <h3>Need help?</h3>
+              <p>Support is free, on Discord or by email.</p>
+              <span class="tyn-links"><a class="tyn-go" href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a><a class="tyn-go" href="mailto:support@coldd.dev">Email</a></span>
+            </div>
           </div>
         </section>
-
-        <p class="co-hint ty-support">
-          Something wrong with your order? Support is free and always will be.
-          Open a ticket in <a href="https://discord.gg/coldd" target="_blank" rel="noopener">our Discord</a>,
-          email <a href="mailto:support@coldd.dev">support@coldd.dev</a>, or use our <a href="/contact">Contact Form</a>.
-        </p>
       </div>
     </div>
   </main>

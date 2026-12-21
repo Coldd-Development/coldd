@@ -19,7 +19,7 @@ const ALLOWED_ORIGIN = "https://coldd.dev";
 // opened from a list (id, position). They feed the shop's learning place and click-through term.
 const ALLOWED_TYPES = new Set(["add_to_cart", "checkout_started", "search", "how_heard", "ab_exposure", "ab_convert", "list_view", "product_click"]);
 const LISTS = new Set(["shop", "home_deals", "related", "search"]);
-const HOW_HEARD = new Set(["youtube", "tiktok", "discord", "friend", "search", "roblox", "other"]);
+const HOW_HEARD = new Set(["youtube", "tiktok", "discord", "x", "friend", "search", "roblox", "other"]);
 
 function corsHeaders() {
   return {

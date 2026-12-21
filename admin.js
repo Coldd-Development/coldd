@@ -1579,7 +1579,7 @@
   function howHeard() {
     var start = RANGE_DAYS ? rangeStart() : new Date(0);
     var LABELS = { youtube: 'YouTube', tiktok: 'TikTok', discord: 'Discord', friend: 'A friend',
-      search: 'Google / search', roblox: 'In a Roblox game', other: 'Somewhere else' };
+      search: 'Google / search', roblox: 'In a Roblox game', other: 'Somewhere else', x: 'X' };
     var map = {}, total = 0;
     CLIENT_EVENT_ROWS.forEach(function (e) {
       if (e.type !== 'how_heard' || !e.meta || !e.meta.id || new Date(e.d) < start) return;
@@ -3622,7 +3622,7 @@
     // Social to the site: what buyers answered on the thank-you page.
     var site = $('admSocSite');
     if (site) {
-      var LABELS = { youtube: 'YouTube', tiktok: 'TikTok', discord: 'Discord', friend: 'A friend', search: 'Google / search', roblox: 'In a Roblox game', other: 'Somewhere else' };
+      var LABELS = { youtube: 'YouTube', tiktok: 'TikTok', discord: 'Discord', friend: 'A friend', search: 'Google / search', roblox: 'In a Roblox game', other: 'Somewhere else', x: 'X' };
       var SOCIAL = { youtube: '#f0555a', tiktok: '#45cf8e', discord: '#5865F2' };
       var keys = Object.keys(heard).sort(function (a, b) { return heard[b] - heard[a]; }), mx = Math.max.apply(null, keys.map(function (k) { return heard[k]; }).concat([1]));
       site.innerHTML = (heardTot ? '<div class="adm-bars">' + keys.map(function (k) {

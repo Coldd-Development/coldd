@@ -8042,7 +8042,7 @@
         var note = document.createElement('p');
         note.id = 'tyGuestNote';
         note.className = 'ty-guest-note';
-        note.innerHTML = 'You checked out as a guest. This download link expires in 2 hours - <a href="/signup">create a free account</a> with your checkout email to keep access to these files for good.';
+        note.innerHTML = 'You checked out as a guest. This download link expires in 2 hours. <a href="/signup">Create a free account</a> with your checkout email to keep access to these files for good.';
         itemsEl.parentNode.insertBefore(note, itemsEl.nextSibling);
       }
 
@@ -8105,7 +8105,7 @@
               mark('fail');
               var nrcode = logOrderFail('Order row not found after ' + INITIAL_POLL_TRIES + ' tries on the success page', { phase: 'order_not_found', lastError: (data && data.error) || null });
               if (titleEl) titleEl.textContent = "Still confirming…";
-              if (subEl) subEl.innerHTML = withSupportLine("We haven't been able to find this order yet. If you completed payment, it may just be taking a moment to show up - try again in a minute, or check your dashboard.") + refLine(nrcode);
+              if (subEl) subEl.innerHTML = withSupportLine("We haven't been able to find this order yet. If you completed payment, it may just be taking a moment to show up. Try again in a minute, or check your dashboard.") + refLine(nrcode);
               if (tyRetryBtn) tyRetryBtn.hidden = false;
               return;
             }
@@ -8114,7 +8114,7 @@
               mark('ok');
               if (tyRetryBtn) tyRetryBtn.hidden = true;
               if (titleEl) titleEl.textContent = 'Thank you for your order!';
-              if (subEl) subEl.textContent = 'Payment confirmed - your files are ready below.';
+              if (subEl) subEl.textContent = 'Payment confirmed. Your files are ready below.';
               confettiBurst();
               renderItems(data.items || []);
               renderAddons(data.addons || []);
@@ -8145,7 +8145,7 @@
             if (triesLeft > 0) { setTimeout(function () { poll(triesLeft - 1); }, 1500); return; }
             mark('fail');
             var pecode = logOrderFail('Success page order lookup kept erroring through all retries', { phase: 'poll_error' });
-            if (subEl) subEl.innerHTML = withSupportLine("We couldn't check your order status right now. If you completed payment it's safe - quote the reference below and we'll finish it by hand.") + refLine(pecode);
+            if (subEl) subEl.innerHTML = withSupportLine("We couldn't check your order status right now. If you completed payment it's safe. Quote the reference below and we'll finish it by hand.") + refLine(pecode);
             if (tyRetryBtn) tyRetryBtn.hidden = false;
           });
       }
@@ -8185,8 +8185,15 @@
           var subEl2 = document.getElementById('upsellSub');
           if (subEl2) subEl2.textContent = allResell
             ? 'Resell licences for other products like the ones you just picked up.'
-            : (data.anchorPct > 0 ? 'More like what you just picked up, up to ' + data.anchorPct + '% off.' : 'More like what you just picked up, each ' + data.itemPct + '% off.');
+            : (data.anchorPct > 0 ? 'More like what you just picked up, up to ' + data.anchorPct + '% off.' : 'More like what you just picked up, for less.');
           var selected = {};
+          try {
+            var inCart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || [];
+            items.forEach(function (it) {
+              var cid = it.resell ? (it.slug + '--resell') : it.slug;
+              if (inCart.some(function (c) { return c.id === cid; })) selected[it.slug] = true;
+            });
+          } catch (e) {}
           var dealEl = document.getElementById('upsellDeal');
           var addSelBtn = document.getElementById('upsellAddAll');
           var noteEl = document.getElementById('upsellNote');
@@ -8240,7 +8247,7 @@
                   ? 'Saved for you until ' + new Date(all.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Finish checkout before then.'
                   : '<strong>Only on this page.</strong> Leave or refresh it and this offer is gone for good.') + '</span></p>' +
               '</div>' +
-              '<button class="btn btn-primary tu-deal-btn" type="button" id="upsellBuyAll">' + (claimed ? 'Go to checkout' : 'Buy all for ' + pct + '% off') + '</button>';
+              '<button class="btn btn-primary tu-deal-btn" type="button" id="upsellBuyAll">' + (claimed ? 'Go to checkout' : 'Purchase all') + '</button>';
           }
 
           function putInCart(list, token, dealFor) {
@@ -8264,10 +8271,25 @@
           }
 
           paintRows(); paintDeal();
+          function takeOutOfCart(it) {
+            var cid = it.resell ? (it.slug + '--resell') : it.slug;
+            var cart = [];
+            try { cart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || []; } catch (e) {}
+            cart = cart.filter(function (c) { return c.id !== cid; });
+            if (window.__coldRepriceCart) cart = window.__coldRepriceCart(cart);
+            try { localStorage.setItem('coldd_cart_v1', JSON.stringify(cart)); } catch (e) {}
+            try { window.dispatchEvent(new CustomEvent('coldd:cart-sync', { detail: { source: 'upsell' } })); } catch (e) {}
+          }
           grid.addEventListener('click', function (e) {
             var btn = e.target.closest('.tu-toggle'); if (!btn) return;
             var slug = btn.getAttribute('data-slug');
+            var it = items.filter(function (x) { return x.slug === slug; })[0];
+            if (!it) return;
             selected[slug] = !selected[slug];
+            if (selected[slug]) {
+              var until = Date.parse(data.tokenExpiresAt) || (Date.now() + 3 * 86400000);
+              putInCart([it], allResell ? null : data.token, allResell ? null : function (x) { return { each: x.itemPriceUsd, until: until }; });
+            } else takeOutOfCart(it);
             paintRows();
           });
           if (addSelBtn) addSelBtn.addEventListener('click', function () {
