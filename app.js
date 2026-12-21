@@ -6543,7 +6543,7 @@
       }
       function refSuffix(err) {
         var c = err && err.errCode;
-        return c ? '<span class="co-msg-ref">Reference <strong>' + esc(c) + '</strong> - quote this if you contact us.</span>' : '';
+        return c ? '<span class="co-msg-ref">Reference <strong>' + esc(c) + '</strong>: quote this if you contact us.</span>' : '';
       }
       var coCountrySel = document.getElementById('coCountry');
       var coGstActive = false;
@@ -6681,6 +6681,8 @@
         } else {
           set('coTotal', fiatCents(total + addonsU));
         }
+        var coTotEl = document.getElementById('coTotal'), offerSubEl = document.getElementById('coOfferSubtotal');
+        if (coTotEl && offerSubEl) offerSubEl.innerHTML = 'Order total <b>' + esc(coTotEl.textContent) + '</b>';
         var setupNote = document.getElementById('coSetupNote');
         if (setupNote) setupNote.hidden = !hasSetupAddon();
         var creditOn=document.getElementById('coUseCredit'),creditInput=document.getElementById('coCreditAmount');
@@ -7004,7 +7006,7 @@
             } else {
               appliedCoupon = { code: data.code, discountUsd: data.discountUsd };
               couponCartSig = couponSig();
-              if (couponMsg) { couponMsg.className = 'co-coupon-msg ok'; couponMsg.textContent = data.note ? ('Code "' + data.code + '" applied - ' + data.note) : ('Code "' + data.code + '" applied!'); }
+              if (couponMsg) { couponMsg.className = 'co-coupon-msg ok'; couponMsg.textContent = data.note ? ('Code "' + data.code + '" applied. ' + data.note) : ('Code "' + data.code + '" applied!'); }
             }
             renderTotals();
           })
@@ -7064,7 +7066,7 @@
         var btn = document.getElementById('coRobuxLinkBtn');
         if (hint) {
           hint.textContent = needsRelink
-            ? "Robux checkout needs permission to check your Roblox inventory, which your current link doesn't have. Re-link your account to grant it - you'll sign in on roblox.com and come straight back here."
+            ? "Robux checkout needs permission to check your Roblox inventory, which your current link doesn't have. Re-link your account to grant it. You'll sign in on roblox.com and come straight back here."
             : "Link your Roblox account to pay with Robux; we verify your purchase against the Roblox account you link. You'll sign in on roblox.com and come straight back here; if you're signed out of Roblox it will ask you to log in first.";
         }
         if (btn) btn.textContent = needsRelink ? 'Re-link Roblox account' : 'Continue to Roblox';
@@ -7147,7 +7149,7 @@
         if (refEl) {
           if (!success && code) {
             refEl.hidden = false;
-            refEl.innerHTML = 'Reference <strong>' + esc(code) + '</strong> - quote this if you contact support.';
+            refEl.innerHTML = 'Reference <strong>' + esc(code) + '</strong>: quote this if you contact support.';
           } else {
             refEl.hidden = true;
             refEl.innerHTML = '';
@@ -7157,7 +7159,7 @@
       function scheduleRobuxPoll() {
         if (Date.now() >= robuxPollDeadline) {
           var tcode = logRobuxFail('Robux verify timed out client-side after ' + Math.round(ROBUX_POLL_TIMEOUT_MS / 1000) + 's', { orderId: robuxOrderId, phase: 'poll_timeout' });
-          finishRobuxWait(false, "We haven't been able to confirm your purchase yet. If you did complete the Roblox purchase, your payment is safe - send us the reference below and we'll finish your order by hand. If you didn't get that far, you can try again.", tcode);
+          finishRobuxWait(false, "We haven't been able to confirm your purchase yet. If you did complete the Roblox purchase, your payment is safe. Send us the reference below and we'll finish your order by hand. If you didn't get that far, you can try again.", tcode);
           return;
         }
         robuxPollTimer = setTimeout(pollRobuxOrder, ROBUX_POLL_INTERVAL_MS);
@@ -7176,7 +7178,7 @@
             robuxOrderGamePassId = data.gamePassId;
             robuxOrderPriceRobux = data.priceRobux;
             updateRobuxModalBuyLink();
-            if (robuxModalStatusText) robuxModalStatusText.textContent = 'You already owned that gamepass - switched you to a new one.';
+            if (robuxModalStatusText) robuxModalStatusText.textContent = 'You already owned that gamepass, so we switched you to a new one.';
             if (robuxModalHint) robuxModalHint.textContent = "Buy the updated gamepass linked above, then we'll keep checking automatically.";
             scheduleRobuxPoll();
             return;
@@ -7185,7 +7187,7 @@
             stopRobuxPolling();
             var lcode = logRobuxFail('Robux order lease expired before verify', { orderId: robuxOrderId, phase: 'lease_expired' });
             robuxOrderId = null; robuxOrderItems = null; robuxOrderSignature = null; robuxOrderGamePassId = null; robuxOrderPriceRobux = null;
-            finishRobuxWait(false, data.message || "This order's payment window expired. Please start the order again - you have not been charged.", lcode);
+            finishRobuxWait(false, data.message || "This order's payment window expired. Please start the order again. You have not been charged.", lcode);
             return;
           }
           if (robuxModalStatusText) robuxModalStatusText.textContent = 'Still checking…';
@@ -7198,7 +7200,7 @@
       if (robuxModalConfirmBtn) robuxModalConfirmBtn.addEventListener('click', function () {
         showRobuxModalPane('waiting');
         if (robuxModalStatusText) robuxModalStatusText.textContent = 'Checking for your purchase…';
-        if (robuxModalHint) robuxModalHint.textContent = "This can take a minute or two - we're checking automatically, you don't need to do anything else.";
+        if (robuxModalHint) robuxModalHint.textContent = "This can take a minute or two. We're checking automatically, you don't need to do anything else.";
         robuxPollDeadline = Date.now() + ROBUX_POLL_TIMEOUT_MS;
         pollRobuxOrder();
       });
@@ -7568,13 +7570,18 @@
               if (!ineligible) heading = n === 1 ? 'Want to sell this product?' : 'Want to sell these products?';
               else heading = 'Want to sell ' + (n <= 2 ? names.join(' or ') : (names[0] + ' and ' + (n - 1) + ' more')) + '?';
               resellEl.className = 'co-offer-resell' + (allAdded ? ' added' : '');
+              var stack = resellSlugs.slice(0, 3).map(function (slug) {
+                var sp = cat.filter(function (x) { return x.id === slug; })[0];
+                return sp ? '<i style="background-image:url(\'' + window.imgUrl(sp.image) + '\')"></i>' : '';
+              }).join('');
+              resellEl.setAttribute('aria-label', heading);
               resellEl.innerHTML =
-                '<div class="cor-copy"><b>' + esc(heading) + '</b>' +
-                '<span>Add a resell licence for ' + fmtMoney(deltaTotal) + '</span></div>' +
+                '<div class="cor-copy"><span class="cor-stack">' + stack + '</span>' +
+                '<span class="cor-tx"><b>Resell licence for ' + (n > 1 ? 'all ' + n : 'this product') + '</b><span class="cor-amt">+' + fmtMoney(deltaTotal) + '</span></span></div>' +
                 '<button class="btn btn-tinted co-offer-resell-btn' + (allAdded ? ' is-added' : '') + '" type="button">' +
                 (allAdded
                   ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Added'
-                  : 'Add') + '</button>';
+                  : 'Upgrade') + '</button>';
             }
           }
 
@@ -7606,10 +7613,11 @@
             }
             return offerRow(x.id, x.image, x.title, priceHtml2, added2, x.anchor && x.deal < x.list - 0.005);
           }).join('');
-          listEl.innerHTML = rows || '<p class="co-offer-empty">You’re all set - nothing to add here.</p>';
+          listEl.innerHTML = rows || (resellEl && !resellEl.hidden ? '' : '<p class="co-offer-empty">You’re all set. Nothing to add here.</p>');
 
           if (termsWrap) termsWrap.hidden = !modalAddedResell;
-          if (subEl) subEl.textContent = 'Subtotal ' + fmtMoney(t.sub);
+          var coTotNow = document.getElementById('coTotal');
+          if (subEl) subEl.innerHTML = 'Order total <b>' + esc(coTotNow ? coTotNow.textContent : fmtMoney(t.sub)) + '</b>';
         }
         if (resellEl) resellEl.onclick = function (e) {
           if (!e.target.closest('.co-offer-resell-btn')) return;
@@ -8058,7 +8066,7 @@
         return null;
       }
       function refLine(code) {
-        return code ? ' <span class="co-msg-ref">Reference <strong>' + esc(code) + '</strong> - quote this if you contact us.</span>' : '';
+        return code ? ' <span class="co-msg-ref">Reference <strong>' + esc(code) + '</strong>: quote this if you contact us.</span>' : '';
       }
       function poll(triesLeft) {
         if (!sessionId && !robuxOrderIdParam && !cryptoOrderIdParam && !paypalOrderIdParam) {
@@ -8465,7 +8473,7 @@
               } catch (e) {}
               if (subEl) {
                 mark('fail');
-                subEl.innerHTML = withSupportLine(esc(pmsg)) + (pcode ? ' <span class="co-msg-ref">Reference <strong>' + esc(pcode) + '</strong> - quote this if you contact us.</span>' : '');
+                subEl.innerHTML = withSupportLine(esc(pmsg)) + (pcode ? ' <span class="co-msg-ref">Reference <strong>' + esc(pcode) + '</strong>: quote this if you contact us.</span>' : '');
               }
             }
           })

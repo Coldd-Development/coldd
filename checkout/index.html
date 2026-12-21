@@ -32,6 +32,89 @@
     .co-totals .co-gst { margin-top: -2px; font-size: 13px; color: var(--fg-3); }
     .co-totals .co-gst[hidden] { display: none; }
   </style>
+  <style id="co-flow">
+    .checkout-page #payCard > .co-hint, .checkout-page #coPayCryptoPanel > .co-hint, .checkout-page #coRobuxBuyBlock .co-hint, .checkout-page #coCryptoGuestBlock > .co-hint { display: none; }
+    .checkout-page .co-sum .co-tier { padding-bottom: 2px; }
+    .checkout-page .co-item-thumb { flex: 0 0 64px; width: 64px; height: 36px; border-radius: 7px; }
+    .checkout-page .co-cross-thumb { flex: 0 0 88px; width: 88px; height: 50px; border-radius: 8px; }
+    .checkout-page .co-cross-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13.5px; }
+
+    .confirm-modal.co-offer, .confirm-modal.co-methods { position: relative; }
+    .co-offer .mkt-popup-x, .co-methods .mkt-popup-x { top: 18px; right: 18px; }
+
+    .confirm-modal.co-offer { width: 520px; background: var(--bg-2); }
+    .co-offer .co-offer-title, .co-methods .co-offer-title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; padding: 24px 60px 0 26px; }
+    .co-offer .co-offer-tier { margin: 16px 26px 0; padding: 0 0 16px; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; }
+    .co-offer .co-offer-resell { margin: 0 26px; padding: 14px 0; gap: 14px; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; }
+    .co-offer .co-offer-resell.added { border-color: var(--hairline); }
+    .co-offer .co-offer-resell .cor-copy b { font-size: 13.5px; font-weight: 600; }
+    .co-offer .co-offer-list { padding: 0 26px 2px; gap: 0; }
+    .co-offer .co-offer-row { gap: 14px; padding: 14px 0; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; }
+    .co-offer .co-offer-row:last-child { border-bottom: 0; }
+    .co-offer .co-offer-row.added { border-color: var(--hairline); }
+    .co-offer .co-offer-thumb { flex: 0 0 96px; width: 96px; height: 54px; border-radius: 8px; }
+    .co-offer .co-offer-name { font-size: 13.5px; font-weight: 600; }
+    .co-offer .co-offer-price { font-size: 13.5px; font-weight: 700; color: var(--fg); margin-top: 4px; gap: 6px; }
+    .co-offer .co-offer-was { font-size: 12px; }
+    .co-offer .co-offer-off { color: var(--price); font-size: 11.5px; font-weight: 600; letter-spacing: 0; }
+    .co-offer .co-offer-add, .co-offer .co-offer-resell-btn { min-height: 32px; padding: 0 14px; font-size: 12.5px; background: transparent; color: var(--fg); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+    .co-offer .co-offer-add.is-added, .co-offer .co-offer-resell-btn.is-added { color: var(--price); box-shadow: inset 0 0 0 1px rgba(52,224,138,0.4); background: rgba(52,224,138,0.08); }
+    .co-offer .co-offer-resell:not([hidden]) ~ .co-offer-list .co-offer-empty { display: none; }
+      border-radius: var(--r-sm); background: rgba(255,255,255,0.035); box-shadow: inset 0 0 0 1px var(--hairline); }
+    .co-offer .co-offer-resell { margin: 14px 26px 0; padding: 14px 0 4px; border-top: 1px solid var(--hairline); border-bottom: 0; }
+    .co-offer .co-offer-resell .cor-copy { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .co-offer .cor-stack { position: relative; flex: 0 0 96px; width: 96px; height: 54px; }
+    .co-offer .cor-stack i { position: absolute; top: 0; width: 70px; height: 40px; border-radius: 6px; background: center / cover no-repeat var(--ink-25);
+      box-shadow: 0 0 0 2px var(--bg-2), 0 4px 10px rgba(0,0,0,0.35); }
+    .co-offer .cor-stack i:nth-child(1) { left: 0; top: 0; }
+    .co-offer .cor-stack i:nth-child(2) { left: 13px; top: 7px; }
+    .co-offer .cor-stack i:nth-child(3) { left: 26px; top: 14px; }
+    .co-offer .cor-tx { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .co-offer .cor-tx b { font-size: 13.5px; font-weight: 600; color: var(--fg); }
+    .co-offer .cor-amt { font-size: 13.5px; font-weight: 700; color: var(--fg); }
+    .co-offer .co-offer-foot { margin-top: 10px; padding: 16px 26px 20px; background: var(--ink-25); }
+    .co-offer .co-offer-subtotal { font-size: 13px; font-weight: 500; color: var(--fg-3); }
+    .co-offer .co-offer-subtotal b { margin-left: 8px; font-size: 17px; font-weight: 800; color: var(--fg); letter-spacing: -0.01em; }
+    .co-offer #coOfferCancel { background: transparent; color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+
+    .confirm-modal.co-methods { width: 600px; }
+    .co-methods .co-methods-search { margin-top: 14px; border-radius: var(--r-ctl); }
+    .co-methods .co-methods-grid { grid-template-columns: 1fr 1fr; gap: 0 22px; padding: 8px 26px 22px; align-content: start; }
+    .co-methods .co-method-tile { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 0; padding: 11px 6px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; }
+    @media (hover: hover) and (pointer: fine) { .co-methods .co-method-tile:hover { transform: none; background: rgba(255,255,255,0.035); border-color: var(--hairline); } }
+    .co-methods .co-method-badge { width: 46px; height: 30px; border-radius: 6px; }
+    .co-methods .co-method-name { font-size: 13px; font-weight: 600; color: var(--fg); }
+    .co-methods .co-method-region { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: var(--fg-3); }
+
+    .robux-overlay { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+    .robux-modal { width: 440px; min-height: 0; justify-content: flex-start; padding: 26px 26px 22px; border-radius: var(--r-sm); }
+    .robux-modal h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 16px; }
+    .robux-modal .robux-modal-total { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding: 14px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); font-size: 13px; color: var(--fg-3); }
+    .robux-modal .robux-modal-total strong { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+    .robux-modal .robux-steps { list-style: none; margin: 0; padding: 0; gap: 0; counter-reset: rs; }
+    .robux-modal .robux-steps li { counter-increment: rs; position: relative; padding: 13px 0 13px 36px; border-bottom: 1px solid var(--hairline); font-size: 13.5px; line-height: 1.5; }
+    .robux-modal .robux-steps li::before { content: counter(rs); position: absolute; left: 0; top: 12px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: var(--fg); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+    .robux-modal .robux-modal-owned-note { margin: 0 0 20px; padding-top: 12px; border-top: 0; font-size: 12px; }
+    .robux-modal .robux-modal-actions .btn { min-height: 44px; }
+    .robux-modal #robuxModalWaiting { padding: 30px 6px 8px; }
+    .robux-modal .robux-modal-status { font-size: 16px; }
+    .robux-modal .robux-modal-hint { margin: 0 0 10px; }
+    .robux-modal .robux-modal-warn { margin: 0 0 24px; padding: 0; background: none; border: 0; font-size: 12.5px; }
+    .robux-modal .robux-modal-warn strong { font-weight: 600; }
+    .robux-modal #robuxModalCancelWait { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+    .robux-modal .robux-modal-help { background: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; padding: 14px 0 0; }
+
+    @media (max-width: 520px) {
+      .co-offer .co-offer-title, .co-methods .co-offer-title { padding: 22px 56px 0 20px; }
+      .co-offer .co-offer-tier { margin: 14px 20px 0; }
+      .co-offer .co-offer-resell { margin: 0 20px; }
+      .co-offer .co-offer-list { padding: 0 20px 2px; }
+      .co-offer .co-offer-thumb { flex-basis: 72px; width: 72px; height: 41px; }
+      .co-offer .co-offer-foot { padding: 14px 20px 18px; }
+      .co-methods .co-methods-grid { grid-template-columns: 1fr; padding: 6px 20px 20px; }
+      .robux-modal { padding: 24px 20px 20px; }
+    }
+  </style>
 </head>
 <body>
   <div class="backdrop"></div>
@@ -190,7 +273,7 @@
             </div>
           </div>
           <div id="coPayRobuxPanel" class="co-pay-panel" data-method-panel="robux" hidden>
-            <div id="coRobuxResellBlock" class="co-pay-soon" hidden>Resell-licence items in your cart aren't priced in Robux and won't be included in this order - only standard-licence items below will be charged. Pay for resell items with Stripe/PayPal instead.</div>
+            <div id="coRobuxResellBlock" class="co-pay-soon" hidden>Resell-licence items in your cart aren't priced in Robux and won't be included in this order. Only standard-licence items below will be charged. Pay for resell items with Stripe/PayPal instead.</div>
             <div id="coRobuxLinkBlock" hidden>
               <p class="co-hint" id="coRobuxLinkHint">Link your Roblox account to pay with Robux; we verify your purchase against the Roblox account you link. You'll sign in on roblox.com and come straight back here; if you're signed out of Roblox it will ask you to log in first.</p>
               <button class="btn btn-ghost" id="coRobuxLinkBtn" type="button">Continue to Roblox</button>
@@ -266,8 +349,8 @@
       <button class="mkt-popup-x" type="button" id="coOfferClose" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
       <h3 class="co-offer-title" id="coOfferTitle">Build more for less</h3>
       <div class="co-offer-tier" id="coOfferTier" hidden></div>
-      <div class="co-offer-resell" id="coOfferResell" hidden></div>
       <div class="co-offer-list" id="coOfferList"></div>
+      <div class="co-offer-resell" id="coOfferResell" hidden></div>
       <label class="co-check co-offer-terms" id="coOfferTermsWrap" hidden><input id="coOfferTerms" type="checkbox" /> <span>I agree to the <a href="/resell-license" target="_blank" rel="noopener">Resell Licence Terms</a>, and that my licence may be revoked if the terms are broken.</span></label>
       <div class="co-offer-msg" id="coOfferMsg"></div>
       <div class="co-offer-foot">
@@ -284,24 +367,23 @@
     <div class="confirm-modal co-methods" role="dialog" aria-modal="true" aria-labelledby="coMethodsTitle">
       <button class="mkt-popup-x" type="button" id="coMethodsClose" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
       <h3 class="co-offer-title" id="coMethodsTitle">More payment methods</h3>
-      <p class="co-methods-sub">Pay with your preferred local method, wherever you're checking out from.</p>
       <input maxlength="120" type="text" class="co-methods-search" id="coMethodsSearch" placeholder="Search by payment method or country" aria-label="Search payment methods" autocomplete="off" />
       <div class="co-methods-grid" id="coMethodsGrid">
-        <button type="button" class="co-method-tile" data-method-type="apple_pay" data-method-country="all regions" aria-label="Apple Pay"><span class="co-method-badge" style="--z:0.9"><img src="/pay-apple_pay.png" alt="" loading="lazy" /></span><span class="co-method-name">Apple Pay</span></button>
-        <button type="button" class="co-method-tile" data-method-type="google_pay" data-method-country="all regions" aria-label="Google Pay"><span class="co-method-badge" style="--z:0.9"><img src="/pay-google_pay.png" alt="" loading="lazy" /></span><span class="co-method-name">Google Pay</span></button>
-        <button type="button" class="co-method-tile" data-method-type="link" data-method-country="all regions" aria-label="Link"><span class="co-method-badge" style="--chip:#f6f8fa"><img src="/pay-link.png" alt="" loading="lazy" /></span><span class="co-method-name">Link</span></button>
-        <button type="button" class="co-method-tile" data-method-type="klarna" data-method-country="all regions" aria-label="Klarna"><span class="co-method-badge"><img src="/pay-klarna.webp" alt="" loading="lazy" /></span><span class="co-method-name">Klarna</span></button>
-        <button type="button" class="co-method-tile" data-method-type="afterpay_clearpay" data-method-country="australia canada new zealand united kingdom united states" aria-label="Afterpay / Clearpay"><span class="co-method-badge co-method-badge-wide" style="--z:1.3;--pad:0"><img src="/pay-afterpay_clearpay.png" alt="" loading="lazy" /></span><span class="co-method-name">Afterpay</span></button>
-        <button type="button" class="co-method-tile" data-method-type="zip" data-method-country="australia united states" aria-label="Zip"><span class="co-method-badge"><img src="/pay-zip.png" alt="" loading="lazy" /></span><span class="co-method-name">Zip</span></button>
-        <button type="button" class="co-method-tile" data-method-type="mb_way" data-method-country="portugal" aria-label="MB WAY"><span class="co-method-badge" style="--z:0.86"><img src="/pay-mb_way.png" alt="" loading="lazy" /></span><span class="co-method-name">MB WAY</span></button>
-        <button type="button" class="co-method-tile" data-method-type="satispay" data-method-country="italy" aria-label="Satispay"><span class="co-method-badge" style="--z:0.9;--chip:#ff3d00"><img src="/pay-satispay.png" alt="" loading="lazy" /></span><span class="co-method-name">Satispay</span></button>
-        <button type="button" class="co-method-tile" data-method-type="bancontact" data-method-country="belgium" aria-label="Bancontact"><span class="co-method-badge" style="--z:0.92"><img src="/pay-bancontact.png" alt="" loading="lazy" /></span><span class="co-method-name">Bancontact</span></button>
-        <button type="button" class="co-method-tile" data-method-type="blik" data-method-country="poland" aria-label="BLIK"><span class="co-method-badge"><img src="/pay-blik.webp" alt="" loading="lazy" /></span><span class="co-method-name">BLIK</span></button>
-        <button type="button" class="co-method-tile" data-method-type="eps" data-method-country="austria" aria-label="EPS"><span class="co-method-badge"><img src="/pay-eps.png" alt="" loading="lazy" /></span><span class="co-method-name">EPS</span></button>
-        <button type="button" class="co-method-tile" data-method-type="p24" data-method-country="poland" aria-label="Przelewy24"><span class="co-method-badge co-method-badge-wide" style="--pad:7px 5px"><img src="/pay-p24.png" alt="" loading="lazy" /></span><span class="co-method-name">Przelewy24</span></button>
-        <button type="button" class="co-method-tile" data-method-type="bizum" data-method-country="spain" aria-label="Bizum"><span class="co-method-badge" style="--z:1.15"><img src="/pay-bizum.png" alt="" loading="lazy" /></span><span class="co-method-name">Bizum</span></button>
-        <button type="button" class="co-method-tile" data-method-type="pay_by_bank" data-method-country="finland united kingdom" aria-label="Pay by Bank"><span class="co-method-badge co-method-badge-icon"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M200-280v-280h80v280h-80Zm240 0v-280h80v280h-80ZM80-120v-80h800v80H80Zm600-160v-280h80v280h-80ZM80-640v-80l400-200 400 200v80H80Zm178-80h444-444Zm0 0h444L480-830 258-720Z"/></svg></span><span class="co-method-name">Pay by Bank</span></button>
-        <button type="button" class="co-method-tile" data-method-type="pix" data-method-country="brazil" aria-label="Pix"><span class="co-method-badge" style="--z:1.15"><img src="/pay-pix.png" alt="" loading="lazy" /></span><span class="co-method-name">Pix</span></button>
+        <button type="button" class="co-method-tile" data-method-type="apple_pay" data-method-country="all regions" aria-label="Apple Pay"><span class="co-method-badge" style="--z:0.9"><img src="/pay-apple_pay.png" alt="" loading="lazy" /></span><span class="co-method-name">Apple Pay<span class="co-method-region">All regions</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="google_pay" data-method-country="all regions" aria-label="Google Pay"><span class="co-method-badge" style="--z:0.9"><img src="/pay-google_pay.png" alt="" loading="lazy" /></span><span class="co-method-name">Google Pay<span class="co-method-region">All regions</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="link" data-method-country="all regions" aria-label="Link"><span class="co-method-badge" style="--chip:#f6f8fa"><img src="/pay-link.png" alt="" loading="lazy" /></span><span class="co-method-name">Link<span class="co-method-region">All regions</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="klarna" data-method-country="all regions" aria-label="Klarna"><span class="co-method-badge"><img src="/pay-klarna.webp" alt="" loading="lazy" /></span><span class="co-method-name">Klarna<span class="co-method-region">All regions</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="afterpay_clearpay" data-method-country="australia canada new zealand united kingdom united states" aria-label="Afterpay / Clearpay"><span class="co-method-badge co-method-badge-wide" style="--z:1.3;--pad:0"><img src="/pay-afterpay_clearpay.png" alt="" loading="lazy" /></span><span class="co-method-name">Afterpay<span class="co-method-region">Australia, Canada +3</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="zip" data-method-country="australia united states" aria-label="Zip"><span class="co-method-badge"><img src="/pay-zip.png" alt="" loading="lazy" /></span><span class="co-method-name">Zip<span class="co-method-region">Australia and United States</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="mb_way" data-method-country="portugal" aria-label="MB WAY"><span class="co-method-badge" style="--z:0.86"><img src="/pay-mb_way.png" alt="" loading="lazy" /></span><span class="co-method-name">MB WAY<span class="co-method-region">Portugal</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="satispay" data-method-country="italy" aria-label="Satispay"><span class="co-method-badge" style="--z:0.9;--chip:#ff3d00"><img src="/pay-satispay.png" alt="" loading="lazy" /></span><span class="co-method-name">Satispay<span class="co-method-region">Italy</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="bancontact" data-method-country="belgium" aria-label="Bancontact"><span class="co-method-badge" style="--z:0.92"><img src="/pay-bancontact.png" alt="" loading="lazy" /></span><span class="co-method-name">Bancontact<span class="co-method-region">Belgium</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="blik" data-method-country="poland" aria-label="BLIK"><span class="co-method-badge"><img src="/pay-blik.webp" alt="" loading="lazy" /></span><span class="co-method-name">BLIK<span class="co-method-region">Poland</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="eps" data-method-country="austria" aria-label="EPS"><span class="co-method-badge"><img src="/pay-eps.png" alt="" loading="lazy" /></span><span class="co-method-name">EPS<span class="co-method-region">Austria</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="p24" data-method-country="poland" aria-label="Przelewy24"><span class="co-method-badge co-method-badge-wide" style="--pad:7px 5px"><img src="/pay-p24.png" alt="" loading="lazy" /></span><span class="co-method-name">Przelewy24<span class="co-method-region">Poland</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="bizum" data-method-country="spain" aria-label="Bizum"><span class="co-method-badge" style="--z:1.15"><img src="/pay-bizum.png" alt="" loading="lazy" /></span><span class="co-method-name">Bizum<span class="co-method-region">Spain</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="pay_by_bank" data-method-country="finland united kingdom" aria-label="Pay by Bank"><span class="co-method-badge co-method-badge-icon"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M200-280v-280h80v280h-80Zm240 0v-280h80v280h-80ZM80-120v-80h800v80H80Zm600-160v-280h80v280h-80ZM80-640v-80l400-200 400 200v80H80Zm178-80h444-444Zm0 0h444L480-830 258-720Z"/></svg></span><span class="co-method-name">Pay by Bank<span class="co-method-region">Finland and United Kingdom</span></span></button>
+        <button type="button" class="co-method-tile" data-method-type="pix" data-method-country="brazil" aria-label="Pix"><span class="co-method-badge" style="--z:1.15"><img src="/pay-pix.png" alt="" loading="lazy" /></span><span class="co-method-name">Pix<span class="co-method-region">Brazil</span></span></button>
       </div>
       <p class="co-methods-empty" id="coMethodsEmpty" hidden>No payment methods match your search.</p>
     </div>
@@ -317,7 +399,7 @@
         <h2 id="robuxModalTitle">Pay with Robux</h2>
         <p class="robux-modal-total">Gamepass total <strong id="robuxModalTotal"> - </strong></p>
         <ol class="robux-steps">
-          <li><strong>Buy on Roblox</strong> opens the gamepass in a new tab - buy it for the exact total.</li>
+          <li><strong>Buy on Roblox</strong> opens the gamepass in a new tab. Buy it for the exact total.</li>
           <li>Come back and click <strong>I've bought it</strong>. We confirm automatically.</li>
         </ol>
         <p class="robux-modal-owned-note" id="robuxModalOwnedNote">Already own it? Delete it from your Roblox inventory first.</p>
@@ -330,7 +412,7 @@
       <div id="robuxModalWaiting" hidden>
         <div class="robux-modal-spin"><span class="cb-spin"></span></div>
         <p class="robux-modal-status" id="robuxModalStatusText">Checking for your purchase…</p>
-        <p class="robux-modal-hint" id="robuxModalHint">This can take a minute or two - no need to do anything.</p>
+        <p class="robux-modal-hint" id="robuxModalHint">This can take a minute or two. No need to do anything.</p>
         <p class="robux-modal-warn"><strong>Keep this page open or your order could fail.</strong></p>
         <button class="btn btn-ghost" id="robuxModalCancelWait" type="button">Cancel and go back</button>
       </div>
@@ -339,7 +421,7 @@
         <p class="robux-modal-msg" id="robuxModalDoneMsg"></p>
         <p class="robux-modal-ref" id="robuxModalRef" hidden></p>
         <div class="robux-modal-help">
-          <p class="robux-modal-help-contact">Already paid? Your Robux is safe - send us the reference in <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a> or via <a href="/contact">contact</a> and we'll finish your order.</p>
+          <p class="robux-modal-help-contact">Already paid? Your Robux is safe. Send us the reference in <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a> or via <a href="/contact">contact</a> and we'll finish your order.</p>
         </div>
         <button class="btn btn-primary" id="robuxModalRetryBtn" type="button">Try again</button>
       </div>
