@@ -5,10 +5,14 @@
 //   pass_off_sale - { universeId, gamePassId }: takes a pool pass off sale (never puts one on)
 //   rename - { name, description }: sets them through develop.roblox.com, signed in as
 //            ROBLOX_CREATOR_COOKIE (the account that owns the group)
+//   shirt_price - { price }: sets the shirt's Robux price (the checkout's call), then waits
+//            until the public catalog shows it
+//   sweep  - (pg_cron, every 30 s while a hold runs or the price is off) ends holds that ran
+//            out or whose order is no longer pending, and sets the price the shirt should have
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronCall } from "../_shared/cron.ts";
 import { getGamepass, robloxFetch, robloxSession, updateGamepass } from "../_shared/roblox.ts";
-
-const SHIRT_ASSET_ID = "139180297115581";
+import { SHIRT_ASSET_ID, setShirtPrice, syncShirtPrice, waitForShirtPrice } from "../_shared/roblox_shirt.ts";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -96,6 +100,23 @@ Deno.serve(async (req) => {
     }
     const after = await getGamepass(universeId, gamePassId);
     return json({ ok: after ? !after.isForSale : false, before: { isForSale: before.isForSale, price: before.priceInformation?.defaultPriceInRobux ?? null }, result, after: after ? { isForSale: after.isForSale } : null });
+  }
+
+  if (action === "sweep") {
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const r = await syncShirtPrice(admin);
+    return json(r, r.ok ? 200 : 502);
+  }
+
+  if (action === "shirt_price") {
+    const price = Math.round(Number(body.price));
+    if (!(price >= 5 && price <= 100000)) return json({ error: "bad price" }, 400);
+    const before = await info();
+    const t0 = Date.now();
+    const set = await setShirtPrice(price);
+    const ms = Date.now() - t0;
+    const seen = set.ok ? await waitForShirtPrice(price, 30000) : null;
+    return json({ ok: set.ok, status: set.status, roblox: set.body, ms, before, seen }, set.ok ? 200 : 502);
   }
 
   if (action === "rename") {

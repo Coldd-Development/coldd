@@ -26,11 +26,21 @@
 // for the admin override in the Orders panel. roblox_verification_method says
 // which proof confirmed each order.
 //
-// Body: { orderId }
+// Pay with a shirt (robux-shirt): an order that ever held the group shirt is
+// also paid by a sale of the shirt in the group ledger (live, then the stored
+// copy) by the order's linked Roblox account, after its first hold, for at
+// least the order total, whose ledger key no other order has taken
+// (orders.roblox_sale_ref is unique). A purchase after the hold ended still
+// counts. A matching purchase by another account during the hold is reported
+// back (SHIRT_WRONG_ACCOUNT), never counted.
+//
+// Body: { orderId }, or { action: "shirt_hold" | "shirt_release", orderId } (_shared/shirt_hold.ts)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { findOwnedGamePasses, findPoolSale, getValidRobloxToken } from "../_shared/roblox.ts";
 import { getLeasedPass, releasePass } from "../_shared/roblox_pool.ts";
+import { findShirtSale, findStoredShirtSale, syncShirtPrice, type ShirtSale } from "../_shared/roblox_shirt.ts";
+import { shirtAction } from "../_shared/shirt_hold.ts";
 import { sendOrderReceipt } from "../_shared/email.ts";
 import { resolveGiftReceipt } from "../_shared/gift.ts";
 import { recordMarketingOptIn } from "../_shared/marketing.ts";
@@ -52,6 +62,18 @@ function json(body: unknown, status = 200) {
   });
 }
 
+// A shirt purchase that matched everything but the account. Never payment.
+async function shirtWrongAccount(other: ShirtSale) {
+  let name = other.buyerName;
+  if (!name && other.buyerId) {
+    try {
+      const r = await fetch(`https://users.roblox.com/v1/users/${other.buyerId}`, { signal: AbortSignal.timeout(5000) });
+      if (r.ok) name = String((await r.json()).name || "") || null; else await r.body?.cancel();
+    } catch { /* name stays unknown */ }
+  }
+  return json({ ok: true, verified: false, status: "pending", code: "SHIRT_WRONG_ACCOUNT", otherName: name });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
 
@@ -69,7 +91,13 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    const orderId = String((await req.json().catch(() => ({}))).orderId || "");
+    const reqBody = await req.json().catch(() => ({}));
+    const action = String(reqBody.action || "");
+    if (action === "shirt_hold" || action === "shirt_release") {
+      const r = await shirtAction(admin, userData.user.id, action, reqBody);
+      return json(r.body, r.status);
+    }
+    const orderId = String(reqBody.orderId || "");
     if (!orderId) return json({ ok: false, error: "Missing orderId." }, 400);
 
     const { data: order, error: orderErr } = await admin
@@ -94,7 +122,9 @@ Deno.serve(async (req: Request) => {
     // restarted - re-pricing a pass mid-flight is exactly what the lease exists
     // to prevent.
     const pass = await getLeasedPass(admin, orderId);
-    if (!pass) {
+    const { data: shirtHold } = await admin.from("roblox_shirt_holds")
+      .select("buyer_roblox_id, price_robux, held_at, expires_at").eq("order_id", orderId).maybeSingle();
+    if (!pass && !shirtHold) {
       return json({
         ok: true,
         verified: false,
@@ -109,6 +139,60 @@ Deno.serve(async (req: Request) => {
     if (!buyerId) {
       return json({ ok: false, error: "Link your Roblox account first.", code: "NOT_LINKED" }, 400);
     }
+
+    // Marks the order paid once (the conditional update is the race guard),
+    // hands back the pass and the shirt, and sends the receipt.
+    const markPaid = async (method: string, saleRef: string | null) => {
+      const patch: Record<string, unknown> = { status: "paid", paid_at: new Date().toISOString(), roblox_verification_method: method };
+      if (saleRef) { patch.roblox_sale_ref = saleRef; patch.roblox_pay_method = "shirt"; }
+      const { data: won, error: upErr } = await admin.from("orders").update(patch)
+        .eq("id", orderId).eq("status", "pending").select("id").maybeSingle();
+      if (upErr) {
+        if ((upErr as { code?: string }).code === "23505") return "taken" as const;
+        throw upErr;
+      }
+      if (pass) await releasePass(admin, orderId, String(pass.universe_id), String(pass.gamepass_id));
+      if (shirtHold) {
+        const released = await admin.rpc("shirt_hold_release", { p_order: orderId });
+        if (released.data) await syncShirtPrice(admin).catch(() => null);
+      }
+      if (won) {
+        const giftEmail = await resolveGiftReceipt(admin, { id: orderId, user_id: order.user_id, purchased_by_user_id: order.purchased_by_user_id });
+        const receipt = await sendOrderReceipt(admin, orderId, giftEmail);
+        if (!receipt.ok) console.error("[verify-robux-order] receipt email failed:", receipt.error);
+        if (order.marketing_opt_in) await recordMarketingOptIn(admin, giftEmail, order.user_id);
+      }
+      return "paid" as const;
+    };
+
+    let shirtOther: ShirtSale | null = null;
+    let shirtLedgerDown = false;
+    if (shirtHold) {
+      const shirtBuyer = String(order.roblox_buyer_id || shirtHold.buyer_roblox_id);
+      const shirtPrice = Number(shirtHold.price_robux);
+      const look = await findShirtSale(admin, shirtBuyer, shirtPrice, String(shirtHold.held_at), String(shirtHold.expires_at), orderId);
+      let shirtSale = look.ok ? look.mine : null;
+      let shirtMethod = "shirt_sale";
+      if (!shirtSale) {
+        const stored = await findStoredShirtSale(admin, shirtBuyer, shirtPrice, String(shirtHold.held_at), orderId);
+        if (stored) { shirtSale = stored; shirtMethod = "shirt_sale_stored"; }
+      }
+      if (shirtSale) {
+        const r = await markPaid(shirtMethod, shirtSale.ref);
+        if (r === "paid") return json({ ok: true, verified: true, status: "paid" });
+      }
+      shirtLedgerDown = !look.ok;
+      shirtOther = look.ok ? look.other : null;
+      if (!pass) {
+        if (shirtOther) return shirtWrongAccount(shirtOther);
+        if (shirtLedgerDown) {
+          console.error("[verify-robux-order] shirt: sale ledger unavailable", orderId);
+          return json({ ok: false, code: "VERIFY_UNAVAILABLE", error: "We can't confirm Robux payments right now. Contact support and we'll complete your order manually - your payment is safe." }, 503);
+        }
+        return json({ ok: true, verified: false, status: "pending", message: "We haven't seen your shirt purchase yet. Roblox can take a few minutes to report it - try again shortly." });
+      }
+    }
+    if (!pass) return json({ ok: true, verified: false, status: "pending", code: "LEASE_EXPIRED", message: "This order's payment window expired. Please start the order again - you have not been charged." });
 
     // Prefer the price actually set on Roblox for this lease over the order
     // total. If those ever disagree, the buyer could only have paid the former.
@@ -170,6 +254,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (method === "pool_sale" && !sale.found) {
+      if (shirtOther) return shirtWrongAccount(shirtOther);
       // Not bought yet (or no proof yet): the page keeps checking. Ownership on
       // its own is never trusted here: Roblox's inventory API reports passes an
       // account manages (group owner/admins) as owned, and pool passes are
@@ -183,38 +268,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Conditional update doubles as the guard against two verify calls racing.
-    // .select() lets us tell whether THIS call is the one that actually won
-    // the race, same idempotency pattern as the other payment paths - without
-    // it, two racing verify calls could both fall through and double-send.
-    const { data: updated } = await admin
-      .from("orders")
-      .update({
-        status: "paid",
-        paid_at: new Date().toISOString(),
-        roblox_verification_method: method,
-      })
-      .eq("id", orderId)
-      .eq("status", "pending")
-      .select("id")
-      .maybeSingle();
-
-    // Hand the pass back and take it off sale, so nobody can pay this order's
-    // price in the gap before it is re-leased and re-priced.
-    await releasePass(admin, orderId, String(pass.universe_id), String(pass.gamepass_id));
-
-    // Robux checkout requires a linked (signed-in) Roblox account, so this
-    // always has a user_id - no guest path to worry about here. For a gift
-    // order, order.user_id is the recipient, not the buyer who actually
-    // paid on Roblox's side - resolveGiftReceipt redirects the receipt to
-    // the buyer's account email and notifies the recipient separately.
-    if (updated) {
-      const giftEmail = await resolveGiftReceipt(admin, { id: orderId, user_id: order.user_id, purchased_by_user_id: order.purchased_by_user_id });
-      const receipt = await sendOrderReceipt(admin, orderId, giftEmail);
-      if (!receipt.ok) console.error("[verify-robux-order] receipt email failed:", receipt.error);
-      if (order.marketing_opt_in) await recordMarketingOptIn(admin, giftEmail, order.user_id);
-    }
-
+    await markPaid(method, null);
     return json({ ok: true, verified: true, status: "paid" });
   } catch (err) {
     console.error("[verify-robux-order] error:", err);

@@ -589,7 +589,7 @@ export function robloxFallbackConfigured(): boolean {
 
 // GET with the first group session Roblox accepts. When every one is
 // rejected the last 401/403 comes back, so callers can still tell that apart.
-async function groupGet(url: string): Promise<Response | null> {
+export async function groupGet(url: string): Promise<Response | null> {
   let last: Response | null = null;
   for (const s of await groupSessions()) {
     last = await robloxFetch(s, url);
