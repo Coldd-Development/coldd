@@ -281,7 +281,7 @@ Deno.serve(async (req: Request) => {
     );
     if (!leased.ok) {
       await admin.from("orders").update({ status: "canceled" }).eq("id", order.id);
-      return json({ ok: false, error: leased.error, code: leased.code }, 503);
+      return json({ ok: false, error: leased.error, code: leased.code }, leased.code === "OWNS_ALL_PASSES" ? 409 : 503);
     }
 
     await admin.from("orders")

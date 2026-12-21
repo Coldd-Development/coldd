@@ -183,6 +183,35 @@ export async function leasePassForOrder(
   const owned = await passesAlreadyOwnedBy(admin, buyerRobloxId);
   const tainted: string[] = [];
 
+  // One inventory call for the whole pool before leasing (2026-12-21): the owner's
+  // account (frchrono, rank 255 in the coldd group) shows as owning all 13 pool
+  // passes, so the one-pass-at-a-time check below used up its 4 tries and the
+  // buyer saw "Robux checkout is busy". Passes the buyer shows as owning are
+  // skipped for this lease only (nothing is stored: managed passes show as owned
+  // too). An account that owns every pass can never buy one, so it gets told
+  // so instead of the pool growing a pass it would also own.
+  if (buyerAccessToken) {
+    const { data: poolRows } = await admin.from("roblox_pool_passes").select("gamepass_id").eq("active", true);
+    const poolIds: string[] = (poolRows ?? []).map((r: { gamepass_id: string | number }) => String(r.gamepass_id));
+    const unknown = poolIds.filter((id) => !owned.includes(id));
+    let seen: Set<string> | null = null;
+    if (unknown.length) {
+      try { seen = await findOwnedGamePasses(buyerAccessToken, buyerRobloxId, unknown); } catch (_e) { seen = null; }
+    }
+    if (seen) {
+      const seenNow = seen;
+      if (unknown.length >= 3 && unknown.every((id) => seenNow.has(id))) {
+        console.warn(`[roblox_pool] buyer ${buyerRobloxId} shows as owning every pool pass (group staff account)`);
+        return {
+          ok: false,
+          code: "OWNS_ALL_PASSES",
+          error: "Your linked Roblox account helps run the coldd group, so Roblox won't sell it our gamepasses. Link a different Roblox account to pay with Robux.",
+        };
+      }
+      for (const id of seenNow) tainted.push(id);
+    }
+  }
+
   for (let attempt = 0; attempt < 4; attempt++) {
     let row = await tryLease(admin, orderId, [...owned, ...tainted]);
     if (!row) {
