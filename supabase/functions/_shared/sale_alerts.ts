@@ -84,12 +84,13 @@ function isQuiet(st: Obj): boolean {
 }
 
 // One push to one phone. Returns null when Bark accepted it, else the error.
-export async function pushTo(dev: Obj, fields: { title: string; body: string; pushId: string; silent: boolean }, st: Obj): Promise<string | null> {
+// group/sound override the sale defaults (payment problem alerts use their own).
+export async function pushTo(dev: Obj, fields: { title: string; body: string; pushId: string; silent: boolean; group?: string; sound?: string }, st: Obj): Promise<string | null> {
   const level = fields.silent ? "passive" : (st?.level || "timeSensitive");
-  const inner: Obj = { title: fields.title, body: fields.body, group: "Sales", icon: st?.icon_url || ICON_URL, url: OPEN_URL, level, isArchive: "1" };
+  const inner: Obj = { title: fields.title, body: fields.body, group: fields.group || "Sales", icon: st?.icon_url || ICON_URL, url: OPEN_URL, level, isArchive: "1" };
   if (!fields.silent) {
-    inner.sound = st?.sound || "paymentsuccess";
-    if (st?.sound_url) inner.soundUrl = st.sound_url;
+    inner.sound = fields.sound || st?.sound || "paymentsuccess";
+    if (!fields.sound && st?.sound_url) inner.soundUrl = st.sound_url;
   }
   const iv = randomIv();
   const outer: Obj = { ciphertext: await encrypt(JSON.stringify(inner), dev.enc_key, iv), iv, id: fields.pushId, level };
@@ -107,7 +108,21 @@ export async function pushTo(dev: Obj, fields: { title: string; body: string; pu
   }
 }
 
+// "{buyer}" in a payment problem alert becomes the Roblox account's @name (public API).
+async function robloxName(id: unknown): Promise<string> {
+  const n = Number(id);
+  if (!(n > 0)) return "A buyer";
+  try {
+    const r = await fetch("https://users.roblox.com/v1/users/" + n, { signal: AbortSignal.timeout(4000) });
+    const j = await r.json();
+    if (j?.name) return "@" + j.name;
+  } catch { /* falls back to the id */ }
+  return "Roblox user " + n;
+}
+
 // Sends every due alert. Safe to call from several places at once (alerts are claimed).
+// source "problem" rows (robux_payment_problems_scan: a buyer's Robux that paid no order)
+// carry their own alert_title/alert_body and skip the sale-only filters (platforms, minimum).
 // deno-lint-ignore no-explicit-any
 export async function flushSaleAlerts(admin: any): Promise<{ sent: number; skipped: number; failed: number }> {
   const out = { sent: 0, skipped: 0, failed: 0 };
@@ -122,18 +137,22 @@ export async function flushSaleAlerts(admin: any): Promise<{ sent: number; skipp
   const now = () => new Date().toISOString();
   for (const a of due as Obj[]) {
     let skip: string | null = null;
+    const problem = a.source === "problem";
     if (!st?.enabled) skip = "Phone alerts are off";
-    else if (st.platforms && st.platforms[a.source] === false) skip = `${PLATFORM_LABEL[a.source] || a.source} alerts are off`;
-    else if (Number(st.min_usd) > 0 && Number(a.amount) * (TO_USD[a.currency] ?? 1) < Number(st.min_usd)) skip = "Under the minimum amount";
+    else if (!problem && st.platforms && st.platforms[a.source] === false) skip = `${PLATFORM_LABEL[a.source] || a.source} alerts are off`;
+    else if (!problem && Number(st.min_usd) > 0 && Number(a.amount) * (TO_USD[a.currency] ?? 1) < Number(st.min_usd)) skip = "Under the minimum amount";
     else if (!devs?.length) skip = "No phone added";
     if (skip) {
       await admin.from("sale_alerts").update({ sent_at: now(), claimed_at: null, error: skip }).eq("id", a.id);
       out.skipped++;
       continue;
     }
-    const text = alertText({ source: a.source, product: a.product, more: a.more, ...inAud(Number(a.amount), a.currency, rates) });
+    const text = problem
+      ? { title: String(a.alert_title || "Payment problem"), body: String(a.alert_body || "").replace("{buyer}", await robloxName(a.roblox_user_id)) }
+      : alertText({ source: a.source, product: a.product, more: a.more, ...inAud(Number(a.amount), a.currency, rates) });
+    const extra = problem ? { group: "Payment problems", sound: "alarm" } : {};
     const results = await Promise.all((devs as Obj[]).map(async (d) => {
-      const err = await pushTo(d, { ...text, pushId: a.push_id, silent: a.quiet || quietHours }, st);
+      const err = await pushTo(d, { ...text, ...extra, pushId: a.push_id, silent: a.quiet || quietHours }, st);
       await admin.from("sale_alert_devices").update(err ? { last_error: err } : { last_sent_at: now(), last_error: null }).eq("id", d.id);
       return err;
     }));
