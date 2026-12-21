@@ -2,6 +2,7 @@
 // Called only with the cron secret (x-cron-secret, from pg_net), never from a browser.
 // Actions:
 //   info   - the shirt's current name, description, price and sale state (public data)
+//   pass_off_sale - { universeId, gamePassId }: takes a pool pass off sale (never puts one on)
 //   rename - { name, description }: sets them through develop.roblox.com, signed in as
 //            ROBLOX_CREATOR_COOKIE (the account that owns the group)
 import { isCronCall } from "../_shared/cron.ts";
@@ -81,6 +82,20 @@ Deno.serve(async (req) => {
     }
     const after = touched ? await getGamepass(universeId, gamePassId) : null;
     return json({ ok: !!before, before, touched, after });
+  }
+
+  if (action === "pass_off_sale") {
+    const universeId = String(body.universeId || ""), gamePassId = String(body.gamePassId || "");
+    if (!/^\d+$/.test(universeId) || !/^\d+$/.test(gamePassId)) return json({ error: "bad ids" }, 400);
+    const before = await getGamepass(universeId, gamePassId);
+    if (!before) return json({ ok: false, error: "pass not readable" }, 502);
+    let result: unknown = "already off sale";
+    if (before.isForSale) {
+      try { await updateGamepass(universeId, gamePassId, { isForSale: false }); result = "ok"; }
+      catch (e) { result = e instanceof Error ? e.message : String(e); }
+    }
+    const after = await getGamepass(universeId, gamePassId);
+    return json({ ok: after ? !after.isForSale : false, before: { isForSale: before.isForSale, price: before.priceInformation?.defaultPriceInRobux ?? null }, result, after: after ? { isForSale: after.isForSale } : null });
   }
 
   if (action === "rename") {
