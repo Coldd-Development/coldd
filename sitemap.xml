@@ -319,12 +319,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/scpf-court-room</loc>
-    <lastmod>2026-11-03</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/holland-bakery</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
@@ -507,6 +501,12 @@
   <url>
     <loc>https://coldd.dev/product/bojangles-restaurant</loc>
     <lastmod>2026-11-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/tokoslovakia-island</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -806,12 +806,6 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/house-of-lords-coronation-robes</loc>
-    <lastmod>2026-10-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/us-army-ocp-gear-pack</loc>
     <lastmod>2026-10-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -1225,6 +1219,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/merville-barracks-training-facility</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/medieval-palisade-wood-pack</loc>
     <lastmod>2026-10-23</lastmod>
     <changefreq>weekly</changefreq>
@@ -1477,6 +1477,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/bastia-corsica</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/low-poly-japanese-town-asset-pack</loc>
     <lastmod>2026-10-26</lastmod>
     <changefreq>weekly</changefreq>
@@ -1533,6 +1539,12 @@
   <url>
     <loc>https://coldd.dev/product/scripted-economy-airline-seats</loc>
     <lastmod>2026-10-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/london-irish-rifles-army-center</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -1671,6 +1683,12 @@
   <url>
     <loc>https://coldd.dev/product/purple-cosmos-aura-vfx</loc>
     <lastmod>2026-10-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/sudan-wilderness</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -1915,6 +1933,18 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/kensington-palace-london</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/scripted-now-zad-district</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/scpf-area-003-main-menu</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
@@ -1929,6 +1959,12 @@
   <url>
     <loc>https://coldd.dev/product/50-scp-morph-pack</loc>
     <lastmod>2026-10-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/pbr-medieval-village</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2017,12 +2053,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/kensington-palace-london</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/fire-department-station-18</loc>
     <lastmod>2026-11-14</lastmod>
     <changefreq>weekly</changefreq>
@@ -2065,6 +2095,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/greystoke-castle-united-kingdom</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/military-gear-room</loc>
     <lastmod>2026-11-14</lastmod>
     <changefreq>weekly</changefreq>
@@ -2095,12 +2131,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/bastia-corsica</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/stud-beach-island</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
@@ -2115,6 +2145,12 @@
   <url>
     <loc>https://coldd.dev/product/anime-store-ui</loc>
     <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/sinai-egypt</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2175,6 +2211,12 @@
   <url>
     <loc>https://coldd.dev/product/ragunan-elementary-school-indonesia</loc>
     <lastmod>2026-11-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/coastal-training-range</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2275,12 +2317,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/pbr-medieval-village</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/r6-parkour-animation-pack</loc>
     <lastmod>2026-11-07</lastmod>
     <changefreq>weekly</changefreq>
@@ -2317,12 +2353,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/london-irish-rifles-army-center</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/stud-pickaxe-pack</loc>
     <lastmod>2026-11-14</lastmod>
     <changefreq>weekly</changefreq>
@@ -2331,6 +2361,18 @@
   <url>
     <loc>https://coldd.dev/product/indonesian-roadside-food-stall</loc>
     <lastmod>2026-11-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/konbu-island-cafe</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/lowpoly-cafe-map</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2443,12 +2485,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/tokoslovakia-island</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/anime-notification-ui</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
@@ -2457,12 +2493,6 @@
   <url>
     <loc>https://coldd.dev/product/anime-simulator-hud-ui</loc>
     <lastmod>2026-12-03</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/greystoke-castle-united-kingdom</loc>
-    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2493,6 +2523,12 @@
   <url>
     <loc>https://coldd.dev/product/roman-fort</loc>
     <lastmod>2026-11-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/luxury-greek-restaurant</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2587,12 +2623,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/sinai-egypt</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/commercial-building</loc>
     <lastmod>2026-11-14</lastmod>
     <changefreq>weekly</changefreq>
@@ -2631,6 +2661,12 @@
   <url>
     <loc>https://coldd.dev/product/overhead-rank-gui</loc>
     <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/mojave-wastelands</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2701,6 +2737,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/polar-bunker-training-facility</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/trapezoid-store</loc>
     <lastmod>2026-11-14</lastmod>
     <changefreq>weekly</changefreq>
@@ -2761,8 +2803,20 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/radonciji-yugoslav-war</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/overhead-gui-v4</loc>
     <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/stud-style-plot-spawn</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2785,14 +2839,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/stud-style-plot-spawn</loc>
+    <loc>https://coldd.dev/product/uige-province-angola</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/uige-province-angola</loc>
-    <lastmod>2026-12-16</lastmod>
+    <loc>https://coldd.dev/product/us-army-ocp-gear-pack</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2829,6 +2883,12 @@
   <url>
     <loc>https://coldd.dev/product/indonesian-mansion-2</loc>
     <lastmod>2026-11-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/scpf-court-room</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3002,7 +3062,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/afghanistan-helmand</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3075,12 +3135,6 @@
   <url>
     <loc>https://coldd.dev/product/amankilla-resort</loc>
     <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/overhead-gui-v5</loc>
-    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3325,14 +3379,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/garden-homestore</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/scripted-arstotzka</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/scripted-arstotzka</loc>
-    <lastmod>2026-12-16</lastmod>
+    <loc>https://coldd.dev/product/garden-homestore</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3392,7 +3446,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/acf-ares</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3452,7 +3506,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/scpf-bunker-facility</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3463,20 +3517,8 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/mojave-wastelands</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/luxury-greek-restaurant</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/low-poly-fps-lobby</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3487,20 +3529,20 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/penthouse-runway-homestore</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/low-poly-city-waterfront-map</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://coldd.dev/product/merida-international-airport</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/low-poly-city-waterfront-map</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/penthouse-runway-homestore</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3559,25 +3601,19 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/futuristic-sci-fi-lobby</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/valkyrie-cadet-academy</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/futuristic-sci-fi-lobby</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/scripted-sith-temple-on-mustafar</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/sudan-wilderness</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -3596,12 +3632,6 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/camp-bastion-helmand-afghanistan</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/merville-barracks-training-facility</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -3637,32 +3667,20 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/scripted-now-zad-district</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/luxury-modern-house</loc>
     <lastmod>2026-11-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://coldd.dev/product/eastern-front-ww2</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://coldd.dev/product/stud-volcano-island</loc>
     <lastmod>2026-12-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/eastern-front-ww2</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/radonciji-yugoslav-war</loc>
-    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3679,14 +3697,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/turkish-armed-forces-base</loc>
-    <lastmod>2026-12-16</lastmod>
+    <loc>https://coldd.dev/product/stud-style-tycoon-template-map</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/stud-style-tycoon-template-map</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/turkish-armed-forces-base</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3776,13 +3794,13 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/coruscant-border-v2</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://coldd.dev/product/eu-parliament</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3793,14 +3811,8 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/konbu-island-cafe</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/arctic-scp-facility</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3835,14 +3847,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/scp-facility-mega-pack</loc>
-    <lastmod>2026-10-25</lastmod>
+    <loc>https://coldd.dev/product/normandy-france-1944</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/normandy-france-1944</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/scp-facility-mega-pack</loc>
+    <lastmod>2026-10-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3860,7 +3872,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/ryloth-battlefront</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3896,7 +3908,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/corellia-battlegrounds</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3920,7 +3932,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/west-bank-ariel</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3931,14 +3943,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/imperial-vardos-border-city</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/coruscant-city</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/coruscant-city</loc>
-    <lastmod>2026-12-16</lastmod>
+    <loc>https://coldd.dev/product/imperial-vardos-border-city</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3950,13 +3962,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/kamino-tipoca-city</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/apocalypse-tropical-island</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -3967,14 +3973,8 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/coastal-training-range</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://coldd.dev/product/polar-bunker-training-facility</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/apocalypse-tropical-island</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -4003,14 +4003,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/rhodesia-barracks</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/anime-tower-defense-map</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/anime-tower-defense-map</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/rhodesia-barracks</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -4021,20 +4021,14 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/temple-on-ilum</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/admin-abuse-system</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/lowpoly-cafe-map</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/temple-on-ilum</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -4142,7 +4136,7 @@
   </url>
   <url>
     <loc>https://coldd.dev/product/afghanistan-khost</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -4219,26 +4213,26 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/peytora-city</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/colony-desert-base</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/colony-desert-base</loc>
-    <lastmod>2026-12-15</lastmod>
+    <loc>https://coldd.dev/product/peytora-city</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://coldd.dev/product/pine-gap-australia</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://coldd.dev/product/volgansk-1976-soviet-era</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
