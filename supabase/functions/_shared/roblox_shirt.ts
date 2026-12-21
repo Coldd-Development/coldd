@@ -126,14 +126,16 @@ export async function ownsShirt(accessToken: string, robloxUserId: string): Prom
 
 export type ShirtSale = { ref: string; buyerId: string; buyerName: string | null; amount: number; at: string };
 export type ShirtSaleLookup =
-  | { ok: true; mine: ShirtSale | null; other: ShirtSale | null }
+  | { ok: true; mine: ShirtSale | null; other: ShirtSale | null; short: ShirtSale | null }
   | { ok: false; reason: "NOT_CONFIGURED" | "COOKIE_BROKEN" | "LOOKUP_FAILED" };
 
 // The group's sale ledger: a sale of the shirt by buyerId, after since, that
 // paid at least the order total (the group gets 70% of the price, floored), and
 // whose ledger key no other order has taken. "other" is a matching sale by a
 // DIFFERENT account inside the hold window (the "bought on the wrong account"
-// case), never counted as payment.
+// case), never counted as payment. "short" is the buyer's own purchase that paid
+// less than the order (bought at another order's price): a buyer mistake, which
+// the page sends to Discord. Paying more than the order counts as payment.
 export async function findShirtSale(
   // deno-lint-ignore no-explicit-any
   admin: any,
@@ -163,8 +165,14 @@ export async function findShirtSale(
       amount: Math.abs(Number(r?.currency?.amount ?? 0)),
       at: String(r.created ?? ""),
     }))
-    .filter((r) => Number.isFinite(Date.parse(r.at)) && Date.parse(r.at) >= since && r.amount >= minAmount);
-  return { ok: true, ...(await pickShirtSale(admin, rows, buyerId, windowEnd, orderId)) };
+    .filter((r) => Number.isFinite(Date.parse(r.at)) && Date.parse(r.at) >= since);
+  const picked = await pickShirtSale(admin, rows.filter((r) => r.amount >= minAmount), buyerId, windowEnd, orderId);
+  let short = picked.mine ? null : rows.find((r) => r.buyerId === String(buyerId) && r.amount < minAmount) ?? null;
+  if (short) {
+    const { data: usedBy } = await admin.from("orders").select("id").eq("roblox_sale_ref", short.ref).neq("id", orderId).limit(1);
+    if (usedBy && usedBy.length) short = null;
+  }
+  return { ok: true, ...picked, short };
 }
 
 // The same rules over the stored copy of the ledger (robux_sales, synced every

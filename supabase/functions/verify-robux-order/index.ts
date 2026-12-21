@@ -165,6 +165,11 @@ Deno.serve(async (req: Request) => {
       return "paid" as const;
     };
 
+    // A buyer mistake (wrong amount): the page asks them to contact us on Discord.
+    // Paying more than the order is not a mistake: it completes the order.
+    const paymentMismatch = () => json({ ok: true, verified: false, status: "pending", code: "PAYMENT_MISMATCH",
+      message: "Your Roblox purchase didn't match this order's price, so we couldn't complete it." });
+
     let shirtOther: ShirtSale | null = null;
     let shirtLedgerDown = false;
     if (shirtHold) {
@@ -181,6 +186,7 @@ Deno.serve(async (req: Request) => {
         const r = await markPaid(shirtMethod, shirtSale.ref);
         if (r === "paid") return json({ ok: true, verified: true, status: "paid" });
       }
+      if (look.ok && look.short) return paymentMismatch();
       shirtLedgerDown = !look.ok;
       shirtOther = look.ok ? look.other : null;
       if (!pass) {
@@ -192,7 +198,7 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, verified: false, status: "pending", message: "We haven't seen your shirt purchase yet. Roblox can take a few minutes to report it - try again shortly." });
       }
     }
-    if (!pass) return json({ ok: true, verified: false, status: "pending", code: "LEASE_EXPIRED", message: "This order's payment window expired. Please start the order again - you have not been charged." });
+    if (!pass) return json({ ok: true, verified: false, status: "pending", code: "LEASE_EXPIRED", message: "This order's payment window ended. If you haven't paid yet, start the order again." });
 
     // Prefer the price actually set on Roblox for this lease over the order
     // total. If those ever disagree, the buyer could only have paid the former.
@@ -255,6 +261,7 @@ Deno.serve(async (req: Request) => {
 
     if (method === "pool_sale" && !sale.found) {
       if (shirtOther) return shirtWrongAccount(shirtOther);
+      if (sale.nearMiss) return paymentMismatch();
       // Not bought yet (or no proof yet): the page keeps checking. Ownership on
       // its own is never trusted here: Roblox's inventory API reports passes an
       // account manages (group owner/admins) as owned, and pool passes are

@@ -7142,13 +7142,18 @@
         showRobuxModalPane('steps');
       });
 
-      function finishRobuxWait(success, message, code) {
+      function finishRobuxWait(success, message, code, mistake) {
         showRobuxModalPane('done');
         if (robuxModalDoneMsg) {
           robuxModalDoneMsg.className = 'robux-modal-msg' + (success ? '' : ' err');
+          var dc = '<a href="https://discord.gg/coldd" target="_blank" rel="noopener">Contact us on Discord</a>';
           if (success) robuxModalDoneMsg.textContent = message;
+          else if (mistake === 'mismatch') robuxModalDoneMsg.innerHTML = esc(message) + ' ' + dc + ' with the reference below and we\'ll sort it out.';
+          else if (mistake === 'expired') robuxModalDoneMsg.textContent = message;
           else robuxModalDoneMsg.innerHTML = withSupportLine(message);
         }
+        var helpNote = document.querySelector('#robuxModalOverlay .robux-modal-help-contact');
+        if (helpNote) helpNote.hidden = mistake === 'mismatch';
         var refEl = document.getElementById('robuxModalRef');
         if (refEl) {
           if (!success && code) {
@@ -7191,7 +7196,13 @@
             stopRobuxPolling();
             var lcode = logRobuxFail('Robux order lease expired before verify', { orderId: robuxOrderId, phase: 'lease_expired' });
             robuxOrderId = null; robuxOrderItems = null; robuxOrderSignature = null; robuxOrderGamePassId = null; robuxOrderPriceRobux = null;
-            finishRobuxWait(false, data.message || "This order's payment window expired. Please start the order again. You have not been charged.", lcode);
+            finishRobuxWait(false, data.message || "This order's payment window ended. If you haven't paid yet, start the order again.", lcode, 'expired');
+            return;
+          }
+          if (data.code === 'PAYMENT_MISMATCH') {
+            stopRobuxPolling();
+            var mcode = logRobuxFail('Robux purchase did not match the order', { orderId: robuxOrderId, phase: 'payment_mismatch' });
+            finishRobuxWait(false, data.message || "Your Roblox purchase didn't match this order's price, so we couldn't complete it.", mcode, 'mismatch');
             return;
           }
           if (robuxModalStatusText) robuxModalStatusText.textContent = 'Still checking…';
@@ -7255,8 +7266,8 @@
         } else if (state === 'wrong') {
           var ref = '#' + String(robuxOrderId || '').slice(0, 8).toUpperCase();
           h += '<div class="cdx-err"><b>No purchase from ' + (robuxLinkedName ? '@' + esc(robuxLinkedName) : 'your linked account') + '</b><span>The shirt was bought by ' + (extra.other ? '<strong>@' + esc(extra.other) + '</strong>' : 'another account') + ' during your hold, not by your linked account.</span></div>' +
-            '<p class="cdx-note">If that was you on another account, send support your order reference <strong>' + esc(ref) + '</strong> and we\'ll sort it out.</p>' +
-            '<div class="robux-modal-actions"><a class="btn btn-ghost" href="/contact">Contact support</a><button class="btn btn-primary" type="button" data-shirt="hold">Hold it again</button></div>';
+            '<p class="cdx-note">If that was you on another account, contact us on Discord with your order reference <strong>' + esc(ref) + '</strong> and we\'ll sort it out.</p>' +
+            '<div class="robux-modal-actions"><a class="btn btn-ghost" href="https://discord.gg/coldd" target="_blank" rel="noopener">Contact us on Discord</a><button class="btn btn-primary" type="button" data-shirt="hold">Hold it again</button></div>';
         } else if (state === 'owned') {
           h += '<div class="cdx-err"><b>' + (robuxLinkedName ? '@' + esc(robuxLinkedName) : 'Your account') + ' already owns the shirt</b><span>Roblox sells it once per account. Delete it from your Roblox inventory, then try again.</span></div>' +
             '<div class="robux-modal-actions"><button class="btn btn-ghost" type="button" data-shirt="pass">Use the gamepass</button><button class="btn btn-primary" type="button" data-shirt="hold">Try again</button></div>';
@@ -7328,11 +7339,17 @@
           if (!shirtChecking) return;
           if (d.verified) { shirtPaidRedirect(); return; }
           if (d.code === 'SHIRT_WRONG_ACCOUNT') { shirtPaint('wrong', { other: d.otherName }); return; }
+          if (d.code === 'PAYMENT_MISMATCH') {
+            shirtStopTimers();
+            var mcode = logRobuxFail('Robux shirt purchase did not match the order', { orderId: robuxOrderId, phase: 'payment_mismatch' });
+            finishRobuxWait(false, d.message || "Your Roblox purchase didn't match this order's price, so we couldn't complete it.", mcode, 'mismatch');
+            return;
+          }
           if (d.code === 'LEASE_EXPIRED') {
             shirtStopTimers();
             var lcode = logRobuxFail('Robux order lease expired before verify', { orderId: robuxOrderId, phase: 'lease_expired' });
             robuxOrderId = null; robuxOrderItems = null; robuxOrderSignature = null; robuxOrderGamePassId = null; robuxOrderPriceRobux = null; shirtHold = null;
-            finishRobuxWait(false, d.message || "This order's payment window expired. Please start the order again. You have not been charged.", lcode);
+            finishRobuxWait(false, d.message || "This order's payment window ended. If you haven't paid yet, start the order again.", lcode, 'expired');
             return;
           }
           if (Date.now() >= shirtPollDeadline) {
