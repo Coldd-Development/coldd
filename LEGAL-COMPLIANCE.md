@@ -76,5 +76,6 @@ GDPR: notify the supervisory authority within 72 hours of becoming aware, unless
 - [ ] Ask a lawyer: does Privacy need a postal address for the controller (GDPR Art. 13)? Today it gives an email address and an ABN.
 - [ ] Ask a lawyer: review the gifting clause 3.8(c) (refunds on gifts) and the referral clauses 3.7(c) and (e).
 - [ ] Ask a lawyer: Terms 4.1 (revocation) and Refund Policy section 4 (resell licences) against the Australian unfair contract terms and consumer guarantee rules, and whether resellers should cover claims caused by their own sales.
+- [ ] Ask a lawyer: Resell Licence Terms 3.1 and 3.2 (minimum price and discount limits for resellers) against the resale price maintenance ban in section 48 of the Competition and Consumer Act 2010.
 - [ ] Decide whether the analytics tables (`page_views`, `client_events`) should be pruned after a fixed period. The Privacy Policy currently says "as long as useful".
 - [ ] Keep an eye on how the Hestia server stores request logs (IP addresses) and add a retention period.

@@ -3,7 +3,7 @@
 // functions: the version is saved with each order as proof of what the buyer
 // agreed to at checkout.
 export const TERMS_VERSION = "2026-12-22";
-export const RESELL_TERMS_VERSION = "2026-12-13";
+export const RESELL_TERMS_VERSION = "2026-12-22";
 
 // Null when the page did not report a ticked box (an old cached page), so an
 // acceptance is never recorded that we were not told about.
