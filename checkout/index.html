@@ -104,6 +104,50 @@
     .robux-modal #robuxModalCancelWait { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
     .robux-modal .robux-modal-help { background: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; padding: 14px 0 0; }
 
+    .robux-modal .cdx-switch { display: block; margin: 16px auto 0; padding: 4px 2px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600;
+      color: var(--fg-2); cursor: pointer; text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 4px; }
+    .robux-modal .cdx-switch:hover { color: var(--fg); text-decoration-color: currentColor; }
+    .robux-modal #robuxModalShirt[hidden] { display: none; }
+    .cdx-hold { margin: 14px 0 4px; padding: 14px 16px 15px; border-radius: var(--r-sm); background: rgba(255,255,255,0.035); box-shadow: inset 0 0 0 1px var(--hairline); }
+    .cdx-hold-row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+    .cdx-hold-l { font-size: 13px; font-weight: 600; color: var(--fg-2); }
+    .cdx-hold-t { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--fg); }
+    .cdx-hold-bar { height: 4px; margin-top: 10px; border-radius: 2px; background: rgba(255,255,255,0.09); overflow: hidden; }
+    .cdx-hold-bar i { display: block; height: 100%; border-radius: 2px; background: var(--fg); transition: width 1s linear; }
+    .cdx-hold.is-busy { background: rgba(245,181,68,0.07); box-shadow: inset 0 0 0 1px rgba(245,181,68,0.32); }
+    .cdx-hold.is-busy .cdx-hold-l { color: #f5c46a; }
+    .cdx-hold.is-busy .cdx-hold-bar i { background: #f5b544; }
+    .cdx-note { margin: 12px 0 20px; font-size: 13px; color: var(--fg-3); line-height: 1.5; }
+    .cdx-shirt { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+    .cdx-shirt-img { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 13px; display: grid; place-items: center; color: #ff5a4f; background: linear-gradient(160deg, rgba(255,90,79,.18), rgba(255,90,79,.06)); box-shadow: inset 0 0 0 1px rgba(255,90,79,.28); }
+    .cdx-shirt-img svg { width: 30px; height: 30px; }
+    .cdx-shirt-txt { min-width: 0; }
+    .cdx-shirt-name { font-size: 14px; font-weight: 700; color: var(--fg); }
+    .cdx-shirt-sub { margin-top: 3px; font-size: 12.5px; color: var(--fg-3); }
+    .cdx-shirt-price { margin-left: auto; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; color: var(--fg); white-space: nowrap; }
+    .cdx-acct { display: flex; align-items: center; gap: 11px; margin-top: 14px; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(255,255,255,0.035); box-shadow: inset 0 0 0 1px var(--hairline); }
+    .cdx-acct-av { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #3b3f4a; }
+    .cdx-acct-txt { display: flex; flex-direction: column; min-width: 0; }
+    .cdx-acct-txt span { font-size: 11.5px; color: var(--fg-3); }
+    .cdx-acct-txt strong { font-size: 13.5px; color: var(--fg); }
+    .cdx-acct-ok { margin-left: auto; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #4ade80; background: rgba(74,222,128,.12); }
+    .cdx-hold.is-ended { background: rgba(255,77,68,0.07); box-shadow: inset 0 0 0 1px rgba(255,77,68,0.32); }
+    .cdx-hold.is-ended .cdx-hold-l { color: #ff8a83; }
+    .cdx-hold.is-ended .cdx-hold-t { color: var(--fg-3); }
+    .cdx-err { margin: 4px 0 14px; padding: 14px 16px; border-radius: var(--r-sm); background: rgba(255,77,68,0.07); box-shadow: inset 0 0 0 1px rgba(255,77,68,0.3); }
+    .cdx-err b { display: block; font-size: 14px; color: #ff8a83; margin-bottom: 4px; }
+    .cdx-err span { font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+    .cdx-err + .robux-modal-actions { margin-top: 18px; }
+    .cdx-prep { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 18px 6px 6px; }
+    .cdx-prep .cb-spin { margin-bottom: 18px; }
+    .cdx-prep h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+    .cdx-prep p { margin: 0 0 8px; font-size: 13.5px; color: var(--fg-2); line-height: 1.5; }
+    .cdx-prep .robux-modal-warn { color: #f5c46a; font-weight: 600; font-size: 12.5px; margin: 6px 0 22px; }
+    .cdx-prep .btn { min-height: 44px; padding: 0 22px; }
+    html[data-theme="light"] .cdx-acct { background: rgba(0,0,0,0.03); }
+    .robux-modal #robuxModalShirt .robux-modal-actions .btn[disabled] { opacity: .55; cursor: default; }
+    html[data-theme="light"] .cdx-hold { background: rgba(0,0,0,0.03); }
+
     @media (max-width: 520px) {
       .co-offer .co-offer-title, .co-methods .co-offer-title { padding: 22px 56px 0 20px; }
       .co-offer .co-offer-tier { margin: 14px 20px 0; }
@@ -113,6 +157,8 @@
       .co-offer .co-offer-foot { padding: 14px 20px 18px; }
       .co-methods .co-methods-grid { grid-template-columns: 1fr; padding: 6px 20px 20px; }
       .robux-modal { padding: 24px 20px 20px; }
+      .cdx-shirt-price { font-size: 18px; }
+      .cdx-shirt-img { flex-basis: 48px; width: 48px; height: 48px; }
     }
   </style>
 </head>
@@ -407,7 +453,10 @@
           <a class="btn btn-ghost" id="robuxModalBuyBtn" href="#" target="_blank" rel="noopener" aria-disabled="true">Buy on Roblox</a>
           <button class="btn btn-primary" id="robuxModalConfirmBtn" type="button">I've bought it</button>
         </div>
+        <button class="cdx-switch" id="robuxShirtSwitch" type="button">Can't access the gamepass?</button>
       </div>
+
+      <div id="robuxModalShirt" hidden></div>
 
       <div id="robuxModalWaiting" hidden>
         <div class="robux-modal-spin"><span class="cb-spin"></span></div>

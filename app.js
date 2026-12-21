@@ -7026,6 +7026,7 @@
       var robuxOrderSignature = null;
       var robuxOrderGamePassId = null;
       var robuxOrderPriceRobux = null;
+      var robuxLinkedName = '';
       function robuxItemsSignature(items) {
         return JSON.stringify(items.map(function (i) { return [i.slug, i.qty, i.licence]; }).sort());
       }
@@ -7053,6 +7054,7 @@
 
         window.coldAuth.robloxLinkStatus().then(function (res) {
           robuxLinkedAt = res && res.linked ? Date.now() : 0;
+          if (res && res.robloxUsername) robuxLinkedName = String(res.robloxUsername);
           if ((!res || !res.linked) && !robuxCreditPaysAll()) {
             linkBlock.hidden = false;
             updateRobuxLinkCopy(false);
@@ -7111,6 +7113,7 @@
         if (robuxModalSteps) robuxModalSteps.hidden = pane !== 'steps';
         if (robuxModalWaiting) robuxModalWaiting.hidden = pane !== 'waiting';
         if (robuxModalDone) robuxModalDone.hidden = pane !== 'done';
+        if (robuxShirtPane) robuxShirtPane.hidden = pane !== 'shirt';
       }
       function stopRobuxPolling() {
         if (robuxPollTimer) { clearTimeout(robuxPollTimer); robuxPollTimer = null; }
@@ -7118,12 +7121,13 @@
       function openRobuxModal() {
         if (!robuxModalOverlay) return;
         updateRobuxModalBuyLink();
-        showRobuxModalPane('steps');
+        if (shirtLeft() > 0) shirtPaint('held'); else showRobuxModalPane('steps');
         robuxModalOverlay.hidden = false;
       }
       function closeRobuxModal() {
         if (!robuxModalOverlay) return;
         stopRobuxPolling();
+        shirtStopTimers();
         robuxModalOverlay.hidden = true;
       }
       if (robuxModalClose) robuxModalClose.addEventListener('click', closeRobuxModal);
@@ -7203,6 +7207,166 @@
         if (robuxModalHint) robuxModalHint.textContent = "This can take a minute or two. We're checking automatically, you don't need to do anything else.";
         robuxPollDeadline = Date.now() + ROBUX_POLL_TIMEOUT_MS;
         pollRobuxOrder();
+      });
+
+      var robuxShirtPane = document.getElementById('robuxModalShirt');
+      var robuxShirtSwitch = document.getElementById('robuxShirtSwitch');
+      var shirtHold = null, shirtTimer = null, shirtPollTimer = null, shirtPollDeadline = 0, shirtTaking = false, shirtChecking = false;
+      var SHIRT_HOLD_S = 300;
+      var SHIRT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8.6 3.2 4.3 5.1 2.4 9.4l3.2 1.5 1-1.2V20.8h10.8V9.7l1 1.2 3.2-1.5-1.9-4.3-4.3-1.9c-.5 1.6-1.9 2.6-3.4 2.6s-2.9-1-3.4-2.6Z"/></svg>';
+      function shirtClock(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+      function shirtLeftOf(iso) { return iso ? Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 1000)) : 0; }
+      function shirtLeft() { return shirtHold && shirtHold.orderId === robuxOrderId ? shirtLeftOf(shirtHold.until) : 0; }
+      function shirtStopTimers() {
+        if (shirtTimer) { clearInterval(shirtTimer); shirtTimer = null; }
+        if (shirtPollTimer) { clearTimeout(shirtPollTimer); shirtPollTimer = null; }
+        shirtChecking = false;
+      }
+      function shirtPaint(state, extra) {
+        if (!robuxShirtPane) return;
+        extra = extra || {};
+        shirtStopTimers();
+        var at = robuxLinkedName ? '<strong>@' + esc(robuxLinkedName) + '</strong>' : '<strong>your linked Roblox account</strong>';
+        var priceNum = Number((shirtHold && shirtHold.orderId === robuxOrderId && shirtHold.price) || robuxOrderPriceRobux || 0);
+        var price = 'R$ ' + priceNum.toLocaleString('en-US');
+        var url = (shirtHold && shirtHold.url) || extra.url || '#';
+        var back = '<button class="cdx-switch" type="button" data-shirt="pass">Use the gamepass instead</button>';
+        function hold(kind, label, left) {
+          return '<div class="cdx-hold' + (kind ? ' is-' + kind : '') + '"><div class="cdx-hold-row"><span class="cdx-hold-l">' + label + '</span>' +
+            '<span class="cdx-hold-t" id="cdxClock">' + shirtClock(left) + '</span></div>' +
+            '<div class="cdx-hold-bar"><i id="cdxBar" style="width:' + (Math.min(left, SHIRT_HOLD_S) / SHIRT_HOLD_S * 100).toFixed(1) + '%"></i></div></div>';
+        }
+        var h = '<h2>Pay with a shirt</h2>', left = 0, until = null;
+        if (state === 'prep') {
+          h += '<div class="cdx-prep"><span class="cb-spin"></span><h3>Getting your shirt ready</h3><p>We\'re setting its price to <strong>' + price + '</strong> on Roblox. This takes a few seconds.</p></div>' + back;
+        } else if (state === 'busy') {
+          until = extra.until; left = shirtLeftOf(until);
+          h += hold('busy', 'Another buyer is using the shirt', left) +
+            '<p class="cdx-note">One buyer at a time. When it frees up, we hold it for you straight away.</p>' +
+            '<div class="robux-modal-actions"><button class="btn btn-ghost" type="button" data-shirt="pass">Use the gamepass</button>' +
+            '<button class="btn btn-primary" type="button" disabled id="cdxWaitBtn">Free in ' + shirtClock(left) + '</button></div>';
+        } else if (state === 'ended') {
+          h += hold('ended', 'Your hold ended', 0) +
+            '<p class="cdx-note">The shirt is free for other buyers again. Already bought it on ' + at + '? Click <strong>I\'ve bought it</strong> and we\'ll still find it.</p>' +
+            '<div class="robux-modal-actions"><button class="btn btn-ghost" type="button" data-shirt="hold">Hold it again</button><button class="btn btn-primary" type="button" data-shirt="bought">I\'ve bought it</button></div>' + back;
+        } else if (state === 'checking') {
+          h = '<div class="cdx-prep"><span class="cb-spin"></span><h3>Checking for your shirt purchase</h3><p>Looking for a purchase from ' + at + '. This can take a minute or two.</p>' +
+            '<p class="robux-modal-warn">Keep this page open or your order could fail.</p><button class="btn btn-ghost" type="button" data-shirt="cancel">Cancel and go back</button></div>';
+        } else if (state === 'wrong') {
+          var ref = '#' + String(robuxOrderId || '').slice(0, 8).toUpperCase();
+          h += '<div class="cdx-err"><b>No purchase from ' + (robuxLinkedName ? '@' + esc(robuxLinkedName) : 'your linked account') + '</b><span>The shirt was bought by ' + (extra.other ? '<strong>@' + esc(extra.other) + '</strong>' : 'another account') + ' during your hold, not by your linked account.</span></div>' +
+            '<p class="cdx-note">If that was you on another account, send support your order reference <strong>' + esc(ref) + '</strong> and we\'ll sort it out.</p>' +
+            '<div class="robux-modal-actions"><a class="btn btn-ghost" href="/contact">Contact support</a><button class="btn btn-primary" type="button" data-shirt="hold">Hold it again</button></div>';
+        } else if (state === 'owned') {
+          h += '<div class="cdx-err"><b>' + (robuxLinkedName ? '@' + esc(robuxLinkedName) : 'Your account') + ' already owns the shirt</b><span>Roblox sells it once per account. Delete it from your Roblox inventory, then try again.</span></div>' +
+            '<div class="robux-modal-actions"><button class="btn btn-ghost" type="button" data-shirt="pass">Use the gamepass</button><button class="btn btn-primary" type="button" data-shirt="hold">Try again</button></div>';
+        } else if (state === 'error') {
+          h += '<div class="cdx-err"><b>We couldn\'t set up the shirt</b><span>' + esc(extra.message || 'Roblox didn\'t take the new price just now. Nothing was charged.') + ' Try again in a minute, or use the gamepass.</span></div>' +
+            '<div class="robux-modal-actions"><button class="btn btn-ghost" type="button" data-shirt="pass">Use the gamepass</button><button class="btn btn-primary" type="button" data-shirt="hold">Try again</button></div>';
+        } else {
+          until = shirtHold && shirtHold.until; left = shirtLeft();
+          h += '<div class="cdx-shirt"><span class="cdx-shirt-img">' + SHIRT_ICON + '</span><div class="cdx-shirt-txt"><div class="cdx-shirt-name">coldd payments</div><div class="cdx-shirt-sub">Shirt in the coldd group</div></div><div class="cdx-shirt-price">' + price + '</div></div>' +
+            '<div class="cdx-acct"><span class="cdx-acct-av">' + esc((robuxLinkedName || '?').charAt(0).toUpperCase()) + '</span><div class="cdx-acct-txt"><span>Buy it on your linked account</span><strong>' + (robuxLinkedName ? '@' + esc(robuxLinkedName) : 'Your linked account') + '</strong></div><span class="cdx-acct-ok">Linked</span></div>' +
+            hold('', 'Held for you', left) +
+            '<ol class="robux-steps">' +
+              '<li><strong>Buy on Roblox</strong> opens the shirt. Buy it on ' + at + ' before the timer ends.</li>' +
+              '<li>Come back and click <strong>I\'ve bought it</strong>. We confirm automatically.</li>' +
+            '</ol>' +
+            '<p class="robux-modal-owned-note">Already own the shirt? Delete it from your Roblox inventory first.</p>' +
+            '<div class="robux-modal-actions"><a class="btn btn-ghost" href="' + esc(url) + '" target="_blank" rel="noopener">Buy on Roblox</a>' +
+            '<button class="btn btn-primary" type="button" data-shirt="bought">I\'ve bought it</button></div>' + back;
+        }
+        robuxShirtPane.innerHTML = h;
+        showRobuxModalPane('shirt');
+        if (state === 'checking') shirtChecking = true;
+        if (!(left > 0)) return;
+        shirtTimer = setInterval(function () {
+          var l = shirtLeftOf(until);
+          var c = document.getElementById('cdxClock'), b = document.getElementById('cdxBar'), w = document.getElementById('cdxWaitBtn');
+          if (c) c.textContent = shirtClock(l);
+          if (b) b.style.width = (Math.min(l, SHIRT_HOLD_S) / SHIRT_HOLD_S * 100).toFixed(1) + '%';
+          if (w) w.textContent = 'Free in ' + shirtClock(l);
+          if (l <= 0) {
+            clearInterval(shirtTimer); shirtTimer = null;
+            if (state === 'busy') shirtTakeHold(); else shirtPaint('ended');
+          }
+        }, 1000);
+      }
+      function shirtPaidRedirect() {
+        shirtStopTimers();
+        stopRobuxPolling();
+        var paidOrderId = robuxOrderId;
+        robuxOrderId = null; robuxOrderItems = null; robuxOrderSignature = null; robuxOrderGamePassId = null; robuxOrderPriceRobux = null; shirtHold = null;
+        location.href = '/success?order_id=' + encodeURIComponent(paidOrderId);
+      }
+      function shirtTakeHold() {
+        if (!robuxOrderId || !window.coldAuth || shirtTaking) return;
+        shirtTaking = true;
+        var forOrder = robuxOrderId;
+        shirtPaint('prep');
+        window.coldAuth.invokeFn('verify-robux-order', { action: 'shirt_hold', orderId: forOrder }).then(function (d) {
+          shirtTaking = false;
+          if (forOrder !== robuxOrderId) return;
+          if (d.paid) { shirtPaidRedirect(); return; }
+          if (d.owned) { shirtPaint('owned', { url: d.url }); return; }
+          if (d.busy) { shirtPaint('busy', { until: d.until }); return; }
+          if (d.held) {
+            shirtHold = { orderId: forOrder, until: d.until, price: d.priceRobux, url: d.url };
+            shirtPaint('held');
+            return;
+          }
+          shirtPaint('error', { message: d.error });
+        }).catch(function (err) {
+          shirtTaking = false;
+          if (forOrder !== robuxOrderId) return;
+          shirtPaint('error', { message: err && err.message });
+        });
+      }
+      function shirtPoll() {
+        if (!robuxOrderId || !window.coldAuth || !shirtChecking) return;
+        window.coldAuth.invokeFn('verify-robux-order', { orderId: robuxOrderId }).then(function (d) {
+          if (!shirtChecking) return;
+          if (d.verified) { shirtPaidRedirect(); return; }
+          if (d.code === 'SHIRT_WRONG_ACCOUNT') { shirtPaint('wrong', { other: d.otherName }); return; }
+          if (d.code === 'LEASE_EXPIRED') {
+            shirtStopTimers();
+            var lcode = logRobuxFail('Robux order lease expired before verify', { orderId: robuxOrderId, phase: 'lease_expired' });
+            robuxOrderId = null; robuxOrderItems = null; robuxOrderSignature = null; robuxOrderGamePassId = null; robuxOrderPriceRobux = null; shirtHold = null;
+            finishRobuxWait(false, d.message || "This order's payment window expired. Please start the order again. You have not been charged.", lcode);
+            return;
+          }
+          if (Date.now() >= shirtPollDeadline) {
+            shirtStopTimers();
+            var tcode = logRobuxFail('Robux shirt verify timed out client-side', { orderId: robuxOrderId, phase: 'shirt_poll_timeout' });
+            finishRobuxWait(false, "We haven't been able to confirm your shirt purchase yet. If you did buy it, your payment is safe. Send us the reference below and we'll finish your order by hand.", tcode);
+            return;
+          }
+          shirtPollTimer = setTimeout(shirtPoll, ROBUX_POLL_INTERVAL_MS);
+        }).catch(function (err) {
+          if (!shirtChecking) return;
+          shirtStopTimers();
+          finishRobuxWait(false, (err && err.message) || 'Could not check your purchase. Please try again.', err && err.errCode);
+        });
+      }
+      function shirtBack() {
+        shirtStopTimers();
+        if (shirtHold && shirtHold.orderId === robuxOrderId && shirtLeft() > 0 && window.coldAuth) {
+          window.coldAuth.invokeFn('verify-robux-order', { action: 'shirt_release', orderId: robuxOrderId }).catch(function () {});
+        }
+        shirtHold = null;
+        showRobuxModalPane('steps');
+      }
+      if (robuxShirtSwitch) robuxShirtSwitch.addEventListener('click', function () {
+        if (shirtLeft() > 0) shirtPaint('held'); else shirtTakeHold();
+      });
+      if (robuxShirtPane) robuxShirtPane.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-shirt]');
+        if (!b || b.disabled) return;
+        var act = b.getAttribute('data-shirt');
+        if (act === 'pass') shirtBack();
+        else if (act === 'hold') shirtTakeHold();
+        else if (act === 'bought') { shirtPaint('checking'); shirtPollDeadline = Date.now() + ROBUX_POLL_TIMEOUT_MS; shirtPoll(); }
+        else if (act === 'cancel') { if (shirtLeft() > 0) shirtPaint('held'); else shirtPaint('ended'); }
       });
 
       var creditToggle=document.getElementById('coUseCredit'),creditAmount=document.getElementById('coCreditAmount');
