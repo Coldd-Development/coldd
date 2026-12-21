@@ -7,8 +7,8 @@
 //            ROBLOX_CREATOR_COOKIE (the account that owns the group)
 //   shirt_price - { price }: sets the shirt's Robux price (the checkout's call), then waits
 //            until the public catalog shows it
-//   sweep  - (pg_cron, every 30 s while a hold runs or the price is off) ends holds that ran
-//            out or whose order is no longer pending, and sets the price the shirt should have
+//   sweep  - (pg_cron, every 30 s, only when a live hold's price did not land) sets the
+//            hold's price again; a shirt with no live hold keeps its price
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronCall } from "../_shared/cron.ts";
 import { getGamepass, robloxFetch, robloxSession, updateGamepass } from "../_shared/roblox.ts";

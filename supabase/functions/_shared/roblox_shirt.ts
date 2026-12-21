@@ -82,11 +82,11 @@ export async function waitForShirtPrice(priceRobux: number, maxMs = 20_000): Pro
   return { seen: state.price === want && state.forSale === true, ms: Date.now() - start, state };
 }
 
-// Brings the shirt to the price it should have now (the live hold's price, or
-// the base price when nobody holds it). Two calls can overlap (a new hold and
-// the sweep restoring the base price), so after each write it reads the wanted
-// price again and writes once more if it moved: the last write is always the
-// current one.
+// Brings the shirt to the live hold's price. With no live hold the shirt keeps
+// whatever price it has (owner, 2026-12-21: it only changes when another order
+// takes it). Two calls can overlap (two holds back to back, or the sweep
+// repairing one), so after each write it reads the wanted price again and
+// writes once more if it moved: the last write is always the current one.
 // deno-lint-ignore no-explicit-any
 export async function syncShirtPrice(admin: any): Promise<{ ok: boolean; price: number | null; error?: string }> {
   let wrote: number | null = null;

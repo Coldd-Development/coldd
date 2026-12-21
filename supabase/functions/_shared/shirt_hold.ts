@@ -7,8 +7,9 @@
 //                                        frees up), owned (their account already has
 //                                        the shirt) or an error.
 //   { action: "shirt_release", orderId } gives the shirt back early ("Use the gamepass").
-// roblox-shirt-admin {"action":"sweep"} (pg_cron, every 30 s while needed) ends holds
-// that ran out and puts the base price back.
+// The shirt keeps the last order's price after a hold ends or is paid; only the next
+// order's hold changes it. roblox-shirt-admin {"action":"sweep"} (pg_cron, every 30 s,
+// only when needed) repairs a live hold whose price did not land on Roblox.
 import { getValidRobloxToken } from "./roblox.ts";
 import { getLeasedPass } from "./roblox_pool.ts";
 import { ownsShirt, SHIRT_HOLD_SECONDS, SHIRT_URL, syncShirtPrice, waitForShirtPrice } from "./roblox_shirt.ts";
