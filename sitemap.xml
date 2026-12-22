@@ -3367,12 +3367,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://coldd.dev/product/admin-abuse-system</loc>
-    <lastmod>2026-12-03</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://coldd.dev/product/scripted-arstotzka</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
@@ -3381,6 +3375,12 @@
   <url>
     <loc>https://coldd.dev/product/garden-homestore</loc>
     <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/admin-abuse-system</loc>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
