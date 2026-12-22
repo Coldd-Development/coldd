@@ -198,8 +198,21 @@
     startResendCooldown();
   }
 
+  if (sv && si && window.coldAuth && /[?&]verify=1(&|$)/.test(location.search)) {
+    window.coldAuth.emailCheckNeeded().then(function (needed) {
+      if (!needed) return;
+      return window.coldSupabase.auth.getSession().then(function (r) {
+        var u = r.data && r.data.session && r.data.session.user;
+        if (!u) return;
+        showVerifyStep(u.email);
+        return window.coldAuth.requestEmailOtp();
+      });
+    }).catch(function () {});
+  }
+
   if (backBtn) backBtn.addEventListener('click', function () {
     clearInterval(resendTimer);
+    if (window.coldAuth) window.coldAuth.signOut();
     if (sv) sv.hidden = true;
     if (su) { su.hidden = false; return; }
     if (si) si.hidden = false;

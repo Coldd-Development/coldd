@@ -442,7 +442,7 @@
             var productId = r && r.data && r.data.id;
             if (!productId) return;
             if (added) {
-              return window.coldSupabase.from('wishlist_items').upsert({ user_id: session.user.id, product_id: productId }, { onConflict: 'user_id,product_id' });
+              return window.coldSupabase.from('wishlist_items').upsert({ user_id: session.user.id, product_id: productId }, { onConflict: 'user_id,product_id', ignoreDuplicates: true });
             }
             return window.coldSupabase.from('wishlist_items').delete().eq('user_id', session.user.id).eq('product_id', productId);
           });

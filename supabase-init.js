@@ -485,6 +485,13 @@
         return upsertBasicProfile(res.data.user).then(function () { return res; });
       });
     },
+    emailCheckNeeded: function () {
+      return client.auth.getSession().then(function (r) {
+        var u = r.data && r.data.session && r.data.session.user;
+        if (!u || !u.email || /@roblox\.coldd\.internal$/i.test(u.email)) return false;
+        return client.rpc('my_email_check_needed').then(function (res) { return !!res && res.data === true; });
+      }).catch(function () { return false; });
+    },
     isEmailVerified: function () {
       return client.auth.getUser().then(function (r) {
         if (!r.data || !r.data.user) return false;
@@ -551,6 +558,23 @@
       return client.auth.signOut().catch(function () {});
     }
   };
+
+  (function () {
+    var OK_KEY = 'coldd_email_ok';
+    if (!/^\/($|shop|product|checkout|dashboard|claim|bundle|resell)/.test(location.pathname)) return;
+    client.auth.getSession().then(function (r) {
+      var u = r.data && r.data.session && r.data.session.user;
+      if (!u || !u.email) return;
+      var mark = u.id + '|' + u.email;
+      try { if (sessionStorage.getItem(OK_KEY) === mark) return; } catch (e) {}
+      client.rpc('my_email_check_needed').then(function (res) {
+        if (!res || res.error) return;
+        if (res.data !== true) { try { sessionStorage.setItem(OK_KEY, mark); } catch (e) {} return; }
+        try { sessionStorage.setItem('coldd_auth_return', JSON.stringify({ path: location.pathname + location.search, ts: Date.now() })); } catch (e) {}
+        location.replace('/signin/?verify=1');
+      }, function () {});
+    }).catch(function () {});
+  })();
 
   var CONSENT_KEY = 'coldd_cookie_consent';
   var CONSENT_VERSION = 3;
