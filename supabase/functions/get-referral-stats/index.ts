@@ -1,5 +1,5 @@
 import { referralContext, reply } from "../_shared/referral_api.ts";
-const HOLD_MS = 14 * 24 * 60 * 60 * 1000;
+const HOLD_MS = 72 * 60 * 60 * 1000;
 Deno.serve(async (req) => {
   try {
     const ctx = await referralContext(req);
@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
       for (const row of o.data||[]) orders.set(row.id,row);
     }
     const balances=results[0].data; const credit=results[4].data||{usd:0,robux:0};
-    return reply({ok:true,balances,credit,paymentDetails:results[3].data||{},processingHours:72,holdDays:14,
+    return reply({ok:true,balances,credit,paymentDetails:results[3].data||{},processingHours:72,holdDays:3,
       earnedUsd:balances.usd.earned,availableUsd:balances.usd.available,paidUsd:balances.usd.paid,
       payouts:results[2].data||[],recentSales:sales.map((r:any)=>{
         const o=orders.get(r.order_id); const paid=Date.parse(o?.paid_at||o?.created_at||r.created_at);

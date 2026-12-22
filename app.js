@@ -3666,7 +3666,7 @@
             var pp = isResellOpt ? resellUsd : cur.priceNum;
             el.textContent = (cur.robuxDisabled || isResellOpt) ? fiat(pp) : (window.__money ? window.__money(pp) : fiat(pp));
           });
-          if (pdReferEarn) pdReferEarn.textContent = '$' + (Math.round(cur.priceNum * 0.2 * 100) / 100).toFixed(2);
+          if (pdReferEarn) pdReferEarn.textContent = '$' + (Math.round(cur.priceNum * 0.3 * 100) / 100).toFixed(2);
           renderAddonsBlock();
         }
         var pdAddons = $('pdAddons'), pdAddonList = $('pdAddonList');
@@ -5372,8 +5372,8 @@
         if (!rows.length) { refProdBody.innerHTML = '<p class="rf-empty">' + (all.length ? 'No products match.' : 'Loading…') + '</p>'; return; }
         refProdBody.innerHTML = rows.slice(0, refProdLimit).map(function (p) {
           var href = '/product/' + encodeURIComponent(p.id);
-          var earn = Math.round(p.priceNum * 20) / 100;
-          var rbx = !p.robuxDisabled && p.robuxPrice > 0 ? Math.floor(p.robuxPrice * 0.2) : 0;
+          var earn = Math.round(p.priceNum * 30) / 100;
+          var rbx = !p.robuxDisabled && p.robuxPrice > 0 ? Math.floor(p.robuxPrice * 0.3) : 0;
           return '<div class="rf-prow"><a class="dr-thumb" href="' + href + '" style="background-image:url(\'' + esc(p.image) + '\')" tabindex="-1" aria-hidden="true"></a>' +
             '<div class="rf-pmain"><a class="rf-ptitle" href="' + href + '">' + esc(p.title) + '</a>' +
             '<div class="rf-psub">' + refUsd(p.priceNum) + (p.was > p.priceNum ? '<s>' + refUsd(p.was) + '</s>' : '') + (p.cat ? '<span class="rf-pcat"> · ' + esc(p.cat) + '</span>' : '') + '</div></div>' +
@@ -5408,7 +5408,7 @@
         if (!refStats) { figs.innerHTML = '<div class="rf-fig"><span>Loading…</span></div>'; if (note) note.hidden = true; return; }
         var b = refBal(refCur), s = refBal('store_' + refCur), review = Math.max(0, b.reserved - b.paid);
         var parts = ['<div class="rf-fig"><b>' + refAmt(refCur, b.available) + '</b><span>ready to cash out</span></div>'];
-        if (b.held > 0) parts.push('<div class="rf-fig" title="Sales are held for 14 days before you can cash them out."><b>' + refAmt(refCur, b.held) + '</b><span>on hold</span></div>');
+        if (b.held > 0) parts.push('<div class="rf-fig" title="Sales are held for 72 hours before you can cash them out."><b>' + refAmt(refCur, b.held) + '</b><span>on hold</span></div>');
         if (review > 0) parts.push('<div class="rf-fig"><b>' + refAmt(refCur, review) + '</b><span>in review</span></div>');
         parts.push('<div class="rf-fig"><b>' + refAmt(refCur, b.earned + b.held) + '</b><span>earned</span></div>');
         parts.push('<div class="rf-fig"><b>' + refAmt(refCur, b.paid) + '</b><span>paid out</span></div>');
@@ -5443,7 +5443,7 @@
         box.innerHTML = '<div class="dash-rows">' + items.slice(0, refActLimit).map(function (it) {
           if (it.sale) {
             var r = it.sale, p = refProductFor(r);
-            var ready = Date.parse(r.readyAt) || (it.at + 14 * 864e5);
+            var ready = Date.parse(r.readyAt) || (it.at + 3 * 864e5);
             var store = String(r.currency || '').indexOf('store_') === 0;
             return '<div class="dash-row">' + (p ? '<span class="dr-thumb" style="background-image:url(\'' + esc(p.image) + '\')"></span>' : '<span class="rf-ico">' + refIcon(REF_PATH.pay, 18) + '</span>') +
               '<div class="dr-main"><div class="dr-title">' + esc(p ? p.title : r.product) + '</div><div class="dr-sub">' + refDate(r.date) + (ready > now ? ' · on hold until ' + refDate(new Date(ready).toISOString(), true) : '') + '</div></div>' +

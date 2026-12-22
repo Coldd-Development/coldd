@@ -1,7 +1,7 @@
 // Shared by the referral Edge Functions.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-export const REFERRAL_RATE = 0.20;
+export const REFERRAL_RATE = 0.30;
 
 export function makeReferralCode(seed: string): string {
   const base = (seed || "user").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "user";
