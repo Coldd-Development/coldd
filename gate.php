@@ -59,8 +59,25 @@ function gate_http(string $method, string $path, array $headers, ?string $body =
     return ['code' => $code, 'body' => $out];
 }
 
-// Last known mode, refreshed at most every GATE_MODE_TTL seconds.
-function gate_mode(): string {
+// Runs $job once the visitor has the page, one request at a time: a slow lookup must
+// never hold up a page (2026-12-23, every page took 5 s while the lookup timed out).
+function gate_after(string $name, callable $job): void {
+    register_shutdown_function(function () use ($name, $job): void {
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        $d = gate_dir();
+        if ($d === '') return;
+        $h = @fopen($d . '/coldd-' . $name . '.lock', 'c');
+        if ($h === false || !flock($h, LOCK_EX | LOCK_NB)) return;
+        $job();
+        flock($h, LOCK_UN);
+        fclose($h);
+    });
+}
+
+// Last known mode, refreshed at most every GATE_MODE_TTL seconds. A copy up to
+// GATE_MODE_STALE seconds old answers at once and is refreshed after the response.
+const GATE_MODE_STALE = 86400;
+function gate_mode(bool $fresh = false): string {
     $d = gate_dir();
     $f = $d !== '' ? $d . '/coldd-gate-mode.json' : '';
     $cached = null;
@@ -69,7 +86,12 @@ function gate_mode(): string {
         $j = is_string($raw) ? json_decode($raw, true) : null;
         if (is_array($j) && isset($j['mode'], $j['at'])) $cached = $j;
     }
-    if ($cached && (time() - (int)$cached['at']) < GATE_MODE_TTL) return (string)$cached['mode'];
+    $age = $cached ? time() - (int)$cached['at'] : PHP_INT_MAX;
+    if ($age < GATE_MODE_TTL) return (string)$cached['mode'];
+    if (!$fresh && $age < GATE_MODE_STALE) {
+        gate_after('gate-mode', function (): void { gate_mode(true); });
+        return (string)$cached['mode'];
+    }
     $r = gate_http('GET', '/rest/v1/site_status?id=eq.true&select=mode', ['Authorization: Bearer ' . GATE_SB_KEY]);
     $mode = null;
     if ($r && $r['code'] === 200) {
@@ -257,7 +279,7 @@ if (isset($_GET['probe'])) {
     if ($before !== GATE_HTACCESS) {
         $wrote = @file_put_contents($ht, GATE_HTACCESS) !== false;
     }
-    $mode = gate_mode();
+    $mode = gate_mode(true);
     $pages = gate_lock_pages($root, $mode === 'maintenance', isset($_GET['renew']));
     gate_json(200, ['ok' => true, 'wrote' => $wrote, 'mode' => $mode, 'pages' => $pages]);
 }
@@ -306,13 +328,17 @@ if (isset($_GET['asset'])) {
 // GET /<code> and /go/<code> (.htaccess sends them here as ?link=<code>): short campaign
 // links, sent on to the link's page with ?cmp=<code>. The code -> page map comes from
 // campaign_link_targets() and is kept for a minute; an unknown code gets the 404 page.
-function gate_campaign_links(): array {
+function gate_campaign_links(string $code = '', bool $fresh = false): array {
     $d = gate_dir();
     $f = $d !== '' ? $d . '/coldd-campaign-links.json' : '';
     $old = null;
     if ($f !== '' && is_file($f)) {
         $old = json_decode((string)@file_get_contents($f), true);
         if (is_array($old) && time() - (int)@filemtime($f) < 60) return $old;
+        if (!$fresh && is_array($old) && isset($old[$code])) {
+            gate_after('campaign-links', function (): void { gate_campaign_links('', true); });
+            return $old;
+        }
     }
     $r = gate_http('POST', '/rest/v1/rpc/campaign_link_targets', ['Content-Type: application/json'], '{}');
     $map = ($r && $r['code'] === 200) ? json_decode($r['body'], true) : null;
@@ -332,7 +358,7 @@ function gate_campaign_links(): array {
 
 if (isset($_GET['link'])) {
     $code = strtolower((string)$_GET['link']);
-    $map = preg_match('/^[a-z0-9-]{1,60}$/', $code) ? gate_campaign_links() : [];
+    $map = preg_match('/^[a-z0-9-]{1,60}$/', $code) ? gate_campaign_links($code) : [];
     $dest = (isset($map[$code]) && is_string($map[$code])) ? $map[$code] : '';
     if ($dest !== '' && preg_match('#^/(?![/\\\\])[^\s<>"]*$#', $dest)) {
         $hash = '';
