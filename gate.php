@@ -11,7 +11,7 @@ const GATE_SB_KEY = 'sb_publishable_q5JwjFnMT_0Uhu5rAlAkQA_DEGnhwV7';
 const GATE_COOKIE = 'coldd_gate';
 const GATE_PASS_TTL = 43200;
 const GATE_MODE_TTL = 10;
-const GATE_OPEN_PATHS = '#^/(signin|signup|forgot|reset|callback|roblox-callback|lock|discord)(/|$)#';
+const GATE_OPEN_PATHS = '#^/(signin|signup|forgot|reset|callback|roblox-callback|lock)(/|$)#';
 
 function gate_dir(): string {
     static $dir = null;
@@ -153,7 +153,7 @@ function gate_set_mode(string $p, int $want): bool {
 
 function gate_lock_pages(string $root, bool $lock, bool $renew = false): array {
     $want = $lock ? 0600 : 0644;
-    $changed = 0; $seen = 0; $skip = '#^/(signin|signup|forgot|reset|callback|roblox-callback|lock|discord|\.git|node_modules)(/|$)#';
+    $changed = 0; $seen = 0; $skip = '#^/(signin|signup|forgot|reset|callback|roblox-callback|lock|\.git|node_modules)(/|$)#';
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     $first = true;
     foreach ($it as $f) {
@@ -374,11 +374,6 @@ function gate_serve(string $file, bool $private): void {
     exit;
 }
 
-// The reviews page Discord shows inside the app: framed by Discord, open in maintenance too.
-if ($path === '/discord/') {
-    header("Content-Security-Policy: frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordsays.com; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'");
-    header('X-Robots-Tag: noindex');
-}
 if (preg_match(GATE_OPEN_PATHS, $path)) gate_serve($file, false);
 
 // Admin pages: only for accounts the database says are admins, whatever the site mode.
