@@ -345,6 +345,28 @@
      not the panel data itself.
      ================================================================ */
   var CATALOG = window.__CATALOG || [];
+  // The admin reads five things at a time. All 70 at once took every database connection
+  // and shop visitors waited behind them (2026-12-23). Saving is never held back.
+  (function () {
+    var rest = window.coldSupabase && window.coldSupabase.rest;
+    if (!rest || typeof rest.fetch !== 'function') return;
+    var send = rest.fetch, waiting = [], busy = 0;
+    function next() {
+      while (busy < 5 && waiting.length) waiting.shift()();
+    }
+    rest.fetch = function (url, opts) {
+      var method = String((opts && opts.method) || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD' && String(url).indexOf('/rpc/') < 0) return send(url, opts);
+      return new Promise(function (resolve, reject) {
+        waiting.push(function () {
+          busy++;
+          var done = function () { busy--; next(); };
+          Promise.resolve().then(function () { return send(url, opts); }).then(function (r) { done(); resolve(r); }, function (e) { done(); reject(e); });
+        });
+        next();
+      });
+    };
+  })();
 
   // Real data from public.profiles, read via the signed-in admin's own
   // session (RLS: profiles_select_admin lets is_admin=true profiles see
