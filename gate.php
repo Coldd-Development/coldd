@@ -429,10 +429,6 @@ register_shutdown_function(function () use ($root, $mode): void {
     if ($h === false || !flock($h, LOCK_EX | LOCK_NB)) return;
     @file_put_contents($stamp, json_encode(['mode' => $mode, 'at' => time()]));
     gate_sync_htaccess((string)$root);
-    // One-off: the deploy leaves deleted files behind.
-    foreach (['index.html', 'data.php', 'sdk-2.5.0.js', 'archivo-latin.woff2', 'logo.png'] as $old) @unlink($root . '/discord/' . $old);
-    @rmdir($root . '/discord');
-    @unlink(sys_get_temp_dir() . '/coldd-discord-reviews-' . md5($root . '/discord') . '.json');
     gate_lock_pages($root, $mode === 'maintenance');
     flock($h, LOCK_UN);
     fclose($h);
