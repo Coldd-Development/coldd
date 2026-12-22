@@ -2,8 +2,8 @@
 //
 // ClearlyDev has no working vendor API key (its Settings > API and Webhooks pages are
 // placeholders), so this reads the same endpoints the dashboard itself calls, with the
-// owner's signed-in session (secret CLEARLYDEV_COOKIE, saved with
-// `node scripts/set-clearlydev-cookie.cjs`). Sessions last 14 days: the expiry from
+// owner's signed-in session (_shared/clearlydev_signin.ts: sent by the owner's browser
+// extension, or saved with `node scripts/set-clearlydev-cookie.cjs`). Sessions last 14 days: the expiry from
 // auth.clearlydev.com/sessions/whoami is kept in platform_sync_state.cookie_expires_at
 // so the admin can warn before it runs out. Read-only: nothing is ever sent back.
 //
@@ -28,6 +28,7 @@
 // used to decide anything.
 
 import { savePlatformReviews, type PlatformReview } from "./platform_reviews.ts";
+import { clearlyDevCookie } from "./clearlydev_signin.ts";
 import { cdnDownloadUrl, cdnSignedUrl } from "./cdn.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -88,9 +89,9 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     if (error) throw new Error("save clearlydev-dash state: " + error.message);
   }
 
-  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
+  const cookie = await clearlyDevCookie();
   if (!cookie) {
-    await saveState({ last_error: "CLEARLYDEV_COOKIE is not set", cookie_ok: null });
+    await saveState({ last_error: "No ClearlyDev sign-in saved", cookie_ok: null });
     // A forced run still says whether ClearlyDev answers this server at all (a JSON 401
     // means reachable; an HTML 403 is Cloudflare's bot check).
     if (!opts.force) return { configured: false };
@@ -358,8 +359,8 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
 // sales-mail-poll). Read-only: pages of 50, the same 700 ms gap as the sync. `status` narrows
 // the list to one status; without it ClearlyDev returns whatever its default list holds.
 export async function listClearlyDevProducts(opts: { status?: string } = {}): Promise<Obj> {
-  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
-  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const cookie = await clearlyDevCookie();
+  if (!cookie) return { ok: false, error: "No ClearlyDev sign-in saved" };
   const out: Obj[] = [];
   let keys: string[] = [], total: unknown = null;
   for (let page = 1; page <= 40; page++) {
@@ -394,8 +395,8 @@ export async function listClearlyDevProducts(opts: { status?: string } = {}): Pr
 export async function scanClearlyDevDashboard(opts: { path?: string; grep?: string; raw?: boolean } = {}): Promise<Obj> {
   const custom = opts.grep && /^[a-z0-9_|-]{2,80}$/i.test(opts.grep) ? new RegExp(opts.grep, "gi") : null;
   const span = custom ? 260 : 140;
-  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
-  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const cookie = await clearlyDevCookie();
+  if (!cookie) return { ok: false, error: "No ClearlyDev sign-in saved" };
   const page = DASH + "/" + String(opts.path || "products").replace(/^\/+/, "");
   const head = (u: string) => ({ ...(new URL(u).hostname.endsWith("clearlydev.com") ? { Cookie: cookie } : {}), Accept: "*/*", Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" });
   const res = await fetch(page, { headers: head(page), redirect: "manual" });
@@ -427,8 +428,8 @@ export async function scanClearlyDevDashboard(opts: { path?: string; grep?: stri
 // GET vendor/products/<id>/download?vendorId=<our vendor id>. Returns where the file is
 // (a signed link when ClearlyDev answers JSON) plus its name, size and type, never the bytes.
 export async function clearlyDevDownloadLink(productId: string | number, vendorId?: string | number): Promise<Obj> {
-  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
-  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const cookie = await clearlyDevCookie();
+  if (!cookie) return { ok: false, error: "No ClearlyDev sign-in saved" };
   const headers = { Cookie: cookie, Accept: "application/json, */*", Origin: DASH, Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" };
   let vid = vendorId ? String(vendorId) : "";
   if (!vid) {
@@ -520,8 +521,8 @@ export async function copyClearlyDevFile(productId: string, cdnPath: string, ven
 // chunks (file_id "main-zip"), then PUT vendor/products/<id> with product_files [session].
 // Never creates a listing. The zip comes from our private CDN. dry: true only opens a session.
 export async function replaceClearlyDevFile(productId: string, cdnPath: string, fileName: string, opts: { vendorId?: string; dry?: boolean } = {}): Promise<Obj> {
-  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
-  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const cookie = await clearlyDevCookie();
+  if (!cookie) return { ok: false, error: "No ClearlyDev sign-in saved" };
   const base = { Cookie: cookie, Accept: "application/json", Origin: DASH, Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" };
   const jsonHeaders = { ...base, "Content-Type": "application/json" };
   const before = await clearlyDevDownloadLink(productId, opts.vendorId);
@@ -593,8 +594,8 @@ export async function replaceClearlyDevFile(productId: string, cdnPath: string, 
 // chunks from..to (1-based) read from our CDN with Range; "save": puts the session on the listing
 // and reads back ClearlyDev's file name and size. Never creates a listing.
 export async function replaceClearlyDevFileStep(step: string, a: { productId: string; cdnPath: string; fileName: string; vendorId?: string; sessionId?: string; size?: number; chunkSize?: number; from?: number; to?: number }): Promise<Obj> {
-  const cookie = String(Deno.env.get("CLEARLYDEV_COOKIE") || "").trim().replace(/^cookie:\s*/i, "");
-  if (!cookie) return { ok: false, error: "CLEARLYDEV_COOKIE is not set" };
+  const cookie = await clearlyDevCookie();
+  if (!cookie) return { ok: false, error: "No ClearlyDev sign-in saved" };
   const base = { Cookie: cookie, Accept: "application/json", Origin: DASH, Referer: DASH + "/", "User-Agent": "coldd-dashboard-sync/1.0 (+https://coldd.dev)" };
   const jsonHeaders = { ...base, "Content-Type": "application/json" };
   const dl = await cdnDownloadUrl(a.cdnPath, a.fileName, 900);

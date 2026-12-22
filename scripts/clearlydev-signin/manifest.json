@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "coldd ClearlyDev sign-in",
+  "version": "1.0",
+  "description": "Keeps coldd's ClearlyDev reviews and messages running by passing your ClearlyDev sign-in to coldd whenever you sign in.",
+  "permissions": ["cookies", "alarms"],
+  "host_permissions": ["https://*.clearlydev.com/*", "https://ekinmytmudjwfaqaqswp.supabase.co/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Send the ClearlyDev sign-in to coldd now" }
+}

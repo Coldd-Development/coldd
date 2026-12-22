@@ -12,6 +12,9 @@
 //
 // Auth: header x-ingest-key must equal the PLATFORM_INGEST_KEY secret.
 //
+// A body with a `clearlydev_signin` field is the owner's ClearlyDev sign-in from the browser
+// extension (header x-signin-key = CLEARLYDEV_SIGNIN_KEY; _shared/clearlydev_signin.ts).
+//
 // POST {
 //   platform: 'creatorstore' | 'clearlydev' | 'parcel' | 'payhip',
 //   source?: 'userscript' | 'discord' | 'email' | 'api',   (default 'api')
@@ -30,6 +33,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleBot } from "../_shared/discord_feed.ts";
+import { saveClearlyDevSignin } from "../_shared/clearlydev_signin.ts";
 
 const PLATFORMS = ["clearlydev", "parcel", "creatorstore", "payhip"];
 const SOURCES = ["userscript", "discord", "email", "api", "manual"];
@@ -41,7 +45,7 @@ const DEVEX_USD_PER_ROBUX = 0.0038;
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "content-type, x-ingest-key, x-bot-key",
+    "Access-Control-Allow-Headers": "content-type, x-ingest-key, x-bot-key, x-signin-key",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
 }
@@ -89,6 +93,22 @@ Deno.serve(async (req) => {
   if (body && typeof body === "object" && typeof body.bot === "string") {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     return handleBot(req, body, admin);
+  }
+
+  // The owner's ClearlyDev sign-in, from scripts/clearlydev-signin. It has its own key, which
+  // can do nothing else.
+  if (body && typeof body === "object" && typeof body.clearlydev_signin === "string") {
+    const signinKey = Deno.env.get("CLEARLYDEV_SIGNIN_KEY") || "";
+    if (signinKey.length < 24) return json({ ok: false, error: "Not set up yet." }, 503);
+    if (!sameKey(req.headers.get("x-signin-key") || "", signinKey)) return json({ ok: false, error: "Wrong key." }, 401);
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    try {
+      const r = await saveClearlyDevSignin(admin, body.clearlydev_signin);
+      return json(r.body, r.status);
+    } catch (e) {
+      console.error("[platform-sales-ingest] clearlydev sign-in:", (e as Error).message);
+      return json({ ok: false, error: "Server error." }, 500);
+    }
   }
 
   const key = Deno.env.get("PLATFORM_INGEST_KEY") || "";
