@@ -101,6 +101,9 @@ Deno.serve(async (req) => {
     const signinKey = Deno.env.get("CLEARLYDEV_SIGNIN_KEY") || "";
     if (signinKey.length < 24) return json({ ok: false, error: "Not set up yet." }, 503);
     if (!sameKey(req.headers.get("x-signin-key") || "", signinKey)) return json({ ok: false, error: "Wrong key." }, 401);
+    if (!body.clearlydev_signin && Array.isArray(body.names)) {
+      console.warn("[platform-sales-ingest] clearlydev sign-in cookie not recognised, names:", body.names.slice(0, 30).map((n: unknown) => String(n).replace(/[^\w.@-]/g, "").slice(0, 90)).join(", ") || "none");
+    }
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     try {
       const r = await saveClearlyDevSignin(admin, body.clearlydev_signin);

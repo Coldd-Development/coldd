@@ -1,11 +1,27 @@
-// Reads only ClearlyDev's session cookie (ory_session...) and sends it only to coldd's own
+// Reads only ClearlyDev's session cookie (ory_...) and sends it only to coldd's own
 // server. Runs when that cookie changes (a new sign-in), when the browser starts, every 6
 // hours, and when the toolbar button is clicked. config.js holds this PC's key and is
 // written by scripts/setup-clearlydev-signin.cjs; it is never committed.
 importScripts('config.js');
 
 const ENDPOINT = 'https://ekinmytmudjwfaqaqswp.supabase.co/functions/v1/platform-sales-ingest';
-const isSession = (c) => /^ory_session/.test(c.name) && /(^|\.)clearlydev\.com$/.test(c.domain);
+const isSession = (c) => /^(__Secure-|__Host-)?ory_(?!.*continuity)/i.test(c.name) && /(^|\.)clearlydev\.com$/.test(c.domain);
+
+async function allCookies() {
+  try { return await chrome.cookies.getAll({ domain: 'clearlydev.com', partitionKey: {} }); }
+  catch (_) { return await chrome.cookies.getAll({ domain: 'clearlydev.com' }); }
+}
+
+// Nothing recognised: the cookie names (never their values) go to coldd's log to show why.
+async function reportNames(all) {
+  try {
+    await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-signin-key': SIGNIN_KEY },
+      body: JSON.stringify({ clearlydev_signin: '', names: all.map((c) => c.name + '@' + c.domain) }),
+    });
+  } catch (_) { /* only a hint */ }
+}
 
 function badge(text, title) {
   chrome.action.setBadgeText({ text });
@@ -14,8 +30,9 @@ function badge(text, title) {
 }
 
 async function send() {
-  const cookies = (await chrome.cookies.getAll({ domain: 'clearlydev.com' })).filter(isSession);
-  if (!cookies.length) { badge('!', 'Sign in to ClearlyDev to keep reviews coming in'); return; }
+  const all = await allCookies();
+  const cookies = all.filter(isSession);
+  if (!cookies.length) { badge('!', 'Sign in to ClearlyDev to keep reviews coming in'); await reportNames(all); return; }
   try {
     const res = await fetch(ENDPOINT, {
       method: 'POST',

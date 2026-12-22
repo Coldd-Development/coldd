@@ -47,10 +47,10 @@ export async function clearlyDevCookie(): Promise<string> {
   return env;
 }
 
-// Only ClearlyDev's own session cookie (ory_session_...), nothing else from the browser.
+// Only ClearlyDev's own session cookie (ory_...), nothing else from the browser.
 export function cleanSignin(raw: unknown): string {
   const pairs = String(raw ?? "").slice(0, 20000).split(/;\s*/).map((p) => p.trim())
-    .filter((p) => /^ory_session[A-Za-z0-9_]*=[A-Za-z0-9._~+/=%|-]{20,6000}$/.test(p));
+    .filter((p) => /^(__Secure-|__Host-)?ory_[A-Za-z0-9_-]*=[A-Za-z0-9._~+/=%|-]{20,6000}$/i.test(p) && !/^[^=]*continuity/i.test(p));
   return [...new Set(pairs)].slice(0, 4).join("; ");
 }
 
