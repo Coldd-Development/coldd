@@ -652,7 +652,8 @@
     // had already accumulated). Belt-and-suspenders: keeps this list real
     // even if that function is ever re-invoked without being re-enabled here.
     return window.coldSupabase.from('orders').select('*, order_items(*)').not('source', 'in', '("parcel","robux")').order('created_at', { ascending: false }).limit(20000).then(function (res) {
-      if (res.error) { console.error('[admin] failed to load orders:', res.error.message); ORDERS_LOADED = true; renderAll(); return; }
+      if (res.error) { console.error('[admin] failed to load orders:', res.error.message); if (!readAgain('orders', refreshOrders)) { ORDERS_LOADED = true; renderAll(); } return; }
+      READ_TRIES.orders = 0;
       var rows = res.data || [];
       // Unchanged since the last read (the Orders page re-reads every 30 seconds):
       // keep the same list so nothing rebuilds or redraws.
@@ -1110,8 +1111,9 @@
       window.coldSupabase.rpc('admin_product_storage_paths')
     ]).then(function (both) {
       var res = both[0];
-      if (res.error) { console.error('[admin] failed to load products:', res.error.message); if (!PRODUCTS_LOADED) { PRODUCTS_LOADED = true; renderAll(); } return; }
+      if (res.error) { console.error('[admin] failed to load products:', res.error.message); if (!readAgain('products', refreshProducts) && !PRODUCTS_LOADED) { PRODUCTS_LOADED = true; renderAll(); } return; }
       PRODUCTS_LOADED = true;
+      if (both[1] && both[1].error) readAgain('products', refreshProducts); else READ_TRIES.products = 0;
       var paths = {};
       ((both[1] && !both[1].error && both[1].data) || []).forEach(function (r) { paths[r.id] = r.storage_path; });
       (res.data || []).forEach(function (r) { r.storage_path = paths[r.id] || ''; });
@@ -1945,6 +1947,15 @@
   // public.platform_sales: ClearlyDev / Parcel / Creator Store / Payhip sales,
   // written by platform-sales-ingest (userscript, bots, email) or by hand.
   var PSALES = [], PSALES_LOADED = false, PSALES_SIG = '';
+  // A read that failed (a busy database) is tried again, so its figures never stay at zero.
+  // True while another try is coming; the caller then does not count the source as loaded.
+  var READ_TRIES = {};
+  function readAgain(key, fn) {
+    var n = READ_TRIES[key] = (READ_TRIES[key] || 0) + 1;
+    if (n > 5) return false;
+    setTimeout(fn, [2000, 5000, 10000, 20000, 40000][n - 1]);
+    return true;
+  }
   // What the group received for a Robux platform sale: the recorded net, else the price less Roblox's 30%.
   function psRbx(s) { return s.netRbx != null ? s.netRbx : rbxNet(s.amount); }
   var PSYNC = {}; // platform_sync_state rows by platform (background syncs, e.g. creator-store-sync)
@@ -1968,7 +1979,8 @@
       return window.coldSupabase.from('platform_sales').select('id, platform, external_id, product_id, sold_at, product_name, buyer_name, currency, amount, amount_usd, net_amount, net_usd, quantity, status, source, method:raw->>method, sale_type:raw->>sale_type, items:raw->items').order('sold_at', { ascending: false }).order('id');
     }).then(function (res) {
       var firstLoad = !PSALES_LOADED;
-      PSALES_LOADED = true;
+      if (!res.error) READ_TRIES.platform = 0;
+      if (!res.error || !readAgain('platform', refreshPlatformSales)) PSALES_LOADED = true;
       if (res.error) { console.error('[admin] platform sales:', res.error.message); if (curPanel === 'orders') renderOrders(); if (curPanel === 'analytics') renderAnalytics(); else if (curPanel === 'site') renderSite(); return; }
       // Unchanged since the last read: keep the same list so nothing rebuilds or redraws.
       var sig = JSON.stringify(res.data || []);
@@ -2004,7 +2016,9 @@
     if (!window.coldSupabase || PARCEL_RBX_LOADING) return Promise.resolve();
     PARCEL_RBX_LOADING = true;
     return window.coldSupabase.rpc('admin_parcel_robux').then(function (r) {
-      PARCEL_RBX_LOADING = false; PARCEL_RBX_LOADED = true;
+      PARCEL_RBX_LOADING = false;
+      if (!r.error) READ_TRIES.parcel = 0;
+      if (!r.error || !readAgain('parcel', refreshParcelRobux)) PARCEL_RBX_LOADED = true;
       if (r.error || !Array.isArray(r.data)) { if (r.error) console.error('[admin] parcel robux:', r.error.message); return; }
       var last = r.data[r.data.length - 1];
       var sig = r.data.length + ':' + (last ? last.join(',') : '');
@@ -8249,7 +8263,8 @@
       fetchAllRows(function () { return window.coldSupabase.from('marketplace_listings').select('product_id, marketplace, status').order('product_id').order('marketplace'); }),
       fetchAllRows(function () { return window.coldSupabase.from('marketplace_tasks').select('id, product_id, marketplace, title, done, created_at, done_at, done_by_name').order('created_at', { ascending: false }).order('id'); })
     ]).then(function (r) {
-      if (r[0].error || r[1].error) { console.error('[admin] marketplaces:', (r[0].error || r[1].error).message); return; }
+      if (r[0].error || r[1].error) { console.error('[admin] marketplaces:', (r[0].error || r[1].error).message); readAgain('market', refreshMarketplaces); return; }
+      READ_TRIES.market = 0;
       MP_LISTINGS = {};
       (r[0].data || []).forEach(function (row) { (MP_LISTINGS[row.product_id] = MP_LISTINGS[row.product_id] || {})[row.marketplace] = row.status; });
       MP_TASKS = r[1].data || [];
@@ -8695,6 +8710,7 @@
     ]).then(function (r) {
       // Unchanged since the last read: keep the same lists so nothing rebuilds or redraws.
       var sig = r[0].length + '|' + (r[0][0] ? r[0][0].purchase_id : '') + '|' + JSON.stringify(r[0].slice(0, 50)) + '|' + r[1].length + '|' + JSON.stringify(r[2] && r[2].data ? r[2].data.length : 0) + '|' + JSON.stringify((r[3] && r[3].data) || null);
+      READ_TRIES.bbb = 0;
       if (BBB.loaded && sig === BBB.sig) return;
       BBB.sig = sig;
       BBB.purchases = r[0].map(function (p) {
@@ -8711,7 +8727,7 @@
       if (BBB.configured !== false) BBB.configured = true;
       BBB.loaded = true;
       bbbRenderAll();
-    }).catch(function (err) { console.error('[admin] builtbybit tables:', err && err.message); if (!BBB.loaded) { BBB.loaded = true; bbbRenderAll(); } });
+    }).catch(function (err) { console.error('[admin] builtbybit tables:', err && err.message); if (!readAgain('bbb', refreshBbbData) && !BBB.loaded) { BBB.loaded = true; bbbRenderAll(); } });
   }
   // Asks the server to sync right now (it also syncs by itself every minute). Admin only.
   function bbbSync() {

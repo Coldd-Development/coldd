@@ -932,7 +932,7 @@
   }, readDatabase);
   fresh.then(saveCache, function () {});
   function fromCopy(c) { return c.r.map(function (x) { return { data: x.data, error: null }; }); }
-  var first = cached ? Promise.resolve(fromCopy(cached)) : new Promise(function (resolve, reject) {
+  var first = cached ? Promise.resolve(fromCopy(cached)) : ADMIN_PAGE ? fresh : new Promise(function (resolve, reject) {
     var useOlder = function () { if (older) resolve(fromCopy(older)); };
     setTimeout(useOlder, 4000);
     setTimeout(function () { reject(new Error('catalogue timed out')); }, 20000);
