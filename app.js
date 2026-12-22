@@ -173,10 +173,46 @@
       };
     })();
 
+    window.__saleView = function (p) {
+      var s = window.__saleEvent && window.__saleEvent();
+      if (!s || !p || !(p.priceNum > 0) || !window.__saleCovers || !window.__saleCovers(p, s)) return null;
+      var off = Math.round(p.priceNum * (s.pct / 100) * 100) / 100;
+      var usd = Math.round((p.priceNum - off) * 100) / 100;
+      if (!(off > 0) || !(usd > 0)) return null;
+      var cut = p.was > p.priceNum;
+      var rbx = !p.robuxDisabled && p.robuxPrice > 0 ? Math.round(p.robuxPrice * (1 - off / p.priceNum)) : null;
+      return {
+        usd: usd, was: cut ? p.was : p.priceNum, pct: cut ? Math.round((1 - usd / p.was) * 100) : s.pct,
+        rbx: rbx, rbxWas: rbx == null ? null : (p.robuxWas > p.robuxPrice ? p.robuxWas : p.robuxPrice)
+      };
+    };
+
     (function () {
+      function setText(el, txt) { if (el.textContent !== txt) el.textContent = txt; }
+      function syncSale(card, p, v, robux) {
+        var price = card.querySelector('.p-price-row .p-price');
+        if (!price) return;
+        var was = price.parentNode.querySelector('.p-was');
+        if (!was) {
+          was = document.createElement('span');
+          was.className = 'p-was';
+          price.parentNode.insertBefore(was, price);
+        }
+        var rbx = robux && v.rbx != null;
+        [[price, v.usd, v.rbx], [was, v.was, v.rbxWas]].forEach(function (x) {
+          if (x[0].getAttribute('data-usd') !== String(x[1])) x[0].setAttribute('data-usd', x[1]);
+          if (x[0].style.display) x[0].style.display = '';
+          setText(x[0], rbx ? 'R$ ' + Math.round(x[2]).toLocaleString('en-US')
+            : (p.robuxDisabled && window.__fiat) ? window.__fiat(x[1]) : (window.__money ? window.__money(x[1]) : '$' + x[1].toFixed(2)));
+        });
+        var off = card.querySelector('.p-off');
+        if (off) { if (off.style.display) off.style.display = ''; setText(off, '-' + v.pct + '%'); }
+      }
       function sync(card, byId, robux) {
         if (card.classList.contains('bundle-tile') || card.getAttribute('data-lic-mode') === 'resell') return;
         var p = byId[card.getAttribute('data-id')];
+        var sale = window.__saleView(p);
+        if (sale) { syncSale(card, p, sale, robux); return; }
         var rbx = robux && p && !p.robuxDisabled && p.robuxPrice > 0 && p.priceNum > 0 ? p.robuxPrice : null;
         var price = card.querySelector('.p-price-row .p-price, .p-price');
         if (rbx != null && price) {
@@ -229,7 +265,7 @@
         list.forEach(function (card) { if (card.isConnected) window.__syncRobuxCards(card); });
       }
       if (window.MutationObserver) new MutationObserver(function (muts) {
-        if (!(window.__currencyMode && window.__currencyMode() === 'robux')) return;
+        if (!(window.__currencyMode && window.__currencyMode() === 'robux') && !(window.__saleEvent && window.__saleEvent())) return;
         muts.forEach(function (m) {
           var t = m.target && m.target.nodeType === 1 ? m.target : null;
           var card = t && t.closest ? t.closest('.product[data-id]') : null;
@@ -355,6 +391,7 @@
       var css = document.createElement('style');
       css.id = 'p-wish-css';
       css.textContent =
+        '.p-sale-ribbon,.product.owned .p-sale-ribbon{top:10px;right:auto;left:10px}' +
         '.p-wish{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;' +
         'border:1px solid rgba(255,255,255,.14);background:rgba(14,15,19,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);' +
         'color:#f4f6f9;cursor:pointer;padding:0;transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s,border-color .16s}' +
@@ -3631,39 +3668,40 @@
           var base = isResell ? resellUsd : cur.priceNum;
           cur.price = base; cur.licence = cur.licence;
           var isFree = base <= 0;
-          if (pdPrice) pdPrice.textContent = isFree ? 'Free' : fiat(base);
+          var saleNow = isFree || isResell ? null : window.__saleView((window.__CATALOG || []).filter(function (c) { return c.id === cur.id; })[0]);
+          if (pdPrice) pdPrice.textContent = isFree ? 'Free' : fiat(saleNow ? saleNow.usd : base);
           if (pdPriceWas) {
-            if (!isFree && !isResell && cur.was > cur.priceNum) { pdPriceWas.textContent = fiat(cur.was); pdPriceWas.hidden = false; }
+            if (saleNow) { pdPriceWas.textContent = fiat(saleNow.was); pdPriceWas.hidden = false; }
+            else if (!isFree && !isResell && cur.was > cur.priceNum) { pdPriceWas.textContent = fiat(cur.was); pdPriceWas.hidden = false; }
             else pdPriceWas.hidden = true;
           }
           if (pdOff) {
             var offOn = !isFree && !isResell && cur.was > cur.priceNum;
-            pdOff.hidden = !offOn;
-            pdOff.textContent = offOn ? Math.round((1 - cur.priceNum / cur.was) * 100) + '% off' : '';
+            pdOff.hidden = !offOn && !saleNow;
+            pdOff.textContent = saleNow ? saleNow.pct + '% off' : offOn ? Math.round((1 - cur.priceNum / cur.was) * 100) + '% off' : '';
           }
           var rbxOverride = isResell ? (cur.resellRobuxPrice > 0 ? cur.resellRobuxPrice : 0) : (cur.robuxPrice > 0 ? cur.robuxPrice : 0);
+          var rbxWasNow = cur.robuxWas;
+          if (saleNow && saleNow.rbx != null) { rbxOverride = saleNow.rbx; rbxWasNow = saleNow.rbxWas; }
           if (pdPriceRbx) {
             var rbxTx = String(rbxOverride > 0 ? robuxRaw(rbxOverride) : robux(base)).replace(/^R\$\s*/, '');
-            var rbxWasTx = !isResell && rbxOverride > 0 && cur.robuxWas > rbxOverride ? String(robuxRaw(cur.robuxWas)).replace(/^R\$\s*/, '') : '';
+            var rbxWasTx = !isResell && rbxOverride > 0 && rbxWasNow > rbxOverride ? String(robuxRaw(rbxWasNow)).replace(/^R\$\s*/, '') : '';
             pdPriceRbx.innerHTML = 'or ' + RBX_ICON + ' ' + (rbxWasTx ? '<s style="color:var(--fg-3);font-weight:500;">' + esc(rbxWasTx) + '</s> ' : '') + esc(rbxTx) + ' with Robux';
             pdPriceRbx.hidden = isFree || isResell || !!cur.robuxDisabled;
           }
           if (pdPriceNote) pdPriceNote.hidden = isFree || isResell || !!cur.robuxDisabled;
           if (pdSale) pdSale.hidden = !(cur.was > cur.priceNum);
-          if (pdSaleEvent) {
-            var seOn = !isResell && !isFree && !(cur.was > cur.priceNum)
-              && window.__saleEvent && window.__saleEvent() && window.__saleCovers && window.__saleCovers(cur);
-            pdSaleEvent.hidden = !seOn;
-            if (seOn) pdSaleEvent.textContent = 'Sale −' + window.__saleEvent().pct + '% applied at checkout';
-          }
+          if (pdSaleEvent) pdSaleEvent.hidden = true;
           var robuxMode = window.__currencyMode ? window.__currencyMode() === 'robux' : false;
           licPriceEls.forEach(function (el) {
             var isResellOpt = el.getAttribute('data-licprice') === 'resell';
             if (robuxMode && !cur.robuxDisabled && !isResellOpt) {
-              var ov = cur.robuxPrice > 0 ? cur.robuxPrice : 0;
+              var licSale = window.__saleView((window.__CATALOG || []).filter(function (c) { return c.id === cur.id; })[0]);
+              var ov = licSale && licSale.rbx != null ? licSale.rbx : cur.robuxPrice > 0 ? cur.robuxPrice : 0;
               if (ov > 0) { el.textContent = robuxRaw(ov); return; }
             }
-            var pp = isResellOpt ? resellUsd : cur.priceNum;
+            var licUsd = isResellOpt ? null : window.__saleView((window.__CATALOG || []).filter(function (c) { return c.id === cur.id; })[0]);
+            var pp = isResellOpt ? resellUsd : licUsd ? licUsd.usd : cur.priceNum;
             el.textContent = (cur.robuxDisabled || isResellOpt) ? fiat(pp) : (window.__money ? window.__money(pp) : fiat(pp));
           });
           if (pdReferEarn) pdReferEarn.textContent = '$' + (Math.round(cur.priceNum * 0.3 * 100) / 100).toFixed(2);
@@ -4601,6 +4639,13 @@
         window.__coldOwned.load().then(cb, cb);
       }
       if (window.__wishSync) wishIds().forEach(function (id) { window.__wishSync(id, true); });
+      function wishSaleHtml(p) {
+        var v = window.__saleView(p);
+        if (!v) return wishPriceText(p);
+        var rbx = window.__currencyMode && window.__currencyMode() === 'robux' && v.rbx != null;
+        function txt(usd, r) { return rbx ? 'R$ ' + Math.round(r).toLocaleString('en-US') : (p.robuxDisabled && window.__fiat) ? window.__fiat(usd) : (window.__money ? window.__money(usd) : '$' + usd); }
+        return '<span class="dp-was">' + txt(v.was, v.rbxWas) + '</span>' + txt(v.usd, v.rbx);
+      }
       function wishPriceText(p) {
         var robuxMode = window.__currencyMode ? window.__currencyMode() === 'robux' : false;
         var rbx = robuxMode && p.robuxPrice > 0 ? p.robuxPrice : null;
@@ -4662,7 +4707,7 @@
         el.innerHTML = banner + items.map(function (p) {
           var href = '/product/' + encodeURIComponent(p.id);
           var inDeal = bundle && bundle.slugs.indexOf(p.id) !== -1;
-          var priceHtml = wishPriceText(p);
+          var priceHtml = inDeal ? wishPriceText(p) : wishSaleHtml(p);
           if (inDeal) {
             var basePct = bundle.anchorSlug === p.id && bundle.anchorPct > 0 ? bundle.anchorPct : bundle.itemPct;
             var pct = allDealItemsWished ? Math.max(basePct, bundle.itemPct + bundle.bundlePct) : basePct;
@@ -4688,7 +4733,7 @@
         var items = ids.map(function (id) { return cat.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);
         el.innerHTML = items.length ? items.map(function (p) {
           return '<div class="dash-row" data-id="' + esc(p.id) + '"><span class="dr-thumb" style="background-image:url(\'' + p.image + '\')"></span>' +
-            '<div class="dr-main"><a class="dr-title-link" href="/product/' + encodeURIComponent(p.id) + '">' + esc(p.title) + '</a><div class="dr-sub"><span class="p-price" data-usd="' + p.priceNum + '">' + wishPriceText(p) + '</span></div></div>' +
+            '<div class="dr-main"><a class="dr-title-link" href="/product/' + encodeURIComponent(p.id) + '">' + esc(p.title) + '</a><div class="dr-sub"><span class="p-price" data-fixed="1">' + wishSaleHtml(p) + '</span></div></div>' +
             '<div class="dr-actions"><button class="p-add wl-add" type="button">Add to cart</button><button class="p-buy wl-buy" type="button">Buy now</button></div></div>';
         }).join('') : '<p class="dash-empty-note">Nothing saved yet - tap the heart on any product to add it here.</p>';
       }
