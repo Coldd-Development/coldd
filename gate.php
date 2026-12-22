@@ -2,12 +2,9 @@
 // Serves every page (via .htaccess) and holds it back while the site is in maintenance.
 declare(strict_types=1);
 
-header('X-Frame-Options: SAMEORIGIN');
 header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/ https://static.cloudflareinsights.com");
-header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: strict-origin-when-cross-origin');
-header('Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), payment=(self)');
-header('Strict-Transport-Security: max-age=31536000');
+// X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy and HSTS are added by Cloudflare
+// to every response, static files included. Sending them here too doubled them.
 
 const GATE_SB_URL = 'https://ekinmytmudjwfaqaqswp.supabase.co';
 const GATE_SB_KEY = 'sb_publishable_q5JwjFnMT_0Uhu5rAlAkQA_DEGnhwV7';
@@ -292,7 +289,6 @@ if (isset($_GET['pass']) || isset($_GET['clear'])) {
 if (isset($_GET['asset'])) {
     $name = (string)$_GET['asset'];
     if (!in_array($name, GATE_ADMIN_ASSETS, true)) { http_response_code(404); exit; }
-    header('X-Content-Type-Options: nosniff');
     if (!gate_admin_ok()) { http_response_code(403); header('Cache-Control: private, no-store'); exit; }
     $ar = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__));
     $af = $ar ? $ar . '/' . $name : '';
