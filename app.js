@@ -1815,7 +1815,7 @@
         var seoBase = {
           title: shop.getAttribute('data-base-title') || document.title,
           desc: shop.getAttribute('data-base-desc') || (document.querySelector('meta[name="description"]') || {}).content || '',
-          canonical: 'https://coldd.dev' + (base && base.charAt(0) === '/' ? base : '/shop'),
+          canonical: 'https://coldd.dev' + (base && base.charAt(0) === '/' ? base : '/shop') + '/',
           h1: shop.getAttribute('data-base-h1') || (srH1 ? srH1.textContent : '')
         };
         var shellImg = pathCat ? ((document.querySelector('meta[property="og:image"]') || {}).content || '') : '';
@@ -6641,7 +6641,12 @@
         }).sort(function (a, b) { return a.n.localeCompare(b.n); }).forEach(function (o) {
           var opt = document.createElement('option'); opt.value = o.c; opt.textContent = o.n; coCountrySel.appendChild(opt);
         });
+        try {
+          var pickedCountry = sessionStorage.getItem('coldd_co_country') || '';
+          if (/^[A-Z]{2}$/.test(pickedCountry) && coCountrySel.querySelector('option[value="' + pickedCountry + '"]')) coCountrySel.value = pickedCountry;
+        } catch (e) {}
         coCountrySel.addEventListener('change', function () {
+          try { sessionStorage.setItem('coldd_co_country', coCountrySel.value); } catch (e) {}
           var field = coCountrySel.closest('.co-country');
           if (field) field.classList.remove('is-missing');
           if (coCountryErr) coCountryErr.textContent = '';
@@ -7561,7 +7566,10 @@
             if (errEl && errEl.textContent.indexOf('before choosing a payment method') !== -1) requiredAgreementsOk();
           });
         });
-        openBtn.addEventListener('click', function () { if (requiredAgreementsOk()) openModal(); });
+        openBtn.addEventListener('click', function () {
+          if (coCountrySel && !coCountryValue()) { askForCountry(); return; }
+          if (requiredAgreementsOk()) openModal();
+        });
         if (closeBtn) closeBtn.addEventListener('click', closeModal);
         modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
         if (searchInput) searchInput.addEventListener('input', function () { filterTiles(searchInput.value); });
@@ -7974,6 +7982,7 @@
       }
 
       function tryPlaceOrder() {
+        if (coCountrySel && !coCountryValue()) { askForCountry(); return; }
         if (!validateBeforeOrder()) return;
         if (!offerShown && offerHasContent()) {
           offerShown = true;
