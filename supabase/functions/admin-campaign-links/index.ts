@@ -44,7 +44,7 @@ function slugify(raw: string) {
 // file at the top of the site (real pages win on the server and the link would be dead).
 const RESERVED = new Set([
   "about", "admin", "assets", "cdn", "checkout", "claim", "contact", "dashboard", "faq", "fonts", "forgot",
-  "lock", "market", "marketplace", "mp-logos", "og", "privacy-policy", "product", "refund-policy",
+  "lock", "market", "marketplace", "mp-logos", "og", "privacy-policy", "product", "refund-policy", "discord",
   "resell-license", "reset", "reviews", "scripts", "shop", "signin", "signup", "success", "supabase",
   "terms-of-service", "vendor", "go", "404", "index", "callback", "roblox-callback", "tiktok-callback",
   "youtube-callback", "download", "gate-probe-check", "blog", "tutorials", "cart", "account", "api",
