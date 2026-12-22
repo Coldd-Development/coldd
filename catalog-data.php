@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// /catalog-data.php/v1.js - everything catalog.js needs to draw the shop, as one JSON file.
+// /catalog-data.php/v2.js - everything catalog.js needs to draw the shop, as one JSON file.
 //
 // Every page view used to run six database reads in Frankfurt (1.7 MB, 1-4 s). They are read
 // here at most once a minute, with the public key (so only what any visitor may read), and
@@ -74,7 +74,7 @@ function cd_refresh(string $file, int $timeout): ?string {
     return $json;
 }
 
-if (parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) !== '/catalog-data.php/v1.js') {
+if (parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) !== '/catalog-data.php/v2.js') {
     http_response_code(404);
     header('Cache-Control: no-store');
     exit;

@@ -952,7 +952,7 @@
       if (newest.length) {
         function escNr(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
         track.innerHTML = newest.map(function (p) {
-          return '<div class="nr-slide"><span class="nr-bg" style="background-image:url(\'' + p.image + '\')"></span><div class="nr-cap"><span class="nr-chip">New</span><span class="nr-title">' + escNr(p.title) + '</span><a class="btn nr-view" href="/product/' + encodeURIComponent(p.id) + '">View product</a></div></div>';
+          return '<div class="nr-slide"><span class="nr-bg" style="background-image:url(\'' + window.imgThumb(p.imageFull || p.image, 1600) + '\')"></span><div class="nr-cap"><span class="nr-chip">New</span><span class="nr-title">' + escNr(p.title) + '</span><a class="btn nr-view" href="/product/' + encodeURIComponent(p.id) + '">View product</a></div></div>';
         }).join('');
         if (dotsWrap) dotsWrap.innerHTML = newest.map(function () { return '<span class="nr-dot"></span>'; }).join('');
       }
@@ -3621,7 +3621,7 @@
             pdWarm[src] = true; pdWarmBusy++;
             var im = new Image(); im.decoding = 'async';
             im.onload = im.onerror = function () { pdWarmBusy--; warmPump(); };
-            im.src = src;
+            im.src = window.imgThumb(src, 1600);
           }
         }
         function warmAround() {
@@ -3635,17 +3635,22 @@
         if (pdImg) {
           pdImg.style.transition = 'opacity .18s ease';
           pdImg.addEventListener('load', function () { pdImg.style.opacity = ''; warmAround(); });
-          pdImg.addEventListener('error', function () { pdImg.style.opacity = ''; });
+          pdImg.addEventListener('error', function () {
+            pdImg.style.opacity = '';
+            var full = curGallery[curIdx];
+            if (full && pdImg.src.indexOf('/thumb.php/') > 0) pdImg.src = full;
+          });
         }
         if (pdMain) pdMain.addEventListener('pointerenter', warmAround);
         function setMain(src) {
           hideVideo();
           if (pdImg) {
             var hadSrc = pdImg.getAttribute('src') || '';
-            if (window.__gifvSetImg) window.__gifvSetImg(pdImg, src || ''); else pdImg.src = src || '';
+            var shown = src ? window.imgThumb(src, 1600) : '';
+            if (window.__gifvSetImg) window.__gifvSetImg(pdImg, shown); else pdImg.src = shown;
             pdImg.alt = cur && cur.title ? cur.title : '';
             if (src && !isGifSrc(src)) pdWarm[src] = true;
-            pdImg.style.opacity = hadSrc && src && hadSrc !== src && !isGifSrc(src) && !pdImg.complete ? '.5' : '';
+            pdImg.style.opacity = hadSrc && src && hadSrc !== shown && !isGifSrc(src) && !pdImg.complete ? '.5' : '';
           }
           pdThumbs && pdThumbs.querySelectorAll('.pd-thumb').forEach(function (t) {
             t.classList.toggle('active', t.getAttribute('data-src') === src);
@@ -3666,7 +3671,7 @@
         if (pdImgPrev) pdImgPrev.addEventListener('click', function () { stepMain(-1); });
         if (pdImgNext) pdImgNext.addEventListener('click', function () { stepMain(1); });
         function gallery(p) {
-          var imgs = p.image ? [p.image] : [];
+          var imgs = p.image ? [p.imageFull || p.image] : [];
           if (Array.isArray(p.gallery) && p.gallery.length) {
             p.gallery.forEach(function (src) { if (src && imgs.indexOf(src) < 0) imgs.push(src); });
           }
@@ -4061,7 +4066,7 @@
               } else {
                 t.setAttribute('data-src', m.src); t.setAttribute('aria-label', 'View image');
               }
-              if (m.src) t.style.backgroundImage = "url('" + m.src + "')";
+              if (m.src) t.style.backgroundImage = "url('" + (m.video ? m.src : window.imgThumb(m.src, 320)) + "')";
               var more = i === THUMB_SHOW - 1 && media.length > THUMB_SHOW;
               if (more) t.insertAdjacentHTML('beforeend', '<span class="pd-thumb-more">+' + (media.length - THUMB_SHOW + 1) + '</span>');
               t.addEventListener('click', function () {
@@ -4167,7 +4172,7 @@
           var desc = p.desc || (p.longDesc || '').replace(/<[^>]+>/g, '') ||
             (p.title + ', a ' + (p.cat || 'game') + ' asset for ' + (p.platform || 'Roblox') + ' from coldd.');
 
-          seo.apply({ title: title, description: desc, path: path, image: p.image, type: 'product' });
+          seo.apply({ title: title, description: desc, path: path, image: p.imageFull || p.image, type: 'product' });
 
           var offer = {
             '@type': 'Offer',
@@ -4183,7 +4188,7 @@
             '@type': 'Product',
             name: p.title,
             description: seo.clamp(desc, 300),
-            image: [seo.abs(p.image)],
+            image: [seo.abs(p.imageFull || p.image)],
             sku: p.id,
             category: p.cat || '',
             brand: { '@type': 'Brand', name: 'coldd Development' },
@@ -4950,7 +4955,7 @@
           var kind = orderKind(r);
           var items = o.order_items || [];
           var first = items[0];
-          var img = (first && first.products && first.products.image) ? window.imgUrl(first.products.image) : '/banner.jpg';
+          var img = (first && first.products && first.products.image) ? window.imgThumb(first.products.image, 640) : '/banner.jpg';
           var titles = esc(items.map(orderItemTitle).join(', ') || ' - ');
           var resell = items.some(function (i) { return i.licence === 'resell'; });
           var note = kind === 'sent' ? 'Sent as gift' : (o.status !== 'paid' ? o.status.charAt(0).toUpperCase() + o.status.slice(1) : (resell ? 'Resell licence' : ''));
@@ -5007,7 +5012,7 @@
             var items = o.order_items || [];
             var first = items[0];
             var slug = first ? first.product_slug : '';
-            var img = (first && first.products && first.products.image) ? window.imgUrl(first.products.image) : '/banner.jpg';
+            var img = (first && first.products && first.products.image) ? window.imgThumb(first.products.image, 640) : '/banner.jpg';
             var titles = esc(items.map(function (i) { return i.title; }).join(', ') || ' - ');
             var actions = slug ? '<a class="btn btn-ghost dr-btn" href="/product/' + encodeURIComponent(slug) + '">' + window.msym('visibility') + 'View</a>' : '';
             if (slug && o.status === 'paid') {
@@ -5115,7 +5120,7 @@
         owned.forEach(function (item) {
           var slug = item.product_slug;
           var href = '/product/' + encodeURIComponent(slug);
-          var img = item.products && item.products.image ? window.imgUrl(item.products.image) : '/banner.jpg';
+          var img = item.products && item.products.image ? window.imgThumb(item.products.image, 640) : '/banner.jpg';
           var file = ownedFileText(slug);
           var ad = ownedAddons(slug);
           var card = document.createElement('div');
@@ -5230,7 +5235,7 @@
             var item = ownedItem(addonSlug);
             var chosen = ownedAddons(addonSlug).available.filter(function (a) { return addonPicked[a.id]; });
             if (!item || !chosen.length || !window.__cartAdd) return;
-            window.__cartAdd({ id: item.product_slug, title: item.title, image: item.products && item.products.image ? window.imgUrl(item.products.image) : '/banner.jpg', tag: '', addonOnly: true,
+            window.__cartAdd({ id: item.product_slug, title: item.title, image: item.products && item.products.image ? window.imgThumb(item.products.image, 640) : '/banner.jpg', tag: '', addonOnly: true,
               addons: chosen.map(function (a) { return { id: a.id, title: a.title, usd: a.usd, robux: a.robux, ticket: a.ticket }; }) });
             closeAddons();
             if (window.__openCart) window.__openCart();
@@ -7824,7 +7829,7 @@
               resellEl.className = 'co-offer-resell' + (allAdded ? ' added' : '');
               var stack = resellSlugs.slice(0, 3).map(function (slug) {
                 var sp = cat.filter(function (x) { return x.id === slug; })[0];
-                return sp ? '<i style="background-image:url(\'' + window.imgUrl(sp.image) + '\')"></i>' : '';
+                return sp ? '<i style="background-image:url(\'' + window.imgThumb(sp.image, 320) + '\')"></i>' : '';
               }).join('');
               resellEl.setAttribute('aria-label', heading);
               resellEl.innerHTML =
@@ -8461,7 +8466,7 @@
                   Math.round((1 - it.itemPriceUsd / it.priceUsd) * 100) + '% off</span>';
               return '<div class="dash-card glass dl-item tu-item' + (on ? ' is-in' : '') + (it.anchor && !it.resell && it.itemPriceUsd < it.priceUsd - 0.005 ? ' is-anchor' : '') + '" data-slug="' + esc(it.slug) + '">' +
                 '<div class="dl-top">' +
-                  '<span class="dl-thumb" style="background-image:url(\'' + window.imgUrl(it.image) + '\')"></span>' +
+                  '<span class="dl-thumb" style="background-image:url(\'' + window.imgThumb(it.image, 640) + '\')"></span>' +
                   '<div class="dl-info"><div class="dl-name">' + esc(it.title) + '</div><div class="dl-meta">' + metaHtml + '</div></div>' +
                   '<div class="dl-actions"><button class="btn ' + (on ? 'btn-tinted tu-added' : 'btn-ghost') + ' tu-toggle" type="button" data-slug="' + esc(it.slug) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
                     (on ? TICK + '<span>Added</span>' : '<span>Add</span>') + '</button></div>' +
@@ -8511,7 +8516,7 @@
               var cid = it.resell ? (it.slug + '--resell') : it.slug;
               var line = cart.filter(function (c) { return c.id === cid; })[0];
               if (!line) {
-                line = { id: cid, title: it.title, price: it.priceUsd, image: window.imgUrl(it.image), tag: '', licence: it.resell ? 'resell' : 'standard', qty: 1 };
+                line = { id: cid, title: it.title, price: it.priceUsd, image: window.imgThumb(it.image, 640), tag: '', licence: it.resell ? 'resell' : 'standard', qty: 1 };
                 cart.push(line);
               }
               if (dealFor) line.deal = dealFor(it);

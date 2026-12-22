@@ -6,6 +6,20 @@
     if (p.charAt(0) === '/' || /^https?:\/\//.test(p) || p.indexOf('data:') === 0 || p.indexOf('blob:') === 0) return p;
     return '/' + p;
   };
+  window.imgThumb = function (p, w) {
+    var src = window.imgUrl(p);
+    var m = /^https:\/\/cdn\.coldd\.dev\/(media\/[A-Za-z0-9._\/-]+\.(?:png|jpe?g|webp))$/i.exec(src);
+    return m && src.indexOf('..') < 0 ? 'https://coldd.dev/thumb.php/' + (w || 640) + '/' + m[1] + '.webp' : src;
+  };
+  var ADMIN_PAGE = /^\/admin(\/|$)/.test(location.pathname);
+  (function () {
+    var els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+    els.forEach(function (e) { io.observe(e); });
+  })();
 
   (function () {
     var GIF = /^(https:\/\/cdn\.coldd\.dev\/media\/.+)\.gif$/i;
@@ -555,7 +569,8 @@
       title: row.title,
       price: fmtPrice(priceNum),
       priceNum: priceNum,
-      image: window.imgUrl(row.image),
+      image: ADMIN_PAGE ? window.imgUrl(row.image) : window.imgThumb(row.image, 640),
+      imageFull: window.imgUrl(row.image),
       cat: row.cat,
       desc: row.description,
       resell: !!row.resell_available,
@@ -726,7 +741,7 @@
     });
     var rbxOk = prods.every(function (p) { return bundleItemRobux(p, 0) != null; });
     return { b: b, token: b.token, title: b.title, desc: b.description || '', pct: pct, prods: prods, cover: cover,
-             image: window.imgUrl(b.image || cover.image), listUsd: round2(listUsd), priceUsd: round2(priceUsd),
+             image: b.image ? window.imgThumb(b.image, 640) : cover.image, listUsd: round2(listUsd), priceUsd: round2(priceUsd),
              listRbx: rbxOk ? listRbx : null, priceRbx: rbxOk ? priceRbx : null };
   };
   function bundleItemRobux(p, pct) {
@@ -856,18 +871,36 @@
   var needsContent = dataThenAttr.indexOf('blog.js') >= 0;
   var contentTypes = needsContent ? ['post', 'tutorial', 'release', 'sale_event'] : ['sale_event'];
   var PRODUCT_PUBLIC_COLS = 'id, slug, title, description, long_description, image, gallery, video, cat, subcat, platform, page, tech, price_usd, was_price, robux_price, robux_disabled, robux_sale_price, test_url, resell_available, resell_price_usd, resell_robux_price, roblox_gamepass_id, roblox_universe_id, version, versions, changelog, last_released_version, featured, featured_order, priority, rating, reviews_count, is_active, weekly_deal, weekly_deal_auto, weekly_deal_excluded, weekly_deal_pct, created_at, updated_at';
-  var contentQuery = window.coldSupabase.from('content').select('*').in('type', contentTypes).eq('visible', true).order('created_at', { ascending: false }).limit(20000);
+  function contentQuery() { return window.coldSupabase.from('content').select('*').in('type', contentTypes).eq('visible', true).order('created_at', { ascending: false }).limit(20000); }
 
+  var SNAP_KEYS = ['products', 'reviews', 'content', 'bundles', 'addons', 'demand'];
+  function readSnapshot() {
+    if (needsContent || ADMIN_PAGE || !window.fetch) return Promise.reject();
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(reject, 5000);
+      fetch('/catalog-data.php/v2.js', { cache: 'no-cache', credentials: 'omit' })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (j) {
+          if (!j || !SNAP_KEYS.every(function (k) { return Array.isArray(j[k]); }) || !j.products.length) throw new Error('snapshot');
+          clearTimeout(t); resolve(j);
+        })
+        .catch(reject);
+    });
+  }
+  var snapshot = readSnapshot();
   if (dataThenAttr.indexOf('app.js') >= 0) {
-    try { window.__demandP = window.coldSupabase.rpc('catalog_demand_signals', {}).then(function (r) { return r; }); } catch (e) {}
+    window.__demandP = snapshot.then(function (j) { return { data: j.demand, error: null }; }, function () {
+      return window.coldSupabase.rpc('catalog_demand_signals', {}).then(function (r) { return r; });
+    });
+    window.__demandP.catch(function () {});
   }
 
   var CACHE_KEY = 'coldd_catalog_cache_v1:' + contentTypes.join(',');
   var CACHE_MAX_AGE = 15 * 60 * 1000;
-  var cached = null;
+  var cached = null, older = null;
   try {
     var raw = localStorage.getItem(CACHE_KEY);
-    if (raw) { cached = JSON.parse(raw); if (!cached || !cached.r || Date.now() - cached.at > CACHE_MAX_AGE) cached = null; }
+    if (raw) { older = JSON.parse(raw); if (!older || !older.r || Date.now() - older.at > 864e5) older = null; cached = older && Date.now() - older.at <= CACHE_MAX_AGE ? older : null; }
   } catch (e) { cached = null; }
   function saveCache(results) {
     if (!results || results.some(function (x) { return !x || x.error; })) return;
@@ -877,7 +910,7 @@
     if (window.requestIdleCallback) window.requestIdleCallback(save, { timeout: 3000 }); else setTimeout(save, 500);
   }
 
-  var fresh = Promise.all([
+  function readDatabase() { return Promise.all([
     window.coldSupabase.from('products').select(PRODUCT_PUBLIC_COLS).eq('is_active', true).limit(20000),
     window.coldSupabase
       .from('reviews')
@@ -885,7 +918,7 @@
       .eq('status', 'approved')
       .order('created_at', { ascending: false })
       .limit(20000),
-    contentQuery,
+    contentQuery(),
     window.coldSupabase.from('bundle_deals')
       .select('token, slug, title, description, cover_slug, image, slugs, bundle_pct, home_featured, home_order')
       .eq('source', 'curated').eq('active', true).order('created_at', { ascending: false }).limit(200),
@@ -893,9 +926,19 @@
       .select('id, product_id, title, description, price_usd, price_robux, file_name, has_file, sort_order')
       .eq('active', true).order('sort_order', { ascending: true }).limit(2000)
       .then(function (r) { return r; }, function () { return { data: [], error: true }; })
-  ]);
+  ]); }
+  var fresh = snapshot.then(function (j) {
+    return SNAP_KEYS.slice(0, 5).map(function (k) { return { data: j[k], error: null }; });
+  }, readDatabase);
   fresh.then(saveCache, function () {});
-  (cached ? Promise.resolve(cached.r.map(function (x) { return { data: x.data, error: null }; })) : fresh)
+  function fromCopy(c) { return c.r.map(function (x) { return { data: x.data, error: null }; }); }
+  var first = cached ? Promise.resolve(fromCopy(cached)) : new Promise(function (resolve, reject) {
+    var useOlder = function () { if (older) resolve(fromCopy(older)); };
+    setTimeout(useOlder, 4000);
+    setTimeout(function () { reject(new Error('catalogue timed out')); }, 20000);
+    fresh.then(function (r) { if (older && r[0].error) useOlder(); else resolve(r); }, function (e) { useOlder(); reject(e); });
+  });
+  first
     .then(function (results) {
       var prodRes = results[0], revRes = results[1], contentRes = results[2], bundleRes = results[3], addonRes = results[4];
       window.__BUNDLES = (bundleRes && !bundleRes.error && bundleRes.data) ? bundleRes.data : [];
