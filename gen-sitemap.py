@@ -30,7 +30,7 @@ SKIP_SLUGS = {'guess-the-number-test'}
 # deliberately absent: they carry noindex and are disallowed in robots.txt.
 STATIC_PAGES = [
     ('/', 'weekly', '1.0'),
-    ('/shop', 'weekly', '0.9'),
+    ('/shop/', 'weekly', '0.9'),
     ('/shop/game-templates/', 'weekly', '0.8'),
     ('/shop/maps/', 'weekly', '0.8'),
     ('/shop/scripts-ui/', 'weekly', '0.8'),
@@ -42,12 +42,12 @@ STATIC_PAGES = [
     ('/shop/weapons/', 'weekly', '0.8'),
     ('/shop/vehicles/', 'weekly', '0.8'),
     ('/shop/animations-vfx/', 'weekly', '0.8'),
-    ('/faq', 'monthly', '0.6'),
-    ('/about', 'monthly', '0.5'),
-    ('/resell-license', 'yearly', '0.3'),
-    ('/terms-of-service', 'yearly', '0.2'),
-    ('/privacy-policy', 'yearly', '0.2'),
-    ('/refund-policy', 'yearly', '0.2'),
+    ('/faq/', 'monthly', '0.6'),
+    ('/about/', 'monthly', '0.5'),
+    ('/resell-license/', 'yearly', '0.3'),
+    ('/terms-of-service/', 'yearly', '0.2'),
+    ('/privacy-policy/', 'yearly', '0.2'),
+    ('/refund-policy/', 'yearly', '0.2'),
 ]
 
 
