@@ -656,10 +656,10 @@
       if (thumb && !ribbon) {
         var r = document.createElement('span');
         r.className = 'p-sale-ribbon';
-        r.textContent = 'Sale −' + s.pct + '%';
+        r.textContent = '-' + s.pct + '%';
         thumb.appendChild(r);
       } else if (ribbon) {
-        ribbon.textContent = 'Sale −' + s.pct + '%';
+        ribbon.textContent = '-' + s.pct + '%';
       }
     });
   };

@@ -60,6 +60,9 @@ export type PricedLine = {
   baseUnitPrice: number;
   bundlePct: number;
   dealPct: number;
+  // The product's price before its own sale (products.was_price), standard
+  // licence only; 0 when it isn't on sale. A sale event never stacks on it.
+  wasUsd?: number;
 };
 
 export async function priceItems(
@@ -73,7 +76,7 @@ export async function priceItems(
   const slugs = Array.from(new Set(items.map((i) => String(i.slug || ""))));
   const { data: products, error } = await admin
     .from("products")
-    .select("id, slug, title, price_usd, resell_available, resell_price_usd, platform, cat, product_legal(min_sale_usd, disallow_sales, max_discount_pct, can_be_free)")
+    .select("id, slug, title, price_usd, was_price, resell_available, resell_price_usd, platform, cat, product_legal(min_sale_usd, disallow_sales, max_discount_pct, can_be_free)")
     .in("slug", slugs)
     .eq("is_active", true);
   if (error) return { ok: false, error: "Could not load products." };
@@ -239,6 +242,7 @@ export async function priceItems(
       baseUnitPrice,
       bundlePct: bundlePctApplied,
       dealPct: bundlePctApplied || crossSellPct,
+      wasUsd: licence === "standard" && Number(product.was_price) > baseUnitPrice ? Number(product.was_price) : 0,
     });
   }
 
@@ -527,6 +531,15 @@ export async function activeSaleEvent(admin: any): Promise<SaleEvent | null> {
   return null;
 }
 
+// The share of a line's price the sale takes off. A product already on its own
+// sale gets the better of the two, never both: the event's percentage counts
+// from its original price. Must match app.js's __saleRate.
+export function saleEventRate(li: PricedLine, pct: number): number {
+  const was = Number(li.wasUsd) || 0;
+  if (!(was > li.baseUnitPrice) || !(li.baseUnitPrice > 0)) return pct / 100;
+  return Math.max(0, 1 - (1 - pct / 100) * was / li.baseUnitPrice);
+}
+
 // The sale event's dollar discount for this cart - the scoped % off,
 // capped by the legal headroom of just the lines the sale covers. Zero if
 // there's no sale or nothing in scope.
@@ -540,5 +553,6 @@ export function saleEventDiscount(lines: PricedLine[], sale: SaleEvent | null): 
   };
   const scoped = lines.filter(inScope);
   if (!scoped.length) return { discount: 0, pct: 0 };
-  return { discount: flatPctDiscount(scoped, sale.pct).discount, pct: sale.pct };
+  const raw = scoped.filter((li) => !li.disallowSales).reduce((sum, li) => sum + li.unitPrice * li.qty * saleEventRate(li, sale.pct), 0);
+  return { discount: Math.max(0, Math.round((Math.min(raw, legalHeadroom(scoped)) + 1e-9) * 100) / 100), pct: sale.pct };
 }

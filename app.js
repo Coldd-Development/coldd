@@ -173,16 +173,31 @@
       };
     })();
 
+    window.__saleRate = function (p, s) {
+      if (!(p.was > p.priceNum) || !(p.priceNum > 0)) return s.pct / 100;
+      return Math.max(0, 1 - (1 - s.pct / 100) * p.was / p.priceNum);
+    };
+    window.__saleCartOff = function (lines, find) {
+      var s = window.__saleEvent && window.__saleEvent();
+      if (!s || !window.__saleCovers) return 0;
+      var raw = lines.reduce(function (t, i) {
+        var p = find(i.id);
+        if (!window.__saleCovers(p, s)) return t;
+        var resell = i.licence === 'resell' || /--resell$/.test(String(i.id));
+        return t + i.price * i.qty * (resell ? s.pct / 100 : window.__saleRate(p, s));
+      }, 0);
+      return Math.round((raw + 1e-9) * 100) / 100;
+    };
     window.__saleView = function (p) {
       var s = window.__saleEvent && window.__saleEvent();
       if (!s || !p || !(p.priceNum > 0) || !window.__saleCovers || !window.__saleCovers(p, s)) return null;
-      var off = Math.round(p.priceNum * (s.pct / 100) * 100) / 100;
+      var off = Math.round((p.priceNum * window.__saleRate(p, s) + 1e-9) * 100) / 100;
       var usd = Math.round((p.priceNum - off) * 100) / 100;
       if (!(off > 0) || !(usd > 0)) return null;
       var cut = p.was > p.priceNum;
       var rbx = !p.robuxDisabled && p.robuxPrice > 0 ? Math.round(p.robuxPrice * (1 - off / p.priceNum)) : null;
       return {
-        usd: usd, was: cut ? p.was : p.priceNum, pct: cut ? Math.round((1 - usd / p.was) * 100) : s.pct,
+        usd: usd, was: cut ? p.was : p.priceNum, pct: s.pct,
         rbx: rbx, rbxWas: rbx == null ? null : (p.robuxWas > p.robuxPrice ? p.robuxWas : p.robuxPrice)
       };
     };
@@ -2917,14 +2932,10 @@
         return money(subtotal() + addonsUsd());
       }
       function saleOffUsd() {
-        var s = window.__saleEvent && window.__saleEvent();
-        if (!s || !window.__saleCovers) return 0;
-        var scoped = cart.reduce(function (t, i) {
-          var base = String(i.id).replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
-          var p = (window.__CATALOG || []).filter(function (c) { return c.id === base; })[0] || null;
-          return window.__saleCovers(p, s) ? t + i.price * i.qty : t;
-        }, 0);
-        return Math.round(scoped * (s.pct / 100) * 100) / 100;
+        return window.__saleCartOff(cart, function (id) {
+          var base = String(id).replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
+          return (window.__CATALOG || []).filter(function (c) { return c.id === base; })[0] || null;
+        });
       }
       function orderOffUsd() {
         var sub = subtotal(), d = saleOffUsd(), tier = null;
@@ -6525,12 +6536,7 @@
         return (window.__CATALOG || []).filter(function (c) { return c.id === base; })[0] || null;
       }
       function saleEventDiscountUsd() {
-        var s = window.__saleEvent && window.__saleEvent();
-        if (!s) return 0;
-        var scoped = cart.reduce(function (sum, i) {
-          return window.__saleCovers(catForCartItem(i.id), s) ? sum + i.price * i.qty : sum;
-        }, 0);
-        return Math.round(scoped * (s.pct / 100) * 100) / 100;
+        return window.__saleCartOff(cart, catForCartItem);
       }
       function stackDiscounts(sub, parts) {
         if (!(sub > 0)) return 0;
