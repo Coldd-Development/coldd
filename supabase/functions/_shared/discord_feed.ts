@@ -9,10 +9,13 @@
 //   { bot: 'pair', label?, bot_user? }        -> { status, fingerprint }
 //   { bot: 'state' }                          -> { channels: { <channel id>: <newest stored message id> } }
 //   { bot: 'messages', messages: [...] }      -> { ok, stored, parsed }
+//   { bot: 'free_products' }                  -> { products, categories } (free_products_feed.ts)
+//   { bot: 'free_products', report: "..." }   -> { ok }, the outcome goes to the function log
 //
 // Messages are stored as they came (discord_feed_messages) and read by parcel_feed.ts.
 
 import { processFeed, retryWaiting } from "./parcel_feed.ts";
+import { freeProducts } from "./free_products_feed.ts";
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
@@ -93,6 +96,15 @@ export async function handleBot(req: Request, body: Obj, sb: Obj): Promise<Respo
       channels[id] = data?.[0]?.message_id ?? null;
     }
     return json({ channels, retried });
+  }
+
+  if (body.bot === "free_products") {
+    if (typeof body.report === "string") {
+      console.log("[free products] " + body.report.replace(/[^\x20-\x7e]/g, " ").slice(0, 600));
+      return json({ ok: true });
+    }
+    try { return json(await freeProducts(sb)); }
+    catch (e) { console.error("[free products] " + (e as Error).message); return json({ error: "Could not list the free products." }, 500); }
   }
 
   if (body.bot === "messages") {
