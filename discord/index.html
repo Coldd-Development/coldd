@@ -82,39 +82,156 @@ header p { margin: 12px auto 0; max-width: 560px; color: var(--fg-2); font-size:
     return '<div class="thumb' + (r.recommended ? '' : ' down') + '"><svg viewBox="0 -960 960 960" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="' + (r.recommended ? UP : DOWN) + '"/></svg>' + (r.recommended ? 'Recommends this' : 'Doesn\'t recommend this') + '</div>';
   }
   function text(r) { return String(r.text || '').trim() || (r.stars > 0 ? WORDS[Math.min(5, Math.round(r.stars)) - 1] : ''); }
-  function low(r) { return r.stars > 0 ? r.stars <= 3 : r.recommended === false; }
-  function score(r) {
-    var t = text(r), n = t.split(/\s+/).length, w = Math.min(n, 40) / 40;
-    if (n > 90) w *= .7;
-    if (r.stars === 5 || r.recommended === true) w += .3;
-    if (r.avatar_url) w += .3;
-    if (/^[A-Z"']/.test(t) && /[.!?)]/.test(t)) w += .15;
-    if (r.stars === 4 || /\b(however|but|although|unfortunately|wish|missing|needs?|lacking|(does|did|is|was)n'?t work|broken|bugg?y|laggy|hard to|issues?|bugs?|scam|mistake)\b/i.test(t)) w -= .6;
-    return w;
-  }
-  function card(r) {
+  function card(r, low) {
     var p = r.products, name = String(r.user_name || 'user').trim() || 'user', img = avatar(r.avatar_url);
     var letter = '<span class="ra">' + esc(name.charAt(0).toUpperCase()) + '</span>';
     var listing = String(r.listing_name || '').replace(/^\s*(\[[^\]]*\]\s*)+/, '');
     var sub = p && p.is_active ? '<button type="button" data-slug="' + esc(p.slug) + '">' + esc(p.title) + '</button>' : esc(p && p.title || r.byline || listing);
-    var reply = low(r) && String(r.reply || '').trim();
+    var reply = low && String(r.reply || '').trim();
     return '<article class="review">' + rating(r) + '<p>' + esc(text(r)) + '</p><div class="by">' +
       (img ? '<img class="ra" data-l="' + esc(name.charAt(0).toUpperCase()) + '" src="' + esc(img) + '" alt="" width="38" height="38" loading="lazy" referrerpolicy="no-referrer" />' : letter) +
       '<span class="rn">' + esc(name) + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>' +
       (reply ? '<div class="reply"><b><img src="logo.png" alt="" />Reply from coldd</b><p>' + esc(reply) + '</p></div>' : '') + '</article>';
   }
-  function order(rows) {
-    var good = rows.filter(function (r) { return !low(r); }).sort(function (a, b) { return score(b) - score(a); });
-    var bad = rows.filter(low), out = [], head = Math.min(24, good.length), step = Math.max(1, Math.floor((good.length - head) / (bad.length + 1)));
-    for (var s = 0; s < good.length; s += 12) {
-      good.slice(s, s + 12).sort(function (a, b) { return text(b).length - text(a).length; }).forEach(function (r, i) {
-        out.push(r);
-        var at = s + i + 1 - head;
-        if (at > 0 && at % step === 0 && bad.length) out.push(bad.shift());
-      });
-    }
-    return out.concat(bad);
+  var REVIEW_CRITICAL = /\b(however|but|although|though|unfortunately|sadly|wish|would be (nice|better|good)|could (be|use|have)|should (be|have)|needs? (to|more|a|some)|lacking|missing|excessive|overpriced|too (much|many|expensive|pricey|big|small|heavy|laggy)|hard to (use|edit|set ?up|install|understand|move)|(does|did|is|was)n'?t work|not work(ing)?|broken|bugg?y|bugs|glitch(y|es)?|crash(es|ed)?|disappoint\w*|refund|pls add|please add|plz add)\b/i;
+  function critical(r) {
+    if (r.stars > 0 && r.stars < 5) return true;
+    if (r.recommended === false) return true;
+    var t = String(r.text || '');
+    return REVIEW_CRITICAL.test(t) || /жаль|но\s/i.test(t);
   }
+  function tier(r) {
+    if (!critical(r)) return 0;
+    if (r.stars >= 4 || (!(r.stars > 0) && r.recommended !== false)) return 1;
+    if (r.stars === 3) return 2;
+    if (r.stars === 2) return 3;
+    return 4;
+  }
+
+  function looks(r, product) {
+    var text = String(r.text || '').trim();
+    var words = text ? text.split(/\s+/).length : 0;
+    var w = Math.min(words, 40) / 40;
+    if (words > 90) w *= 0.7;
+    if (r.stars === 5 || r.recommended === true) w += 0.3; else if (r.stars === 4) w += 0.1;
+    if (r.avatar_url) w += 0.3;
+    if (product) w += 0.2;
+    if (/^[A-Z"']/.test(text) && /[.!?)]/.test(text)) w += 0.15;
+    return Math.max(0.05, w);
+  }
+
+  function topRows(n) { return Math.max(8, Math.ceil(15 / n)); }
+
+  function shuffle(list) {
+    for (var s = list.length - 1; s > 0; s--) { var q = Math.floor(Math.random() * (s + 1)), tmp = list[s]; list[s] = list[q]; list[q] = tmp; }
+    return list;
+  }
+
+  var loaded = [];
+  function render(rows) {
+    loaded = rows;
+    var all = rows.map(function (r) {
+      var product = r.products && r.products.is_active ? r.products : null;
+      var t = tier(r);
+      return { r: r, product: product, t: t, low: t >= 2 ? 1 : 0, key: Math.pow(Math.random(), 1 / looks(r, product)) };
+    });
+    if (!all.length) { grid.innerHTML = '<p class="note">No reviews yet.</p>'; return; }
+    function byKey(a, b) { return b.key - a.key; }
+    var n = colCount(), headCount = topRows(n) * n;
+    var clean = all.filter(function (x) { return x.t === 0; }).sort(byKey);
+    var head = clean.slice(0, headCount);
+    var rest = clean.slice(headCount).concat(all.filter(function (x) { return x.t === 1; })).sort(byKey);
+    var bad = shuffle(all.filter(function (x) { return x.low; }));
+    var at = bad.map(function (x, i) { return Math.floor((i + 0.4 + Math.random() * 0.2) * rest.length / bad.length); });
+    var reviews = head.slice(), bi = 0;
+    for (var i = 0; i <= rest.length; i++) {
+      while (bi < bad.length && at[bi] <= i) reviews.push(bad[bi++]);
+      if (i < rest.length) reviews.push(rest[i]);
+    }
+    grid.innerHTML = reviews.map(function (x) {
+      return card(x.r, x.low);
+    }).join('');
+    cards = Array.prototype.slice.call(grid.children);
+    cards.forEach(function (c, i) { c.__low = reviews[i].low; });
+    arrange();
+  }
+
+  var cards = [], laidCols = 0, laidWidth = 0;
+  function colCount() {
+    var t = getComputedStyle(grid).gridTemplateColumns || '';
+    if (t === 'none') return 1;
+    var m = /repeat\(\s*(\d+)/.exec(t);
+    return m ? +m[1] : t.split(' ').filter(Boolean).length;
+  }
+  function arrange() {
+    if (!cards.length) return;
+    var n = colCount();
+    laidCols = n; laidWidth = grid.clientWidth;
+    if (n < 2) { cards.forEach(function (c) { grid.appendChild(c); }); return; }
+    grid.style.alignItems = 'start';
+    var h = cards.map(function (c) { return c.offsetHeight; });
+    grid.style.alignItems = '';
+    var good = [], bad = [];
+    cards.forEach(function (c, i) { (c.__low ? bad : good).push(i); });
+    var rows = Math.ceil(cards.length / n), top = Math.min(rows - 1, topRows(n));
+    var head = Math.min(good.length, top * n), taken = {}, badRows = {};
+    var plan = bad.map(function (b, i) { return { b: b, i: i, r: top + Math.floor((i + 0.5) * (rows - top) / bad.length) }; });
+    plan.sort(function (x, y) { return h[y.b] - h[x.b]; }).forEach(function (p) {
+      var b = p.b, r = p.r, centre = r * n - p.i, row = [b];
+      for (var k = 1; k < n; k++) {
+        var best = -1, bestCost = Infinity;
+        for (var j = head; j < good.length; j++) {
+          if (taken[j]) continue;
+          var d = h[good[j]] - h[b];
+          var cost = (d > 0 ? d * 2 : -d) + Math.abs(j - centre) * 0.25;
+          if (cost < bestCost) { bestCost = cost; best = j; }
+        }
+        if (best < 0) break;
+        taken[best] = 1; row.push(good[best]);
+      }
+      (badRows[r] = badRows[r] || []).push(row);
+    });
+    var goodRows = [];
+    function blockRows(list) {
+      for (var s = 0; s < list.length; s += 8 * n) {
+        var part = list.slice(s, s + 8 * n).sort(function (a, b) { return h[b] - h[a]; }), made = [];
+        for (var q = 0; q < part.length; q += n) made.push(part.slice(q, q + n));
+        made.sort(function (a, b) { return Math.min.apply(null, a) - Math.min.apply(null, b); });
+        goodRows = goodRows.concat(made);
+      }
+    }
+    blockRows(good.slice(0, head));
+    blockRows(good.slice(head).filter(function (x, j) { return !taken[j + head]; }));
+    var tail = goodRows.length && goodRows[goodRows.length - 1].length < n ? goodRows.pop() : [];
+    var order = [], lastCol = -1, g = 0;
+    for (var r = 0; g < goodRows.length || Object.keys(badRows).length; r++) {
+      var list = badRows[r];
+      if (list) {
+        delete badRows[r];
+        list.forEach(function (row) {
+          var a = row[0], spots = [];
+          row.sort(function (x, y) { return h[y] - h[x]; });
+          row.splice(row.indexOf(a), 1);
+          for (var c = 0; c <= row.length; c++) if (c !== lastCol) spots.push(c);
+          var col = spots[Math.floor(Math.random() * spots.length)];
+          row.splice(col, 0, a);
+          lastCol = col;
+          order = order.concat(row);
+        });
+      } else if (g < goodRows.length) order = order.concat(goodRows[g++]);
+      else break;
+    }
+    Object.keys(badRows).forEach(function (r) { badRows[r].forEach(function (row) { order = order.concat(row); }); });
+    order = order.concat(tail);
+    order.forEach(function (i) { grid.appendChild(cards[i]); });
+  }
+  var rt = null;
+  function relayout() {
+    clearTimeout(rt);
+    rt = setTimeout(function () { if (cards.length && colCount() !== laidCols) render(loaded); else if (Math.abs(grid.clientWidth - laidWidth) > 40) arrange(); }, 150);
+  }
+  window.addEventListener('resize', relayout);
+  if (window.ResizeObserver) new ResizeObserver(relayout).observe(grid);
   grid.addEventListener('error', function (e) {
     var t = e.target;
     if (!t.matches || !t.matches('img.ra')) return;
@@ -129,12 +246,13 @@ header p { margin: 12px auto 0; max-width: 560px; color: var(--fg-2); font-size:
   function load() {
     grid.innerHTML = '<p class="note">Loading reviews...</p>';
     fetch('data.php').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (rows) {
-      grid.innerHTML = rows.length ? order(rows).map(card).join('') : '<p class="note">No reviews yet.</p>';
+      render(rows);
     }).catch(function () {
       grid.innerHTML = '<div class="note">Reviews could not load.<br /><button type="button" id="retry">Try again</button></div>';
     });
   }
   load();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(arrange);
 })();
 </script>
 </body>
