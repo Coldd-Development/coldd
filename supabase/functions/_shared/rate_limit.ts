@@ -10,6 +10,17 @@ export function clientIp(req: Request): string {
     (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim().slice(0, 64) || "unknown";
 }
 
+// One IPv6 customer holds a whole /64, so limits count the network, not the address.
+export function clientNet(req: Request): string {
+  const ip = clientIp(req).toLowerCase();
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const full = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return full.slice(0, 4).map((p) => p.replace(/^0+(?=.)/, "")).join(":");
+}
+
 // deno-lint-ignore no-explicit-any
 export async function tooMany(admin: any, key: string, max: number, windowSeconds: number): Promise<boolean> {
   try {

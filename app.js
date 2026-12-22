@@ -6064,9 +6064,9 @@
         setBtnLoading(btn, true);
         currentUser(function (user) {
           if (!user || !user.email) { setBtnLoading(btn, false); fieldErr('current', 'Could not verify.'); return; }
-          window.coldSupabase.auth.signInWithPassword({ email: user.email, password: current }).then(function (res) {
-            if (res.error) { setBtnLoading(btn, false); fieldErr('current', 'Incorrect current password.'); return; }
-            window.coldSupabase.auth.updateUser({ password: next }).then(function (res2) {
+          window.coldAuth.signInEmail(user.email, current).then(function (res) {
+            if (res.error) { setBtnLoading(btn, false); fieldErr('current', res.error.status === 400 ? 'Incorrect current password.' : res.error.message); return; }
+            window.coldSupabase.auth.updateUser({ password: next, current_password: current }).then(function (res2) {
               setBtnLoading(btn, false);
               if (res2.error) { if (msgEl) { msgEl.classList.add('show'); msgEl.textContent = res2.error.message || 'Could not update password.'; } return; }
               pwChangeForm.reset();

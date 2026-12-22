@@ -229,8 +229,7 @@
     window.coldAuth.signInEmail(email, pass).then(function (res) {
       if (res.error) {
         setLoading(si, false);
-        var m = /confirm/i.test(res.error.message) ? 'Please confirm your email first - check your inbox.' : 'Invalid email or password.';
-        flash(si, m);
+        flash(si, res.error.message || 'Invalid email or password.');
         return;
       }
       window.coldAuth.isEmailVerified().then(function (verified) {
@@ -378,7 +377,7 @@
     setLoading(frc, true);
     window.coldAuth.verifyRecoveryOtp(pendingResetEmail, code, pass).then(function (res) {
       setLoading(frc, false);
-      if (res.error) { flash(frc, 'Incorrect or expired code.'); return; }
+      if (res.error) { flash(frc, res.error.message || 'Incorrect or expired code.'); return; }
       flash(frc, 'Password updated! Redirecting…');
       setTimeout(function () { location.href = '/dashboard'; }, 900);
     }).catch(function () {

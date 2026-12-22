@@ -21,6 +21,7 @@ import { codeEmailHtml } from "../_shared/email_design.ts";
 // SMTP path as email-otp.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { clientNet } from "../_shared/rate_limit.ts";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -117,10 +118,10 @@ Deno.serve(async (req: Request) => {
     if (action === "send") {
       // Whether the address already has an account is only said after the code
       // matches (verify), so this step can't be used to look addresses up.
-      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
+      const ip = clientNet(req);
       const limits = await Promise.all([
         admin.rpc("check_rate_limit", { p_key: "claim:" + user.id, p_max: 6, p_window_seconds: 3600 }),
-        admin.rpc("check_rate_limit", { p_key: "otp-ip:" + ip.slice(0, 64), p_max: 20, p_window_seconds: 3600 }),
+        admin.rpc("check_rate_limit", { p_key: "otp-ip:" + ip, p_max: 20, p_window_seconds: 3600 }),
         admin.rpc("check_rate_limit", { p_key: "otp:all", p_max: 500, p_window_seconds: 3600 }),
       ]);
       if (limits.some((r) => r.data === false)) return json({ ok: false, error: "Too many codes requested. Please try again later." }, 429);

@@ -395,6 +395,24 @@
     });
   }
 
+  function passwordAuth(body) {
+    return client.functions.invoke('password-reset-code', { body: body }).then(function (res) {
+      if (!res.error && res.data && res.data.ok) return { data: res.data, error: null };
+      var ctx = res.error && res.error.context;
+      var status = (ctx && ctx.status) || 0;
+      var fail = function (j) {
+        return { data: null, error: { status: status, message: (j && j.error) || 'Something went wrong. Please try again.' } };
+      };
+      if (!ctx || typeof ctx.json !== 'function') return fail(res.data);
+      return ctx.json().then(fail, function () { return fail(null); });
+    });
+  }
+  function takeSession(res) {
+    if (res.error) return res;
+    if (!res.data.access_token) return { data: { user: null, session: null }, error: null };
+    return client.auth.setSession({ access_token: res.data.access_token, refresh_token: res.data.refresh_token });
+  }
+
   window.coldAuth = {
     invokeFn: invokeFn,
     logClientError: logClientError,
@@ -459,11 +477,7 @@
       });
     },
     signUpEmail: function (email, password, username) {
-      return client.auth.signUp({
-        email: email,
-        password: password,
-        options: { data: { username: username } }
-      });
+      return passwordAuth({ action: 'sign_up', email: email, password: password, username: username }).then(takeSession);
     },
     requestEmailOtp: function () {
       return client.functions.invoke('email-otp', { body: { action: 'send' } });
@@ -480,7 +494,7 @@
       });
     },
     signInEmail: function (email, password) {
-      return client.auth.signInWithPassword({ email: email, password: password }).then(function (res) {
+      return passwordAuth({ action: 'sign_in', email: email, password: password }).then(takeSession).then(function (res) {
         if (res.error || !res.data || !res.data.user) return res;
         return upsertBasicProfile(res.data.user).then(function () { return res; });
       });
@@ -504,16 +518,16 @@
       return client.functions.invoke('password-reset-code', { body: { action: 'send', email: email } }).then(function (res) {
         if (res.error) {
           var status = res.error.context && res.error.context.status;
-          if (status === 429) return {};
+          if (status === 429) return { error: res.error };
           throw res.error;
         }
         return res;
       });
     },
     verifyRecoveryOtp: function (email, code, newPassword) {
-      return client.functions.invoke('password-reset-code', { body: { action: 'verify', email: email, code: code, newPassword: newPassword } }).then(function (res) {
+      return passwordAuth({ action: 'verify', email: email, code: code, newPassword: newPassword }).then(function (res) {
         if (res.error) return { error: res.error };
-        return client.auth.signInWithPassword({ email: email, password: newPassword }).then(function (inRes) {
+        return passwordAuth({ action: 'sign_in', email: email, password: newPassword }).then(takeSession).then(function (inRes) {
           if (inRes.error || !inRes.data || !inRes.data.user) return inRes;
           return upsertBasicProfile(inRes.data.user).then(function () { return inRes; });
         });

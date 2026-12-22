@@ -18,6 +18,7 @@ import { codeEmailHtml } from "../_shared/email_design.ts";
 // the Edge Functions runtime - no need to set those yourself.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { clientNet } from "../_shared/rate_limit.ts";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I - avoids misreads
@@ -105,10 +106,10 @@ Deno.serve(async (req: Request) => {
       if (/@roblox\.coldd\.internal$/i.test(email)) return json({ ok: false, error: "Add an email address to your account first." }, 400);
       // Per account, per IP and overall caps: every code is a real email from
       // our SMTP account, whose quota sign-up codes and password resets share.
-      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
+      const ip = clientNet(req);
       const limits = await Promise.all([
         admin.rpc("check_rate_limit", { p_key: "otp:" + user.id, p_max: 6, p_window_seconds: 3600 }),
-        admin.rpc("check_rate_limit", { p_key: "otp-ip:" + ip.slice(0, 64), p_max: 20, p_window_seconds: 3600 }),
+        admin.rpc("check_rate_limit", { p_key: "otp-ip:" + ip, p_max: 20, p_window_seconds: 3600 }),
         admin.rpc("check_rate_limit", { p_key: "otp:all", p_max: 500, p_window_seconds: 3600 }),
       ]);
       if (limits.some((r) => r.data === false)) return json({ ok: false, error: "Too many codes requested. Please try again later." }, 429);

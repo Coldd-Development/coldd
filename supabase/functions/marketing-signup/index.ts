@@ -31,6 +31,7 @@ import { queueEmail, drainEmailQueue } from "../_shared/email_delivery.ts";
 // existing code, which doubles as a "resend my code" path.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { clientNet, tooMany } from "../_shared/rate_limit.ts";
 import { mintOneTimeCoupon } from "../_shared/discount_codes.ts";
 import { escapeHtml, sendSingle, wrapTransactionalEmail } from "../_shared/email.ts";
 import { codeEmailHtml } from "../_shared/email_design.ts";
@@ -113,7 +114,7 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey);
 
-    const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop() || "unknown").trim();
+    const ip = clientNet(req);
     // Two calls per claim now (send the code, then check it), plus a resend or two.
     const { data: allowed, error: rateError } = await admin.rpc('check_rate_limit', { p_key: 'marketing-signup:'+ip, p_max: 12, p_window_seconds: 3600 });
     if (rateError || allowed === false) return json({ ok: false, error: 'Please wait before requesting another code.' }, 429);
@@ -187,6 +188,10 @@ Deno.serve(async (req: Request) => {
         // Send (or resend) the 6-digit code to the address.
         if (pending && (Date.now() - new Date(pending.sent_at).getTime()) / 1000 < RESEND_SECONDS) {
           return json({ ok: false, needsCode: true, error: "We just sent a code. Wait a moment before asking for another." }, 429);
+        }
+        // Anyone can type any address here: cap the mail one inbox can be sent, and the total.
+        if (await tooMany(admin, "mkt-code:" + await sha256(email), 5, 3600) || await tooMany(admin, "mkt-code-all", 300, 3600)) {
+          return json({ ok: false, needsCode: true, error: "Too many codes requested. Please try again later." }, 429);
         }
         const verify = sixDigits();
         const { error: saveErr } = await admin.from("marketing_email_codes").upsert({
