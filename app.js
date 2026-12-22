@@ -888,8 +888,14 @@
       if (!track) return;
       const dotsWrap = document.getElementById('nrDots');
 
+      const REL_KEY = 'coldd_release_dates_v1';
+      let started = false;
+      function run(rel) {
+      if (started) return;
+      started = true;
+      const dateOf = function (p) { return (rel && rel[p.id]) || Date.parse(p.createdAt) || 0; };
       const newest = (window.__CATALOG || []).slice().sort(function (a, b) {
-        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        return dateOf(b) - dateOf(a);
       }).slice(0, 6);
       if (newest.length) {
         function escNr(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -940,6 +946,18 @@
       frame.addEventListener('mouseleave', start);
       frame.addEventListener('focusin', stop);
       frame.addEventListener('focusout', start);
+      }
+      let known = null;
+      try { known = JSON.parse(localStorage.getItem(REL_KEY) || 'null'); } catch (e) {}
+      if (known) run(known);
+      if (!window.__demandP) { run(null); return; }
+      window.__demandP.then(function (r) {
+        const map = {};
+        ((r && r.data) || []).forEach(function (row) { const t = Date.parse(row.released_at); if (t) map[row.product_slug] = t; });
+        if (Object.keys(map).length) { try { localStorage.setItem(REL_KEY, JSON.stringify(map)); } catch (e) {} run(map); }
+        else run(null);
+      }, function () { run(null); });
+      setTimeout(function () { run(null); }, 4000);
     })();
 
     const tpanels = document.querySelectorAll('.tpanel');
@@ -2195,7 +2213,7 @@
                 score: row.score == null ? null : Number(row.score), imp: Number(row.imp30) || 0, clk: Number(row.clk30) || 0 };
             });
             catalogDemand = map;
-            if (gridRevealed && sortMode === 'popular') refilter(true);
+            if (gridRevealed && (sortMode === 'popular' || sortMode === 'newest' || sortMode === 'oldest')) refilter(true);
           }).catch(function () {}).then(function () { signalSettled('demand'); });
         }
         loadCatalogDemand();
@@ -2267,7 +2285,7 @@
             return ordered;
           }
           if (mode === 'newest' || mode === 'oldest') {
-            const withDate = arr.map(function (p, i) { return { p: p, i: i, t: Date.parse(p.getAttribute('data-created')) || 0 }; });
+            const withDate = arr.map(function (p, i) { return { p: p, i: i, t: ((catalogDemand && catalogDemand[p.getAttribute('data-id')]) || {}).released || Date.parse(p.getAttribute('data-created')) || 0 }; });
             withDate.sort(function (a, b) { return mode === 'newest' ? (b.t - a.t) || (a.i - b.i) : (a.t - b.t) || (a.i - b.i); });
             return withDate.map(function (m) { return m.p; });
           }
