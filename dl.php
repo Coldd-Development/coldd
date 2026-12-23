@@ -3,9 +3,10 @@
 // upload.php, so it is served at cdn.coldd.dev/dl.php.
 //
 // Same signed-link rules as cdn/download.php (which staff links still use), plus "log": the
-// download_log row get-download-url made for this click. When the transfer ends, finished or cut
-// off, the byte range that went out is reported back to get-download-url (action "sent"), which
-// marks the row finished once every byte of the file has been sent.
+// download_log row get-download-url made for this click. The byte range that went out is reported
+// back to get-download-url (action "sent"). Cloudflare takes the file faster than the buyer does,
+// so "sent" does not prove the buyer has it: the buyer's page compares what arrived with
+// X-File-Size and confirms that itself (action "received", app.js __coldDownload).
 //
 //   GET /dl.php?path=..&name=..&log=<uuid>&exp=..&sig=..
 //   sig = HMAC-SHA256("v2|dl|<path>|<exp>|<log>|<name>", secret)
@@ -22,7 +23,7 @@ $origins = (array)($cfg['allowed_origins'] ?? ['https://coldd.dev']);
 $origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
 if ($origin !== '' && in_array($origin, $origins, true)) {
     header('Access-Control-Allow-Origin: ' . $origin);
-    header('Access-Control-Expose-Headers: Content-Length, Content-Disposition');
+    header('Access-Control-Expose-Headers: Content-Length, Content-Disposition, X-File-Size');
     header('Vary: Origin');
 }
 
@@ -104,7 +105,7 @@ header('Content-Disposition: attachment; filename="' . $safeName . '"; filename*
 header('Accept-Ranges: bytes');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
-header('X-Accel-Buffering: no');
+header('X-File-Size: ' . $size);
 header('Content-Length: ' . ($end - $start + 1));
 if ($status === 206) header("Content-Range: bytes $start-$end/$size");
 if ($method === 'HEAD') exit;

@@ -69,6 +69,24 @@ export async function cdnDownloadUrl(storagePath: string, filename: string, ttlS
   return `${base}?${new URLSearchParams({ path, name: filename, exp: String(exp), sig })}`;
 }
 
+/** Same as cdnDownloadUrl, but through dl.php (repo root), which reports the bytes it sent for `logId`
+ *  (a download_log row) back to get-download-url. */
+export async function cdnTrackedUrl(storagePath: string, filename: string, logId: string, ttlSeconds = DOWNLOAD_TTL): Promise<string> {
+  const path = stripCdnPrefix(storagePath);
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = await hmacHex(["v2", "dl", path, exp, logId, filename].join("|"));
+  return `${Deno.env.get("CDN_PUBLIC_URL")!.replace(/\/+$/, "")}/dl.php?${new URLSearchParams({ path, name: filename, log: logId, exp: String(exp), sig })}`;
+}
+
+/** True when `sig` is the file server's signature over `parts` (dl.php report_sent). */
+export async function cdnSignatureOk(parts: (string | number)[], sig: string): Promise<boolean> {
+  const want = await hmacHex(parts.join("|"));
+  if (sig.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
+
 /** Short-lived inline link (view.php, repo root) for a private finance/ file shown inside the admin
  *  pages: real Content-Type, Range for video, CORS for coldd.dev. Caller must have verified access. */
 export async function cdnViewUrl(storagePath: string, type: string, ttlSeconds = 3600): Promise<string> {

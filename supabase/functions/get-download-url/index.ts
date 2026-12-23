@@ -24,10 +24,18 @@
 //     claims a free account with their checkout email.
 // A signed-in caller can omit the ids/token entirely and use their normal
 // owned-orders lookup (e.g. redownloading later from the dashboard).
+//
+// Every link given out is saved in download_log (Terms 1.1(d): one successful
+// download per licence). The link goes through dl.php, which calls back here with
+// action "sent" and the bytes it sent; the buyer's page then confirms the whole
+// file arrived with action "received". A record that can't be saved never stops the
+// download: the buyer gets the plain link instead.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { cdnSignatureOk, cdnTrackedUrl, isCdnPath } from "../_shared/cdn.ts";
 import { downloadName, signPrivateDownload } from "../_shared/download.ts";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
+import { clientIp } from "../_shared/rate_limit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const SIGNED_URL_TTL_SECONDS = 120;
@@ -48,6 +56,52 @@ function json(body: unknown, status = 200) {
   });
 }
 
+type Start = { orderId?: string; slug?: string; addonId?: string; userId?: string | null; via: "account" | "guest"; ip: string };
+
+// deno-lint-ignore no-explicit-any
+async function trackedDownload(admin: any, storagePath: string, name: string, s: Start): Promise<string | null> {
+  try {
+    if (isCdnPath(storagePath)) {
+      const { data: logId, error } = await admin.rpc("download_log_start", {
+        p_order: s.orderId ?? null, p_slug: s.slug ?? null, p_addon: s.addonId ?? null, p_user: s.userId ?? null,
+        p_path: storagePath, p_file: name, p_via: s.via, p_ip: s.ip,
+      });
+      if (logId) return await cdnTrackedUrl(storagePath, name, String(logId), SIGNED_URL_TTL_SECONDS);
+      console.error("[get-download-url] download not recorded:", error?.message ?? "no order found");
+    }
+  } catch (err) {
+    console.error("[get-download-url] download not recorded:", err);
+  }
+  return await signPrivateDownload(admin, storagePath, name, SIGNED_URL_TTL_SECONDS);
+}
+
+// deno-lint-ignore no-explicit-any
+async function recordSent(admin: any, b: any): Promise<Response> {
+  const log = String(b.log || ""), sig = String(b.sig || "");
+  const [from, to, size, exp] = [b.from, b.to, b.size, b.exp].map(Number);
+  if (!UUID_RE.test(log) || ![from, to, size, exp].every(Number.isSafeInteger) || exp * 1000 < Date.now() ||
+    !(await cdnSignatureOk(["v2", "sent", log, from, to, size, exp], sig))) return json({ ok: false, error: "Invalid report." }, 403);
+  const { error } = await admin.rpc("download_log_sent", { p_id: log, p_from: from, p_to: to, p_size: size });
+  if (error) {
+    console.error("[get-download-url] could not record sent bytes:", error.message);
+    return json({ ok: false, error: "Could not save." }, 500);
+  }
+  return json({ ok: true });
+}
+
+// The log id is random and only ever given to the buyer inside their link, so holding it is the proof.
+// deno-lint-ignore no-explicit-any
+async function recordReceived(admin: any, b: any): Promise<Response> {
+  const log = String(b.log || ""), bytes = Number(b.bytes);
+  if (!UUID_RE.test(log) || !Number.isSafeInteger(bytes) || bytes <= 0) return json({ ok: false, error: "Invalid report." }, 400);
+  const { error } = await admin.rpc("download_log_received", { p_id: log, p_bytes: bytes });
+  if (error) {
+    console.error("[get-download-url] could not record received file:", error.message);
+    return json({ ok: false, error: "Could not save." }, 500);
+  }
+  return json({ ok: true });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
 
@@ -58,6 +112,9 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
     const body = await req.json().catch(() => ({}));
+    if (body.action === "sent") return await recordSent(createClient(supabaseUrl, serviceKey), body);
+    if (body.action === "received") return await recordReceived(createClient(supabaseUrl, serviceKey), body);
+    const ip = clientIp(req);
     const slug = String(body.slug || "");
     const sessionId = String(body.sessionId || "");
     const token = String(body.token || "");
@@ -102,19 +159,20 @@ Deno.serve(async (req: Request) => {
       const addonVerdict = await verifyOrderAccess(addonOrder, getCallerId, token, { requirePaid: true, ownerOnly: true, allowTest: addonOrder?.is_test ? await callerIsStaff() : false });
       if (!addonVerdict.ok) return json({ ok: false, code: addonVerdict.code, error: addonVerdict.error }, addonVerdict.status);
       const addonName = oa.file_name || downloadName(oa.storage_path, oa.title);
-      const addonUrl = await signPrivateDownload(admin, oa.storage_path, addonName, SIGNED_URL_TTL_SECONDS);
+      const addonUrl = await trackedDownload(admin, oa.storage_path, addonName, { addonId: orderAddonId, via: addonVerdict.via === "account" ? "account" : "guest", ip });
       if (!addonUrl) return json({ ok: false, error: "Could not generate download link." }, 500);
       return json({ ok: true, url: addonUrl, filename: addonName });
     }
 
     let owned = false;
+    const start: Start = { slug, via: "account", ip };
     if (sessionId || orderId) {
       // Account order -> caller must be signed in as the buyer.
       // Guest order  -> caller must present the one-time ?t= claim token.
       // (see _shared/order_access.ts)
       const q = admin
         .from("orders")
-        .select("status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test, order_items(product_slug)");
+        .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test, order_items(product_slug)");
       const { data: order, error: orderErr } = await (
         sessionId ? q.eq("stripe_checkout_session_id", sessionId) : q.eq("id", orderId)
       ).maybeSingle();
@@ -125,6 +183,8 @@ Deno.serve(async (req: Request) => {
 
       owned = (order!.order_items || []).some((i: { product_slug: string }) => i.product_slug === slug);
       if (!owned) return json({ ok: false, error: "That product isn't on this order." }, 403);
+      start.orderId = order!.id;
+      start.via = verdict.via === "account" ? "account" : "guest";
     } else {
       if (!authHeader) return json({ ok: false, error: "Please sign in." }, 401);
       const userClient = createClient(supabaseUrl, anonKey, {
@@ -147,6 +207,7 @@ Deno.serve(async (req: Request) => {
       const { data: rows, error: ownedErr } = await ownQ.limit(1);
       if (ownedErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
       owned = !!rows && rows.length > 0;
+      start.userId = userData.user.id;
     }
     if (!owned) return json({ ok: false, error: "You don't own this product." }, 403);
 
@@ -158,7 +219,7 @@ Deno.serve(async (req: Request) => {
     if (productErr || !product) return json({ ok: false, error: "Product not found." }, 404);
 
     const dlName = downloadName(product.storage_path, product.title);
-    const url = await signPrivateDownload(admin, product.storage_path, dlName, SIGNED_URL_TTL_SECONDS);
+    const url = await trackedDownload(admin, product.storage_path, dlName, start);
     if (!url) return json({ ok: false, error: "Could not generate download link." }, 500);
 
     return json({ ok: true, url, filename: dlName });
