@@ -8377,7 +8377,7 @@
         var note = document.createElement('p');
         note.id = 'tyGuestNote';
         note.className = 'ty-guest-note';
-        note.innerHTML = 'You checked out as a guest. This download link expires in 2 hours. <a href="/signup">Create a free account</a> with your checkout email to keep access to these files for good.';
+        note.innerHTML = 'You checked out as a guest. This download link works for 24 hours after payment. <a href="/signup">Create a free account</a> with your checkout email to keep access to these files for good.';
         itemsEl.parentNode.insertBefore(note, itemsEl.nextSibling);
       }
 

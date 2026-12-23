@@ -25,7 +25,7 @@
 // createClient / getUser live in the callers (they already import
 // supabase-js); this module is pure logic + the hash helper.
 
-export const GUEST_WINDOW_MS = 2 * 60 * 60 * 1000;
+export const GUEST_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
