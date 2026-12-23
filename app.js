@@ -351,8 +351,27 @@
     })();
 
     (function () {
-      var CDN_STREAM = false;
-      var STREAM_MAX_BYTES = 1024 * 1024 * 1024;
+      var STREAM_MAX_BYTES = 150 * 1024 * 1024;
+      var UA = navigator.userAgent || '';
+      var IOS = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+      function holdPage(e) { e.preventDefault(); e.returnValue = ''; }
+      function confirmReceived(log, bytes) {
+        try { window.coldSupabase.functions.invoke('get-download-url', { body: { action: 'received', log: log, bytes: bytes } }).then(null, function () {}); } catch (e) {}
+      }
+      function readFile(res, size, onProgress) {
+        if (!res.body || !res.body.getReader) return res.blob();
+        var reader = res.body.getReader(), parts = [], got = 0, began = Date.now(), last = -1;
+        function next() {
+          return reader.read().then(function (r) {
+            if (r.done) return new Blob(parts, { type: 'application/octet-stream' });
+            parts.push(r.value); got += r.value.length;
+            var pct = size ? Math.min(99, Math.floor(got / size * 100)) : -1;
+            if (onProgress && pct > last && Date.now() - began > 600) { last = pct; onProgress(pct); }
+            return next();
+          });
+        }
+        return next();
+      }
       function viaBrowser(url, name) {
         var a = document.createElement('a');
         a.href = url; a.rel = 'noopener';
@@ -360,18 +379,30 @@
         if (window.__coldVeil) { window.__coldVeil.hide(); setTimeout(window.__coldVeil.hide, 0); }
         window.__coldToast('Download started', name ? name + ' is saving in your browser.' : 'Your browser is saving the file.', 4500, 'info');
       }
-      window.__coldDownload = function (url, filename) {
-        var host = '';
-        try { host = new URL(url, location.href).hostname; } catch (e) {}
+      window.__coldDownload = function (url, filename, onProgress) {
+        var host = '', log = '', size = 0;
+        try {
+          var u = new URL(url, location.href);
+          host = u.hostname;
+          if (host === 'cdn.coldd.dev' && u.pathname === '/dl.php') log = u.searchParams.get('log') || '';
+        } catch (e) {}
         var name = filename || '';
-        var scriptable = /\.supabase\.co$/.test(host) || (CDN_STREAM && host === 'cdn.coldd.dev');
+        var scriptable = !IOS && (/\.supabase\.co$/.test(host) || !!log);
         if (!scriptable) { viaBrowser(url, name); return Promise.resolve(); }
         var ctrl = window.AbortController ? new AbortController() : null;
+        window.addEventListener('beforeunload', holdPage);
         return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (res) {
           if (!res.ok) throw new Error('Download failed.');
-          var len = Number(res.headers.get('content-length')) || 0;
-          if (len > STREAM_MAX_BYTES) { if (ctrl) ctrl.abort(); throw new Error('Too big to fetch.'); }
-          return res.blob();
+          size = Number(res.headers.get('x-file-size') || res.headers.get('content-length')) || 0;
+          if (size > STREAM_MAX_BYTES) { if (ctrl) ctrl.abort(); throw new Error('Too big to fetch.'); }
+          return readFile(res, size, onProgress);
+        }).then(function (blob) {
+          window.removeEventListener('beforeunload', holdPage);
+          if (!blob.size || (size && blob.size !== size)) throw new Error('Incomplete.');
+          return blob;
+        }, function (err) {
+          window.removeEventListener('beforeunload', holdPage);
+          throw err;
         }).then(function (blob) {
           var objectUrl = URL.createObjectURL(blob);
           var a = document.createElement('a');
@@ -379,6 +410,7 @@
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 4000);
           window.__coldToast('Download complete', name || 'Your file is saved.');
+          if (log) confirmReceived(log, blob.size);
         }, function (err) {
           if (err && err.message === 'Download failed.') throw err;
           viaBrowser(url, name);
@@ -5050,7 +5082,7 @@
         return seen.map(function (slug) { return bySlug[slug]; });
       }
 
-      function triggerFileDownload(url, filename) { return window.__coldDownload(url, filename); }
+      function triggerFileDownload(url, filename, onProgress) { return window.__coldDownload(url, filename, onProgress); }
       function requestDownload(slug, btn) {
         var labelEl = btn.querySelector('span') || btn;
         var prev = labelEl.textContent;
@@ -5060,7 +5092,7 @@
             if (res.error || !res.data || !res.data.ok) throw new Error((res.data && res.data.error) || 'Unavailable');
             return res.data;
           }))
-          .then(function (data) { return triggerFileDownload(data.url, data.filename); })
+          .then(function (data) { return triggerFileDownload(data.url, data.filename, function (p) { labelEl.textContent = 'Downloading ' + p + '%'; }); })
           .then(function () { btn.disabled = false; labelEl.textContent = prev; })
           .catch(function (err) { labelEl.textContent = (err && err.message) || 'Unavailable'; btn.disabled = false; });
       }
@@ -8104,7 +8136,7 @@
       }
       function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-      function triggerFileDownload(url, filename) { return window.__coldDownload(url, filename); }
+      function triggerFileDownload(url, filename, onProgress) { return window.__coldDownload(url, filename, onProgress); }
 
       var itemsEl = document.getElementById('successItems');
       var titleEl = document.getElementById('successTitle');
@@ -8228,7 +8260,7 @@
                   btn.textContent = (data && data.error) || 'Could not get download.';
                   return;
                 }
-                return triggerFileDownload(data.url, data.filename).then(function () { btn.disabled = false; btn.textContent = prev; });
+                return triggerFileDownload(data.url, data.filename, function (p) { btn.textContent = 'Downloading ' + p + '%'; }).then(function () { btn.disabled = false; btn.textContent = prev; });
               })
               .catch(function () { btn.disabled = false; btn.textContent = prev; });
           });
@@ -8280,7 +8312,7 @@
                 .then(function (res) {
                   var data = res && res.data;
                   if (!data || !data.ok) { btn.disabled = false; btn.textContent = (data && data.error) || 'Could not get download.'; return; }
-                  return triggerFileDownload(data.url, data.filename).then(function () { btn.disabled = false; btn.textContent = prev; });
+                  return triggerFileDownload(data.url, data.filename, function (p) { btn.textContent = 'Downloading ' + p + '%'; }).then(function () { btn.disabled = false; btn.textContent = prev; });
                 })
                 .catch(function () { btn.disabled = false; btn.textContent = prev; });
             });
