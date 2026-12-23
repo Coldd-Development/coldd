@@ -372,12 +372,31 @@
         }
         return next();
       }
-      function viaBrowser(url, name) {
+      var browserQueue = Promise.resolve(), startedAt = 0, GAP = IOS ? 8000 : 2500;
+      function clearToStart(name) {
+        var opened = startedAt, left = opened + GAP - Date.now();
+        if (left <= 0) return null;
+        window.__coldToast('Waiting for the last download', name || '', Math.min(left, 4500), 'info');
+        return new Promise(function (go) {
+          var timer;
+          function done() { clearTimeout(timer); document.removeEventListener('touchstart', early, true); go(); }
+          function early() { if (Date.now() - opened > 2500) done(); }
+          document.addEventListener('touchstart', early, true);
+          timer = setTimeout(done, left);
+        });
+      }
+      function startInBrowser(url, name) {
+        startedAt = Date.now();
+        window.removeEventListener('beforeunload', holdPage);
         var a = document.createElement('a');
         a.href = url; a.rel = 'noopener';
         document.body.appendChild(a); a.click(); a.remove();
         if (window.__coldVeil) { window.__coldVeil.hide(); setTimeout(window.__coldVeil.hide, 0); }
         window.__coldToast('Download started', name ? name + ' is saving in your browser.' : 'Your browser is saving the file.', 4500, 'info');
+      }
+      function viaBrowser(url, name) {
+        browserQueue = browserQueue.then(function () { return clearToStart(name); }).then(function () { startInBrowser(url, name); });
+        return browserQueue;
       }
       window.__coldDownload = function (url, filename, onProgress) {
         var host = '', log = '', size = 0;
@@ -388,7 +407,7 @@
         } catch (e) {}
         var name = filename || '';
         var scriptable = !IOS && (/\.supabase\.co$/.test(host) || !!log);
-        if (!scriptable) { viaBrowser(url, name); return Promise.resolve(); }
+        if (!scriptable) return viaBrowser(url, name);
         var ctrl = window.AbortController ? new AbortController() : null;
         window.addEventListener('beforeunload', holdPage);
         return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (res) {
@@ -413,7 +432,7 @@
           if (log) confirmReceived(log, blob.size);
         }, function (err) {
           if (err && err.message === 'Download failed.') throw err;
-          viaBrowser(url, name);
+          return viaBrowser(url, name);
         });
       };
     })();
@@ -5254,7 +5273,7 @@
           if (dl) {
             var prev = dl.textContent; dl.disabled = true; dl.textContent = 'Preparing…';
             (window.coldAuth ? window.coldAuth.invokeFn('get-download-url', { orderAddonId: dl.getAttribute('data-oa') }) : Promise.reject(new Error('x')))
-              .then(function (data) { return triggerFileDownload(data.url, data.filename); })
+              .then(function (data) { return triggerFileDownload(data.url, data.filename, function (p) { dl.textContent = 'Downloading ' + p + '%'; }); })
               .then(function () { dl.disabled = false; dl.textContent = prev; })
               .catch(function () { dl.disabled = false; dl.textContent = 'Unavailable'; });
             return;
@@ -5289,12 +5308,23 @@
         });
       });
 
+      var realDataRun = 0;
+      function joinGuestOrders(userId) {
+        window.coldSupabase.rpc('claim_my_guest_orders').then(function (r) {
+          var n = Number(r && r.data) || 0;
+          if (n < 1) return;
+          loadRealData(userId);
+          window.__coldToast(n === 1 ? 'Guest order added' : n + ' guest orders added', n === 1 ? 'You can download it here any time.' : 'You can download them here any time.', 5200);
+        }, function () {});
+      }
       function loadRealData(userId) {
+        var run = ++realDataRun;
         var ORDER_COLS = 'id, created_at, status, source, purchased_by_user_id, currency, subtotal_usd, discount_usd, store_credit_applied, credit_currency, total_usd, total_robux, payment_method, payment_provider, order_items(product_slug, title, qty, licence, products(image))';
         Promise.all([
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('user_id', userId).order('created_at', { ascending: false }),
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('purchased_by_user_id', userId).order('created_at', { ascending: false }),
         ]).then(function (results) {
+          if (run !== realDataRun) return;
           var orders = ((results[0] && results[0].data) || []).filter(function (o) { return o.status === 'paid'; });
           var sentGiftOrders = ((results[1] && results[1].data) || []).filter(function (o) { return o.status === 'paid'; });
           var addonOrderIds = orders.concat(sentGiftOrders).map(function (o) { return o.id; });
@@ -5303,6 +5333,7 @@
                 .then(function (r) { return (r && !r.error && r.data) || []; }, function () { return []; })
             : Promise.resolve([]);
           addonsLoad.then(function (addonRows) {
+            if (run !== realDataRun) return;
             var addonsByOrder = {};
             addonRows.forEach(function (a) { (addonsByOrder[a.order_id] = addonsByOrder[a.order_id] || []).push(a); });
             orders.concat(sentGiftOrders).forEach(function (o) { o.addons = addonsByOrder[o.id] || []; });
@@ -5330,6 +5361,7 @@
             return;
           }
           loadRealData(session.user.id);
+          joinGuestOrders(session.user.id);
           loadNotificationPrefs(session.user.id);
           var acEmailEl = document.getElementById('ac-email');
           if (acEmailEl && session.user.email) acEmailEl.value = session.user.email;
