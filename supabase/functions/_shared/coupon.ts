@@ -372,10 +372,14 @@ export function clampCombinedDiscountRobux(lines: RobuxPricedLine[], totalRawRob
 
 // Resell licences count toward reaching a tier, but the % only comes off standard licences
 // (resell licences are never discounted, same as bundles; 2026-12-04).
-export function spendTierDiscount(lines: PricedLine[]): { discount: number; pct: number; minSubtotal: number } {
+// The tier is picked on what the cart costs AFTER the sale event (saleDiscount), so a $100
+// cart at 50% off counts as $50 (2026-12-24). The % is still worked out on the full subtotal
+// because stackDiscounts() applies it to what the sale left. Must match app.js.
+export function spendTierDiscount(lines: PricedLine[], saleDiscount: number): { discount: number; pct: number; minSubtotal: number } {
   const subtotal = lines.reduce((sum, li) => sum + li.unitPrice * li.qty, 0);
+  const afterSale = Math.round((subtotal - Math.max(0, saleDiscount)) * 100) / 100;
   for (const tier of SPEND_TIERS) {
-    if (subtotal >= tier.minSubtotal) {
+    if (afterSale >= tier.minSubtotal) {
       const r = flatPctDiscount(lines.filter((li) => li.licence !== "resell"), tier.pct);
       return { discount: r.discount, pct: tier.pct, minSubtotal: tier.minSubtotal };
     }

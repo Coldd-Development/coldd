@@ -2992,11 +2992,13 @@
         });
       }
       function orderOffUsd() {
-        var sub = subtotal(), d = saleOffUsd(), tier = null;
-        for (var k = 0; k < SPEND_TIERS.length; k++) { if (sub >= SPEND_TIERS[k].minSubtotal) { tier = SPEND_TIERS[k]; break; } }
+        var sub = subtotal(), sale = saleOffUsd(), d = sale, tier = null;
+        var afterSale = Math.round((sub - sale) * 100) / 100;
+        for (var k = 0; k < SPEND_TIERS.length; k++) { if (afterSale >= SPEND_TIERS[k].minSubtotal) { tier = SPEND_TIERS[k]; break; } }
         if (tier) {
           var tierBase = cart.reduce(function (t, i) { return i.licence === 'resell' || /--resell$/.test(i.id) ? t : t + i.price * i.qty; }, 0);
-          d += Math.round(tierBase * (tier.pct / 100) * 100) / 100;
+          var tierOff = Math.round(tierBase * (tier.pct / 100) * 100) / 100;
+          d = Math.round(sub * (1 - (1 - Math.min(1, sale / sub)) * (1 - Math.min(1, tierOff / sub))) * 100) / 100;
         }
         return Math.min(d, sub);
       }
@@ -3089,9 +3091,11 @@
         var cartIds = {};
         cart.forEach(function (i) { cartIds[i.id.replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '')] = true; });
         function priceOf(p) {
-          if (!useRobux) return p.priceNum;
+          var v = window.__saleView(p), usd = v ? v.usd : p.priceNum;
+          if (!useRobux) return usd;
           var rbx = catalogRobuxPrice(p.id);
-          return rbx != null ? rbx : Math.round(p.priceNum * ROBUX_PER_USD_FALLBACK);
+          if (rbx == null) rbx = Math.round(p.priceNum * ROBUX_PER_USD_FALLBACK);
+          return v ? Math.round(rbx * usd / p.priceNum) : rbx;
         }
         var candidates = cat.filter(function (p) { return !cartIds[p.id] && priceOf(p) >= remaining && !(p.robuxDisabled && useRobux); });
         candidates.sort(function (a, b) { return priceOf(a) - priceOf(b); });
@@ -3124,7 +3128,8 @@
         var box = document.getElementById('cdTierBanner');
         if (!box) return;
         var useRobux = (window.__currencyMode && window.__currencyMode() === 'robux') && cart.length > 0;
-        var sub = useRobux ? robuxSubtotalWithFallback() : subtotal();
+        var usdSub = subtotal(), saleKeep = usdSub > 0 ? Math.max(0, 1 - saleOffUsd() / usdSub) : 1;
+        var sub = useRobux ? Math.round(robuxSubtotalWithFallback() * saleKeep) : Math.round(usdSub * saleKeep * 100) / 100;
         var res = window.__coldTierLadder.build(sub, {
           lines: cart.length, resellLines: cart.filter(function (i) { return i.licence === 'resell' || /--resell$/.test(String(i.id)); }).length,
           tiers: SPEND_TIERS,
@@ -3142,7 +3147,7 @@
           var pick = (prefer || rel || !tierRelWaiting()) ? cheapestGapCloser(res.gap, useRobux, rel, prefer) : null;
           if (pick) {
             tierPickStick = { key: stickKey, id: pick.id };
-            var pickPriceStr = useRobux ? ('R$ ' + Math.round(pick.gapPrice).toLocaleString('en-US')) : money(pick.priceNum);
+            var pickPriceStr = useRobux ? ('R$ ' + Math.round(pick.gapPrice).toLocaleString('en-US')) : money(pick.gapPrice);
             box.insertAdjacentHTML('beforeend', '<div class="co-tier-nudge" data-id="' + esc(pick.id) + '">' +
               '<span class="co-tier-nudge-thumb" style="background-image:url(\'' + pick.image + '\')"></span>' +
               '<div class="co-tier-nudge-body"><div class="co-tier-nudge-title">' + esc(pick.title) + '</div>' +
@@ -6618,8 +6623,9 @@
       }
       function computeDiscount() {
         var sub = subtotal();
-        var parts = [saleEventDiscountUsd(), appliedCoupon ? appliedCoupon.discountUsd : 0];
-        var tier = currentSpendTier(sub);
+        var sale = saleEventDiscountUsd();
+        var parts = [sale, appliedCoupon ? appliedCoupon.discountUsd : 0];
+        var tier = currentSpendTier(Math.round((sub - sale) * 100) / 100);
         var tierBase = cart.reduce(function (s, i) { return i.licence === 'resell' || /--resell$/.test(i.id) ? s : s + i.price * i.qty; }, 0);
         if (tier) parts.push(Math.round(tierBase * (tier.pct / 100) * 100) / 100);
         return Math.min(stackDiscounts(sub, parts), sub);
@@ -6654,11 +6660,17 @@
         if (pick) pick = Object.assign({}, pick, { gapPrice: priceOf(pick) });
         return pick;
       }
+      function tierBase(useRobux) {
+        var sub = subtotal(), sale = saleEventDiscountUsd();
+        if (!useRobux) return Math.max(0, Math.round((sub - sale) * 100) / 100);
+        var off = stackDiscounts(sub, [sale, appliedCoupon ? appliedCoupon.discountUsd : 0]);
+        return Math.round(robuxSubtotalRaw() * (sub > 0 ? 1 - off / sub : 1));
+      }
       function renderTierBanner() {
         var box = document.getElementById('coTierBanner');
         if (!box) return;
         var useRobux = robuxPricing() && cart.length > 0;
-        var sub = useRobux ? robuxSubtotalRaw() : subtotal();
+        var sub = tierBase(useRobux);
         var res = window.__coldTierLadder.build(sub, {
           lines: cart.length, resellLines: cart.filter(function (i) { return i.licence === 'resell' || /--resell$/.test(String(i.id)); }).length,
           tiers: SPEND_TIERS,
@@ -7809,7 +7821,7 @@
       }
       function tierLadderNow() {
         var useRobux = robuxPricing();
-        var sub = useRobux ? robuxSubtotalRaw() : subtotal();
+        var sub = tierBase(useRobux);
         return {
           useRobux: useRobux,
           sub: sub,

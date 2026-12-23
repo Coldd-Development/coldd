@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const marketingOptIn = !!body.marketingOptIn;
-    discount = clampCombinedDiscount(lines, stackDiscounts(subtotal, [saleDisc, discount, spendTierDiscount(lines).discount]));
+    discount = clampCombinedDiscount(lines, stackDiscounts(subtotal, [saleDisc, discount, spendTierDiscount(lines, saleDisc).discount]));
     const productsTotal = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
     if (productsTotal <= 0 && addonsUsd <= 0) return json({ ok: false, error: "Order total must be greater than zero." }, 400);
     const total = Math.round((productsTotal + addonsUsd) * 100) / 100;

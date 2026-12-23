@@ -204,10 +204,10 @@ Deno.serve(async (req: Request) => {
     // still recorded on the order for the completion-time marketing_optins
     // upsert.
     const marketingOptIn = !!body.marketingOptIn;
-    // Automatic "spend $X, get Y% off" - no code, applies off the real
-    // subtotal, stacks with a coupon the same floor-safe way the old
+    // Automatic "spend $X, get Y% off" - no code, picked on the
+    // subtotal after the sale event, stacks with a coupon the same floor-safe way the old
     // marketing discount did.
-    discount = clampCombinedDiscount(lines, stackDiscounts(subtotal, [saleDisc, discount, spendTierDiscount(lines).discount]));
+    discount = clampCombinedDiscount(lines, stackDiscounts(subtotal, [saleDisc, discount, spendTierDiscount(lines, saleDisc).discount]));
     const productsTotal = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
     if (productsTotal <= 0 && addonsUsd <= 0) return json({ ok: false, error: "Order total must be greater than zero." }, 400);
     const total = Math.round((productsTotal + addonsUsd) * 100) / 100;
