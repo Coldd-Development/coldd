@@ -1,11 +1,12 @@
 # cdn.coldd.dev: file storage on the Hetzner Storage Box
 
-The Storage Box is the home of every file. Ultimate Hosting is only the middleman (it runs two small
+The Storage Box is the home of every file. Ultimate Hosting is only the middleman (it runs a few small
 PHP scripts); Supabase keeps the database and logins only.
 
 ```
 browser --(HMAC-signed POST, chunked for big files)--> upload.php --SFTP--> Storage Box
-buyer   --(signed GET, resumable)---------------------> download.php <-SFTP-- Storage Box
+buyer   --(signed GET, resumable)---------------------> dl.php       <-SFTP-- Storage Box
+staff   --(signed GET, resumable)---------------------> download.php <-SFTP-- Storage Box
 edge functions (Supabase) sign the tokens; the secret never reaches the browser
 ```
 
@@ -26,7 +27,7 @@ PHP is only allowed to read `public_html`, `private` and `tmp` (open_basedir), s
 | File | Goes in |
 |---|---|
 | `download.php` | `web/coldd.dev/public_html/` (copied by hand) |
-| `upload.php`, `cdn-list.php` | `web/coldd.dev/public_html/`, deployed automatically by git push (they live at the repo root) |
+| `upload.php`, `cdn-list.php`, `dl.php`, `view.php` | `web/coldd.dev/public_html/`, deployed automatically by git push (they live at the repo root) |
 | `cdn-lib.php`, `cdn-config.php`, `storagebox_key`, `storagebox_key.pub` | `web/coldd.dev/private/` |
 
 The Hestia File Manager does not overwrite: rename the old file first (e.g. `upload.php` -> `upload.v2.txt`), then upload.
@@ -50,6 +51,12 @@ The Hestia File Manager does not overwrite: rename the old file first (e.g. `upl
 `CDN_PUBLIC_URL`, `CDN_UPLOAD_URL`, `CDN_UPLOAD_SECRET` (same value as `secret` in `cdn-config.php`). Optional
 `CDN_DOWNLOAD_URL`. `STORAGE_DRIVER=supabase` sends new uploads back to Supabase Storage instantly.
 
+## Download records
+Every buyer download has a row in the `download_log` table: the order, the exact file, the time and the IP address.
+`dl.php` reports the bytes it sent. Cloudflare takes a file faster than the buyer does, so that alone does not prove
+delivery: the buyer's page confirms when every byte has arrived (`received_at`). iPhones and iPads save the file
+themselves, so their downloads only ever show as sent. Staff see both on the order page in the admin.
+
 ## Backups
 The Storage Box is the primary, so back IT up:
 1. Hetzner Console -> Storage Box -> **Snapshots**: enable an automatic snapshot plan (daily, keep 7-10). This protects against deletes and bad overwrites.
@@ -58,7 +65,7 @@ The Storage Box is the primary, so back IT up:
 4. Test a restore once.
 
 ## Moving to another server later
-Install `upload.php`, `download.php`, `cdn-lib.php`, `cdn-config.php` and the key on the new host, repoint the `cdn`
+Install `upload.php`, `dl.php`, `view.php`, `cdn-list.php`, `download.php`, `cdn-lib.php`, `cdn-config.php` and the key on the new host, repoint the `cdn`
 DNS record. The files stay on the Storage Box, so nothing is copied and no code or database changes.
 
 ## Notes and limits
