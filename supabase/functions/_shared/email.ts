@@ -320,7 +320,7 @@ export async function buildOrderReceipt(
   const body = `
 ${emailHeading(order.purchased_by_user_id ? "Gift order confirmed" : "Order confirmed")}
 ${order.is_test?'<p style="color:#ff8178;">Sandbox order. This is a test transaction.</p>':''}
-<p style="margin:0 0 24px;">${order.purchased_by_user_id ? 'Your gift order is confirmed. The files are available in the recipient&#39;s account.' : 'Your order is confirmed. Open your downloads to get the files.'}</p>
+<p style="margin:0 0 24px;">${order.purchased_by_user_id ? 'Your gift order is confirmed. The files are available in the recipient&#39;s account.' : order.user_id ? 'Your order is confirmed. Open your downloads to get the files.' : 'Your order is confirmed. Your files stay on the page that opened after you paid for 2 hours. To download them any time, create a free account with this email address, or sign in if you already have one.'}</p>
 ${itemsHtml}
 ${ticketNote}
 <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
@@ -329,8 +329,7 @@ ${ticketNote}
 ${creditRows}
 </table>
 ${taxBlock}
-${order.purchased_by_user_id ? ctaButtonHtml("https://coldd.dev/dashboard?panel=purchases", "View your gift purchase") : order.user_id ? ctaButtonHtml("https://coldd.dev/dashboard?panel=owned", "Open your downloads") : ""}
-${order.user_id ? "" : `<p style="margin:20px 0 0;font-size:12px;color:#aab2c0;">Bought as a guest - create an account with this email any time to see this order and re-download later.</p>`}
+${order.purchased_by_user_id ? ctaButtonHtml("https://coldd.dev/dashboard?panel=purchases", "View your gift purchase") : order.user_id ? ctaButtonHtml("https://coldd.dev/dashboard?panel=owned", "Open your downloads") : ctaButtonHtml("https://coldd.dev/signup", "Create a free account")}
 `;
 
   const html = wrapTransactionalEmail(body);

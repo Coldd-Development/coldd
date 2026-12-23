@@ -18,7 +18,9 @@
 //     the Stripe session id, which also appears in the Stripe dashboard,
 //     webhook logs and browser history. The token is stored only as a
 //     SHA-256 hash, and it only counts for GUEST_WINDOW_MS after payment.
-//     Past that the guest claims a free account with their checkout email.
+//     Past that the guest claims a free account with their checkout email:
+//     claim_my_guest_orders() gives the order to that account once the email
+//     is proven. The original link keeps working for the rest of its window.
 //
 // createClient / getUser live in the callers (they already import
 // supabase-js); this module is pure logic + the hash helper.
@@ -79,6 +81,13 @@ export async function verifyOrderAccess(
     return { ok: false, status: 403, code: "TEST_ORDER", error: "This order was paid in test mode, so it doesn't unlock downloads." };
   }
 
+  const linkMatches = async () => !!order.claim_token_hash && !!token && (await sha256Hex(String(token))) === order.claim_token_hash;
+  const anchor = Date.parse(order.paid_at || order.created_at || "");
+  const linkExpired = Number.isFinite(anchor) && Date.now() - anchor > (opts.windowMs ?? GUEST_WINDOW_MS);
+
+  // Only guest orders ever have a claim_token_hash, so this never opens an order placed signed in.
+  if (order.user_id && !linkExpired && await linkMatches()) return { ok: true, via: "guest-token" };
+
   if (order.user_id) {
     const uid = await getUserId();
     if (!uid) {
@@ -97,14 +106,10 @@ export async function verifyOrderAccess(
   }
 
   // Guest order.
-  const expected = order.claim_token_hash || "";
-  const provided = String(token || "");
-  if (!expected || !provided || (await sha256Hex(provided)) !== expected) {
-    return { ok: false, status: 403, code: "LINK_INVALID", error: "This link is missing its access token. Open the link from your confirmation page or email, or create a free account with your checkout email." };
+  if (!(await linkMatches())) {
+    return { ok: false, status: 403, code: "LINK_INVALID", error: "This link is missing its access token. Open the link from your confirmation page, or create a free account with your checkout email." };
   }
-  const anchor = Date.parse(order.paid_at || order.created_at || "");
-  const windowMs = opts.windowMs ?? GUEST_WINDOW_MS;
-  if (Number.isFinite(anchor) && Date.now() - anchor > windowMs) {
+  if (linkExpired) {
     return { ok: false, status: 403, code: "LINK_EXPIRED", error: "This guest download link has expired. Create a free account with the email you used at checkout to download your purchases any time." };
   }
   return { ok: true, via: "guest-token" };
