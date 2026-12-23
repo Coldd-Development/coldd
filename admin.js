@@ -9968,7 +9968,7 @@
     if (got.length) return 'Downloaded ' + esc(fmtDateTime(new Date(got[got.length - 1].received_at))) + (got.length > 1 ? ' <span class="adm-sub">' + got.length + ' times</span>' : '');
     var best = mine.filter(function (d) { return d.sent_all_at; })[0] || mine.filter(function (d) { return d.sent_bytes > 0; })[0] || mine[0];
     if (best) return esc(dlResult(best)) + ' <span class="adm-sub">' + esc(fmtDateTime(new Date(best.requested_at))) + '</span>';
-    if (Date.parse(o.paidAt || o.date) < DL_SINCE) return '<span class="adm-sub">Bought before tracking started</span>';
+    if (Date.parse(o.paidAt || o.date) < DL_SINCE) return '<span class="adm-sub">From before tracking started</span>';
     return '<span class="dt-badge warn">Never downloaded</span>';
   }
 
