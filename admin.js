@@ -646,6 +646,8 @@
       processorFee: row.processor_fee == null ? null : Number(row.processor_fee),
       processorFeeCur: row.processor_fee_currency || null,
       isTest: !!row.is_test,
+      payCountry: row.evidence_country || row.buyer_country || null,
+      saidCountry: row.declared_country || null,
       storeCreditApplied:Number(row.store_credit_applied||0),
       paypalOrderId: row.paypal_order_id || null,
       paypalCaptureId: row.paypal_capture_id || null,
@@ -9966,8 +9968,19 @@
     if (got.length) return 'Downloaded ' + esc(fmtDateTime(new Date(got[got.length - 1].received_at))) + (got.length > 1 ? ' <span class="adm-sub">' + got.length + ' times</span>' : '');
     var best = mine.filter(function (d) { return d.sent_all_at; })[0] || mine.filter(function (d) { return d.sent_bytes > 0; })[0] || mine[0];
     if (best) return esc(dlResult(best)) + ' <span class="adm-sub">' + esc(fmtDateTime(new Date(best.requested_at))) + '</span>';
-    if (Date.parse(o.paidAt || o.date) < DL_SINCE) return '<span class="adm-sub">No record before 23 Dec 2026</span>';
+    if (Date.parse(o.paidAt || o.date) < DL_SINCE) return '<span class="adm-sub">Bought before tracking started</span>';
     return '<span class="dt-badge warn">Never downloaded</span>';
+  }
+
+  // The payment's own country (card, billing or PayPal address), else the one picked at checkout.
+  var REGION_NAMES = null;
+  function countryName(code) {
+    try { REGION_NAMES = REGION_NAMES || new Intl.DisplayNames(['en'], { type: 'region' }); return REGION_NAMES.of(code) || code; } catch (e) { return code; }
+  }
+  function orderCountry(o) {
+    var c = o.payCountry || o.saidCountry;
+    if (!c) return '';
+    return esc(countryName(c)) + (o.saidCountry && o.saidCountry !== c ? ' <span class="adm-sub">chose ' + esc(countryName(o.saidCountry)) + ' at checkout</span>' : '');
   }
 
   // ---- Order info popup: everything we know about one order ----
@@ -10008,6 +10021,7 @@
     if (r.kind === 'site') {
       var o = r.src;
       rows += oiRow('Buyer', esc(o.userName) + (o.userEmail ? ' <span class="adm-sub">' + esc(o.userEmail) + '</span>' : '')) +
+        oiRow('Country', orderCountry(o)) +
         oiRow('Gift', o.purchasedByUserId ? 'Bought for a different account' : '') +
         oiRow('Products', (o.items || []).map(function (it) { return esc(it.title) + (it.licence && it.licence !== 'standard' ? ' <span class="adm-sub">' + esc(it.licence) + ' licence</span>' : ''); }).join('<br>')) +
         oiRow('Add-ons', (o.addons || []).map(function (a) { return esc(a.title); }).join('<br>')) +
@@ -10154,6 +10168,7 @@
         detailRow('Placed', fmtDateTime(new Date(o.date))) +
         (o.paidAt ? detailRow('Paid', fmtDateTime(new Date(o.paidAt))) : '') +
         detailRow('Buyer', esc(o.userName) + (o.userEmail ? ' &nbsp;<span class="adm-sub">' + esc(o.userEmail) + '</span>' : '')) +
+        (orderCountry(o) ? detailRow('Country', orderCountry(o)) : '') +
         detailRow('Source', esc(o.source)) +
         detailRow('Currency', o.currency.toUpperCase()) +
         detailRow('Subtotal', usd(o.subtotal)) +
