@@ -313,11 +313,11 @@ export function flatPctDiscount(lines: PricedLine[], pct: number): { discount: n
 // robux_price is deliberately higher), so each tier gets its own Robux
 // gate tuned to real cart sizes in Robux mode.
 export const SPEND_TIERS: { minSubtotal: number; minRobux: number; pct: number }[] = [
-  { minSubtotal: 200, minRobux: 50000, pct: 50 },
-  { minSubtotal: 100, minRobux: 26000, pct: 40 },
-  { minSubtotal: 75, minRobux: 20000, pct: 30 },
-  { minSubtotal: 50, minRobux: 13000, pct: 20 },
-  { minSubtotal: 30, minRobux: 8000, pct: 10 },
+  { minSubtotal: 200, minRobux: 50000, pct: 25 },
+  { minSubtotal: 100, minRobux: 26000, pct: 20 },
+  { minSubtotal: 75, minRobux: 20000, pct: 15 },
+  { minSubtotal: 50, minRobux: 13000, pct: 10 },
+  { minSubtotal: 30, minRobux: 8000, pct: 5 },
 ];
 
 // Robux equivalent of legalHeadroom(): total Robux every line could give

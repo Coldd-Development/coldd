@@ -3030,11 +3030,11 @@
       }
 
       var SPEND_TIERS = [
-        { minSubtotal: 200, minRobux: 50000, pct: 50 },
-        { minSubtotal: 100, minRobux: 26000, pct: 40 },
-        { minSubtotal: 75, minRobux: 20000, pct: 30 },
-        { minSubtotal: 50, minRobux: 13000, pct: 20 },
-        { minSubtotal: 30, minRobux: 8000, pct: 10 }
+        { minSubtotal: 200, minRobux: 50000, pct: 25 },
+        { minSubtotal: 100, minRobux: 26000, pct: 20 },
+        { minSubtotal: 75, minRobux: 20000, pct: 15 },
+        { minSubtotal: 50, minRobux: 13000, pct: 10 },
+        { minSubtotal: 30, minRobux: 8000, pct: 5 }
       ];
       var TIER_REL_KEY = 'coldd_tier_rel_v1';
       var tierRel = { mem: {}, inflight: {}, waitUntil: {} };
@@ -6590,11 +6590,11 @@
 
       var appliedCoupon = null;
       var SPEND_TIERS = [
-        { minSubtotal: 200, minRobux: 50000, pct: 50 },
-        { minSubtotal: 100, minRobux: 26000, pct: 40 },
-        { minSubtotal: 75, minRobux: 20000, pct: 30 },
-        { minSubtotal: 50, minRobux: 13000, pct: 20 },
-        { minSubtotal: 30, minRobux: 8000, pct: 10 }
+        { minSubtotal: 200, minRobux: 50000, pct: 25 },
+        { minSubtotal: 100, minRobux: 26000, pct: 20 },
+        { minSubtotal: 75, minRobux: 20000, pct: 15 },
+        { minSubtotal: 50, minRobux: 13000, pct: 10 },
+        { minSubtotal: 30, minRobux: 8000, pct: 5 }
       ];
       function currentSpendTier(sub) {
         for (var i = 0; i < SPEND_TIERS.length; i++) { if (sub >= SPEND_TIERS[i].minSubtotal) return SPEND_TIERS[i]; }
