@@ -626,7 +626,7 @@
       platform: product ? product.platform : null,
       licence: first.licence || 'standard',
       items: items.map(function (it) { return { slug: it.product_slug, title: it.title, licence: it.licence || 'standard', price: Number(it.unit_price_usd) || 0, qty: it.qty || 1 }; }),
-      addons: (row.order_addons || []).map(function (a) { return { title: a.title, slug: a.product_slug, price: Number(a.unit_price_usd) || 0, needsTicket: !!a.needs_ticket, fileName: a.file_name || '' }; }),
+      addons: (row.order_addons || []).map(function (a) { return { id: a.id, title: a.title, slug: a.product_slug, price: Number(a.unit_price_usd) || 0, needsTicket: !!a.needs_ticket, fileName: a.file_name || '' }; }),
       qty: items.reduce(function (s, it) { return s + (it.qty || 1); }, 0),
       unitPrice: Number(first.unit_price_usd) || 0,
       subtotal: Number(row.subtotal_usd) || 0,
@@ -685,7 +685,7 @@
       var userIds = rows.map(function (o) { return o.user_id; }).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; });
       // Add-ons are in their own table; read them separately so a missing table never hides orders.
       var addonsLoad = window.coldSupabase.from('order_addons')
-        .select('order_id, product_slug, title, unit_price_usd, needs_ticket, file_name').limit(20000)
+        .select('id, order_id, product_slug, title, unit_price_usd, needs_ticket, file_name').limit(20000)
         .then(function (r) { return (r && !r.error && r.data) || []; }, function () { return []; })
         .then(function (list) {
           var by = {};
@@ -9939,6 +9939,37 @@
   // so a new match shows up without a page refresh.
   setInterval(function () { if (!document.hidden && (curPanel === 'home' || curPanel === 'orders' || curPanel === 'analytics')) { refreshProducts(); refreshNameAliases(); refreshBbbLinks(); } }, 5 * 60 * 1000);
 
+  // ---- Downloads (Terms 1.1(d): one successful download per licence) ----
+  // Read for one order when it is opened. received_at = the buyer's page confirmed every byte
+  // arrived; sent_all_at = only that our server sent the whole file (Cloudflare may still hold it).
+  var DL_SINCE = Date.parse('2026-12-23T04:35:00Z');
+  function dlPaid(o) { return o.status === 'completed' || o.status === 'refunded' || o.status === 'revoked'; }
+  function dlLoad(o) {
+    return window.coldSupabase.from('download_log')
+      .select('order_item_id, order_addon_id, title, file_name, storage_path, via, ip, requested_at, file_bytes, sent_bytes, sent_all_at, received_at')
+      .eq('order_id', o.dbId).order('requested_at', { ascending: false }).limit(500)
+      .then(function (r) { if (r.error) throw r.error; return r.data || []; });
+  }
+  function dlThings(o) {
+    return (o.items || []).map(function (it) { return { key: 'order_item_id', id: it.id, title: it.title }; })
+      .concat((o.addons || []).filter(function (a) { return a.fileName; }).map(function (a) { return { key: 'order_addon_id', id: a.id, title: a.title }; }));
+  }
+  function dlResult(d) {
+    if (d.received_at) return 'Downloaded';
+    if (d.sent_all_at) return 'Sent in full, not confirmed';
+    if (d.sent_bytes > 0 && d.file_bytes > 0) return 'Stopped at ' + Math.floor(d.sent_bytes / d.file_bytes * 100) + '%';
+    return 'Clicked, no file sent';
+  }
+  function dlStatus(rows, thing, o) {
+    var mine = rows.filter(function (d) { return d[thing.key] === thing.id; });
+    var got = mine.filter(function (d) { return d.received_at; });
+    if (got.length) return 'Downloaded ' + esc(fmtDateTime(new Date(got[got.length - 1].received_at))) + (got.length > 1 ? ' <span class="adm-sub">' + got.length + ' times</span>' : '');
+    var best = mine.filter(function (d) { return d.sent_all_at; })[0] || mine.filter(function (d) { return d.sent_bytes > 0; })[0] || mine[0];
+    if (best) return esc(dlResult(best)) + ' <span class="adm-sub">' + esc(fmtDateTime(new Date(best.requested_at))) + '</span>';
+    if (Date.parse(o.paidAt || o.date) < DL_SINCE) return '<span class="adm-sub">No record before 23 Dec 2026</span>';
+    return '<span class="dt-badge warn">Never downloaded</span>';
+  }
+
   // ---- Order info popup: everything we know about one order ----
   var OI_EL = null, OI_RETURN = null;
   var PS_SOURCE = { email: 'Order email', userscript: 'Creator Store page', api: 'Imported from the platform', webhook: 'Payhip webhook', manual: 'Added by hand', csv: 'Sales export', ingest: 'Sales feed', discord: 'Parcel purchase log (Discord) + group ledger' };
@@ -9982,6 +10013,7 @@
         oiRow('Add-ons', (o.addons || []).map(function (a) { return esc(a.title); }).join('<br>')) +
         oiRow('Placed', esc(fmtDateTime(new Date(o.date)))) +
         oiRow('Paid', o.paidAt ? esc(fmtDateTime(new Date(o.paidAt))) : '') +
+        oiRow('Download', dlPaid(o) && dlThings(o).length ? '<span data-oi-dl>Loading…</span>' : '') +
         oiRow('Payment', esc(o.currency === 'robux' ? 'Robux' : paymentMethodLabel(o))) +
         oiRow('Amount', o.currency === 'robux' ? '<b>' + robuxRaw(o.totalRobux) + '</b>' : oiMoney(o.total, Date.parse(o.paidAt || o.date))) +
         oiRow('Discount', o.discount ? fmtA(usdToAudAt(o.discount, t)) + (o.couponCode ? ' <span class="adm-sub">code ' + esc(o.couponCode) + '</span>' : '') : '') +
@@ -10030,6 +10062,11 @@
     OI_EL.hidden = false;
     document.body.classList.add('adm-oi-open');
     OI_EL.querySelector('.adm-oi-close').focus();
+    var dlEl = OI_EL.querySelector('[data-oi-dl]');
+    if (dlEl) dlLoad(r.src).then(function (rows) {
+      var things = dlThings(r.src);
+      dlEl.innerHTML = things.map(function (x) { return (things.length > 1 ? esc(x.title) + ': ' : '') + dlStatus(rows, x, r.src); }).join('<br>');
+    }).catch(function () { dlEl.textContent = 'Could not load'; });
   }
   // Website order actions (from the info popup).
   async function siteOrderAction(o, action) {
@@ -10093,8 +10130,8 @@
     if (!o) { el.innerHTML = '<p class="adm-empty">Order not found.</p>'; return; }
 
     var itemsRows = (o.items || []).map(function (it) {
-      return '<tr><td>' + esc(it.title || '') + '</td><td>' + (it.licence === 'resell' ? 'Resell' : 'Standard') + '</td><td>' + (it.qty || 1) + '</td><td>' + usd(it.unit_price_usd || 0) + '</td></tr>';
-    }).join('') || '<tr><td colspan="4" class="adm-empty">No line items.</td></tr>';
+      return '<tr><td>' + esc(it.title || '') + '</td><td>' + (it.licence === 'resell' ? 'Resell' : 'Standard') + '</td><td>' + (it.qty || 1) + '</td><td>' + usd(it.unit_price_usd || 0) + '</td><td data-od-dl="' + esc(it.id) + '">' + (dlPaid(o) ? 'Loading…' : '') + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="adm-empty">No line items.</td></tr>';
 
     var payRows = paymentInfoRows(o);
     var payHtml = payRows.length
@@ -10127,7 +10164,7 @@
       '</div>' +
       '<div class="dash-card glass dash-tablewrap">' +
         '<div class="dash-card-head"><h2>Items</h2></div>' +
-        '<table class="dash-table"><thead><tr><th>Product</th><th>Licence</th><th>Qty</th><th>Unit price</th></tr></thead><tbody>' + itemsRows + '</tbody></table>' +
+        '<table class="dash-table"><thead><tr><th>Product</th><th>Licence</th><th>Qty</th><th>Unit price</th><th>Download</th></tr></thead><tbody>' + itemsRows + '</tbody></table>' +
       '</div>' +
       ((o.addons || []).length ?
         '<div class="dash-card glass dash-tablewrap">' +
@@ -10136,12 +10173,31 @@
           o.addons.map(function (a) {
             var pr = findProduct(a.slug);
             return '<tr><td>' + esc(a.title) + '</td><td>' + esc(pr ? pr.title : a.slug) + '</td><td>' + usd(a.price) + '</td><td>' +
-              (a.needsTicket ? '<span class="dt-badge warn">Needs ticket</span>' : (a.fileName ? '<span class="dt-badge ok">File</span>' : '')) + '</td></tr>';
+              (a.needsTicket ? '<span class="dt-badge warn">Needs ticket</span>' : (a.fileName ? '<span data-od-dl="' + esc(a.id) + '">' + (dlPaid(o) ? 'Loading…' : '') + '</span>' : '')) + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '') +
+      '<div class="dash-card glass dash-tablewrap" id="admOdDl" hidden>' +
+        '<div class="dash-card-head"><h2>Downloads</h2></div>' +
+        '<table class="dash-table"><thead><tr><th>Clicked</th><th>File</th><th>Result</th><th>Buyer</th></tr></thead><tbody></tbody></table>' +
+      '</div>' +
       '<div class="dash-card glass">' +
         '<div class="dash-card-head"><h2>Payment reference</h2></div>' +
         payHtml +
       '</div>';
+
+    if (dlPaid(o)) dlLoad(o).then(function (rows) {
+      if (viewOrderId !== o.id) return;
+      dlThings(o).forEach(function (x) {
+        var cell = el.querySelector('[data-od-dl="' + x.id + '"]');
+        if (cell) cell.innerHTML = dlStatus(rows, x, o);
+      });
+      var card = $('admOdDl'); if (!card || !rows.length) return;
+      card.querySelector('tbody').innerHTML = rows.map(function (d) {
+        return '<tr><td>' + esc(fmtDateTime(new Date(d.requested_at))) + '</td><td title="' + esc(d.storage_path) + '">' + esc(d.file_name || d.title || '') + '</td><td>' + esc(dlResult(d)) + '</td><td>' + (d.via === 'guest' ? 'Guest' : 'Account') + (d.ip ? ' <span class="adm-sub">' + esc(d.ip) + '</span>' : '') + '</td></tr>';
+      }).join('');
+      card.hidden = false;
+    }).catch(function () {
+      el.querySelectorAll('[data-od-dl]').forEach(function (c) { c.textContent = 'Could not load'; });
+    });
 
     var completeBtn = $('admOdComplete');
     if (completeBtn) completeBtn.addEventListener('click', function () {
