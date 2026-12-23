@@ -1051,10 +1051,13 @@
 
       function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
         return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
-      function priceStr(p) {
-        var usd = parseFloat(String(p).replace(/[^0-9.]/g, '')) || 0;
-        if (window.__price) return window.__price(usd);
-        return usd > 0 ? ('$' + usd) : 'Free';
+      function assetPrice(p) {
+        var sale = window.__saleView && window.__saleView(p);
+        var usd = sale ? sale.usd : p.priceNum;
+        if (p.robuxDisabled && window.__fiat) return window.__fiat(usd);
+        var rbx = sale ? sale.rbx : p.robuxPrice;
+        if (rbx > 0 && window.__currencyMode && window.__currencyMode() === 'robux') return 'R$ ' + Math.round(rbx).toLocaleString('en-US');
+        return window.__money ? window.__money(usd) : '$' + usd.toFixed(2);
       }
       function highlight(text, q) {
         const i = text.toLowerCase().indexOf(q);
@@ -1138,7 +1141,7 @@
             b.innerHTML =
               '<span class="sresult-thumb" style="background-image:url(\'' + p.image + '\')"></span>' +
               '<span class="sresult-info"><span class="sresult-title">' + highlight(p.title, q) + '</span></span>' +
-              '<span class="sresult-price">' + esc(priceStr(p.price)) + '</span>';
+              '<span class="sresult-price">' + esc(assetPrice(p)) + '</span>';
             b.addEventListener('mousedown', function (e) { e.preventDefault(); });
             b.addEventListener('click', function () {
               var a = document.createElement('a');
