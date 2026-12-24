@@ -23,6 +23,9 @@
 //   recorded in platform_sales is set to 'refunded' once ClearlyDev refunds the whole
 //   order; a partly refunded order keeps 'paid' with its amounts cut by the refunded
 //   items' share (the originals stay in raw.refund.original).
+// - Buyer emails (vendor/orders, 100 a page): each order's user_email goes to
+//   platform_sales.buyer_email, which the order emails do not carry. A new sale is looked
+//   up on the next run; every order is read again at most once a day while any is missing.
 //
 // Customer text (messages, reviews) is data only: it is stored and shown escaped, never
 // used to decide anything.
@@ -68,6 +71,60 @@ function cdReply(v: unknown): { text: string; at: string | null } | null {
   return text ? { text, at: o.created_at ?? o.updated_at ?? null } : null;
 }
 
+// The orders of one vendor/orders answer, wherever ClearlyDev nests the list.
+function orderRows(d: Obj): Obj[] {
+  for (const v of [d, d?.orders, d?.data, d?.data?.orders]) {
+    if (Array.isArray(v) && (!v.length || v[0]?.order_id != null)) return v as Obj[];
+  }
+  return [];
+}
+
+// Saves the buyer's email on ClearlyDev sales that miss it. `full` reads every order, else
+// only the newest two pages, and only when a sale of the last 3 days has none yet.
+export async function fillClearlyDevEmails(admin: Obj, get: (url: string) => Promise<Obj>, full: boolean): Promise<Obj> {
+  const missing = async () => {
+    const { data, count, error } = await admin.from("platform_sales").select("sold_at", { count: "exact" })
+      .eq("platform", "clearlydev").is("buyer_email", null).order("sold_at", { ascending: false }).limit(1);
+    if (error) throw new Error("count missing emails: " + error.message);
+    return { n: Number(count) || 0, newest: data?.[0]?.sold_at ? Date.parse(data[0].sold_at) : 0 };
+  };
+  const before = await missing();
+  if (!before.n) return { missing: 0 };
+  if (!full && before.newest < Date.now() - 3 * 86400000) return { missing: before.n, skipped: true };
+  const sum = { pages: 0, orders: 0, with_email: 0, known: 0, filled: 0, same: 0, different: 0 };
+  // Orders ClearlyDev lists that are not in our sales, counted by status and paid or free.
+  const notInSales: Record<string, { n: number; from: string; to: string }> = {};
+  const seen = new Set<string>();
+  for (let page = 1; page <= (full ? 40 : 2); page++) {
+    const d = await get(API + `orders?page=${page}&limit=100`);
+    const rows = orderRows(d).filter((r) => !seen.has(String(r.order_id)));
+    if (!rows.length) {
+      if (page === 1) throw new Error("ClearlyDev orders came back empty or in a new shape: " + clip(Object.keys(d || {}).join(", "), 120));
+      break;
+    }
+    rows.forEach((r) => seen.add(String(r.order_id)));
+    const batch = rows.filter((r) => /@/.test(String(r.user_email || ""))).map((r) => ({ ref: String(r.order_id), email: String(r.user_email).slice(0, 254) }));
+    sum.pages++; sum.orders += rows.length; sum.with_email += batch.length;
+    if (batch.length) {
+      const { data, error } = await admin.rpc("fill_platform_sale_emails", { p_platform: "clearlydev", p_rows: batch });
+      if (error) throw new Error("save buyer emails: " + error.message);
+      for (const k of ["known", "filled", "same", "different"] as const) sum[k] += Number(data?.[k]) || 0;
+    }
+    if (full) {
+      const { data: have, error } = await admin.from("platform_sales").select("external_id").eq("platform", "clearlydev").in("external_id", rows.map((r) => String(r.order_id)));
+      if (error) throw new Error("compare orders: " + error.message);
+      const ours = new Set(((have || []) as Obj[]).map((r) => String(r.external_id)));
+      for (const r of rows) {
+        if (ours.has(String(r.order_id))) continue;
+        const key = clip(r.status || "unknown", 20) + (Number(r.vendor_amount) > 0 ? " paid" : " free"), day = String(r.created_at || "").slice(0, 10);
+        const g = notInSales[key] ||= { n: 0, from: day, to: day };
+        g.n++; if (day < g.from) g.from = day; if (day > g.to) g.to = day;
+      }
+    }
+  }
+  return { ...sum, ...(full ? { not_in_sales: notInSales } : {}), full, missing: (await missing()).n };
+}
+
 export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolean } = {}): Promise<Obj> {
   const started = new Date();
   // One run per 5 minutes: the conditional update claims the timer, so overlapping
@@ -77,12 +134,14 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     .update({ last_run_at: started.toISOString(), updated_at: started.toISOString() })
     .eq("platform", "clearlydev-dash")
     .or(`last_run_at.is.null,last_run_at.lt."${cutoff}"`)
-    .select("cookie_ok, refunds_checked_at");
+    .select("cookie_ok, refunds_checked_at, info");
   if (claim.error) throw new Error("claim clearlydev-dash: " + claim.error.message);
   if (!claim.data?.length) return { skipped: true };
   const prevOk = claim.data[0].cookie_ok as boolean | null;
   const prevRefundsAt = claim.data[0].refunds_checked_at as string | null;
   let refundsCheckedAt: string | null = null;
+  const info = (claim.data[0].info || {}) as Obj;
+  let emailsFullAt: string | null = null;
 
   async function saveState(patch: Obj) {
     const { error } = await admin.from("platform_sync_state").update({ updated_at: new Date().toISOString(), ...patch }).eq("platform", "clearlydev-dash");
@@ -120,7 +179,7 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     try { return JSON.parse(text); } catch (_) { throw new CdError(`${host} did not answer JSON (likely a bot check): ${clip(text, 80)}`, "other"); }
   }
 
-  const summary: Obj = { reviews: null, refunds: null, open: {} as Record<string, number>, closed: 0, opened: 0 };
+  const summary: Obj = { reviews: null, refunds: null, emails: null, open: {} as Record<string, number>, closed: 0, opened: 0 };
   const items: Obj[] = [];
   const done = new Set<string>();
   // Unknown until whoami answers: a run cut short by a rate limit keeps the last verdict.
@@ -313,6 +372,11 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     const a = await savePlatformReviews(admin, old, { markSeen: true });
     const b = await savePlatformReviews(admin, fresh);
     summary.reviews = { read: list.length, added: a.added + b.added, updated: a.updated + b.updated, matched: a.matched + b.matched, unmatched: a.unmatched + b.unmatched };
+
+    // Buyer emails, last: a problem here never holds up the parts above.
+    const full = !!opts.force || !(Date.parse(info.emails_full_at || "") > started.getTime() - 86400000);
+    summary.emails = await fillClearlyDevEmails(admin, get, full);
+    if (full) emailsFullAt = started.toISOString();
   } catch (e) {
     error = (e as Error).message;
     if (e instanceof CdError && e.kind === "auth") cookieOk = false;
@@ -350,6 +414,7 @@ export async function syncClearlyDevDashboard(admin: Obj, opts: { force?: boolea
     cookie_ok: cookieOk, last_error: error || null, last_written: items.length,
     ...(expires ? { cookie_expires_at: expires } : {}),
     ...(refundsCheckedAt ? { refunds_checked_at: refundsCheckedAt } : {}),
+    ...(emailsFullAt ? { info: { ...info, emails_full_at: emailsFullAt } } : {}),
     ...(error ? {} : { last_ok_at: new Date().toISOString() }),
   });
   return { ...summary, items: items.length, expires_at: expires, error: error || undefined };
