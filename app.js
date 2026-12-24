@@ -613,7 +613,7 @@
       var SNOOZE_DAYS = 30;
       var SHOW_DELAY_MS = 20000;
 
-      if (/^\/(checkout|dashboard|admin|signin|signup|forgot|reset|lock|claim)(\/|$)/.test(location.pathname)) return;
+      if (/^\/(checkout|dashboard|admin|signin|signup|forgot|reset|lock|claim|parcel)(\/|$)/.test(location.pathname)) return;
 
       var minimized = false;
       try {

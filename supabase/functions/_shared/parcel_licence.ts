@@ -137,3 +137,44 @@ export async function parcelLicence(slug: string, account: ParcelAccount, f: Fet
 }
 
 export function resetParcelListings(): void { listed = null; }
+
+// One discount per person, given with their first ever download here and never again:
+// not for downloading again, and not for other things they already own.
+//
+// The code is worked out from the account's own id, so the coupons row is also the record
+// that it was given. Never delete these rows, even once used or expired. 0 switches it off.
+export const PARCEL_GIFT_PCT = 0;
+const GIFT_DAYS = 14;
+
+async function giftCode(who: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(Deno.env.get("CDN_UPLOAD_SECRET") || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("parcel-gift|" + who)));
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return "PARCEL-" + Array.from(sig.slice(0, 8), (b) => abc[b % 32]).join("");
+}
+
+// Both accounts are checked when the person has linked both, whichever they signed in with.
+// deno-lint-ignore no-explicit-any
+export async function parcelGift(admin: any, me: ParcelAccount, user: any, robloxRow: any, pct = PARCEL_GIFT_PCT): Promise<{ code: string; pct: number; until: string } | null> {
+  if (!(pct > 0) || !Deno.env.get("CDN_UPLOAD_SECRET")) return null;
+  try {
+    // deno-lint-ignore no-explicit-any
+    const d = (user?.identities ?? []).find((i: any) => i.provider === "discord")?.identity_data;
+    const who = new Set([`${me.platform}:${me.id}`]);
+    if (d?.provider_id || d?.sub) who.add("discord:" + String(d.provider_id || d.sub));
+    if (robloxRow?.roblox_id) who.add("roblox:" + String(robloxRow.roblox_id));
+    const codes = await Promise.all([...who].map(giftCode));
+    const { data: given, error } = await admin.from("coupons").select("code").in("code", codes);
+    if (error || !Array.isArray(given) || given.length) return null;
+    const ends = Date.now() + GIFT_DAYS * 86_400_000;
+    const { error: failed } = await admin.from("coupons").insert({
+      code: codes[0], type: "pct", val: pct, active: true, usage_limit: 1, usage_count: 0,
+      expires_at: new Date(ends).toISOString().slice(0, 10), scope: "sitewide",
+    });
+    if (failed) return null;
+    return { code: codes[0], pct, until: new Date(ends - 86_400_000).toISOString().slice(0, 10) };
+  } catch (_err) {
+    return null;
+  }
+}

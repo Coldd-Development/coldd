@@ -40,6 +40,38 @@
     .pc-note { font-size: 13.5px; line-height: 1.5; color: var(--fg-2); margin: 18px 0 0; }
     .pc-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
     .pc-note a:hover { color: var(--fg); }
+    .pc-page [hidden] { display: none !important; }
+    .pc-done { width: 100%; max-width: 1080px; }
+    .pc-box { background: var(--bg-2); border-radius: var(--r); }
+    .pc-box::before { display: none; }
+    .pc-got { display: flex; align-items: center; gap: 20px; padding: 18px 22px 18px 18px; }
+    .pc-got img { flex: 0 0 auto; width: 168px; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; }
+    .pc-got-text { flex: 1 1 auto; min-width: 0; }
+    .pc-got h1 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; margin: 0 0 6px; }
+    .pc-got h1:focus { outline: none; }
+    .pc-got p { font-size: 15px; line-height: 1.4; color: var(--fg-2); margin: 0; overflow-wrap: anywhere; }
+    .pc-got .auth-oauth { width: auto; flex: 0 0 auto; padding: 0 22px; }
+    .pc-gift { display: flex; align-items: center; justify-content: space-between; gap: 18px 28px; margin-top: 16px; padding: 24px 26px; border: 1px solid rgba(255,77,68,0.45); background: linear-gradient(100deg, rgba(227,55,46,0.24), rgba(227,55,46,0.06)), var(--bg-2); }
+    .pc-gift strong { display: block; font-size: 27px; line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; }
+    .pc-gift small { display: block; margin-top: 6px; font-size: 13.5px; color: var(--fg-2); }
+    .pc-code { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 18px; border: 1px dashed rgba(255,77,68,0.7); border-radius: 16px; background: var(--bg-1, var(--bg-2)); }
+    .pc-code code { font: 700 17px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.04em; color: var(--fg); white-space: nowrap; }
+    .pc-code .btn { min-height: 44px; padding: 0 20px; }
+    .pc-more { margin-top: 44px; }
+    .pc-more-head { margin: 0 0 20px; }
+    .pc-more-head h2 { font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+    .pc-more-head p { font-size: 15px; line-height: 1.5; color: var(--fg-2); margin: 6px 0 0; }
+    .pc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .pc-grid .p-thumb { height: auto; aspect-ratio: 16 / 9; }
+    .pc-grid .p-actions, .pc-grid .p-sum { display: none; }
+    .pc-shop { display: flex; justify-content: center; margin-top: 28px; }
+    .pc-shop .btn { min-height: 52px; padding: 0 34px; }
+    @media (max-width: 900px) { .pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+    @media (max-width: 640px) {
+      .pc-got { flex-wrap: wrap; padding: 16px; gap: 14px; } .pc-got img { width: 104px; } .pc-got-text { flex: 1 1 0; } .pc-got h1 { font-size: 20px; } .pc-got .auth-oauth { width: 100%; }
+      .pc-gift { flex-direction: column; align-items: stretch; padding: 20px; } .pc-code { justify-content: space-between; } .pc-code code { font-size: 15px; }
+      .pc-shop .btn { width: 100%; justify-content: center; }
+    }
     @media (max-width: 520px) { .pc-page { padding: 92px 16px 72px; } .pc-body { padding: 22px 20px 24px; } }
   </style>
 </head>
@@ -143,6 +175,28 @@
           <p class="pc-note" id="pcTerms" hidden>By signing in you agree to our <a href="/terms-of-service/">Terms</a> and <a href="/privacy-policy/">Privacy Policy</a>.</p>
           <p class="pc-note" id="pcHelp" hidden>Not working? Make sure you’re signed in with the account you bought it with, or <a href="https://discord.gg/coldd" target="_blank" rel="noopener">message us on Discord</a>.</p>
           <noscript><p class="pc-msg">Turn on JavaScript and reload the page to download your file.</p></noscript>
+        </div>
+      </section>
+      <section class="pc-done" id="pcDone" hidden>
+        <div class="glass pc-box pc-got">
+          <img id="pcGotImg" src="/banner.jpg" alt="" width="168" height="95" />
+          <div class="pc-got-text">
+            <h1 id="pcGotTitle" tabindex="-1">Your download has started</h1>
+            <p id="pcGotName"></p>
+          </div>
+          <button class="auth-oauth" type="button" id="pcAgain">Download again</button>
+        </div>
+        <div class="glass pc-box pc-gift" id="pcGift" hidden>
+          <div><strong id="pcGiftPct"></strong><small id="pcGiftEnds"></small></div>
+          <div class="pc-code"><code id="pcGiftCode"></code><button class="btn btn-primary" type="button" id="pcGiftCopy">Copy code</button></div>
+        </div>
+        <div class="pc-more">
+          <div class="pc-more-head">
+            <h2>Get your next one on coldd.dev</h2>
+            <p>Pay with card, PayPal, crypto or Robux.</p>
+          </div>
+          <div class="pc-grid" id="pcGrid"></div>
+          <div class="pc-shop"><a class="btn btn-primary" id="pcShop" href="/shop/">Browse the shop</a></div>
         </div>
       </section>
     </div>
@@ -371,7 +425,53 @@
         $('pcWhoName').textContent = account.name || 'Signed in';
         $('pcWhoKind').textContent = NAMES[account.platform] + ' account';
       }
+      function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+      function words(t) { return String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 3 && w !== 'pack' && w !== 'asset'; }); }
+      function picks() {
+        var all = window.__CATALOG || [], demand = window.__DEMAND || {}, me = null;
+        all.forEach(function (p) { if (p.id === slug) me = p; });
+        var mine = me ? words(me.title) : words($('pcTitle').textContent), subs = me && me.subcat ? String(me.subcat).split(',') : [];
+        return all.filter(function (p) { return p && p.title && p.image && Number(p.priceNum) > 0 && p.id !== slug && (!me || p.platform === me.platform); }).map(function (p) {
+          var d = demand[p.id], n = 0, title = words(p.title);
+          if (me && p.cat === me.cat) n += 3;
+          if (subs.length && p.subcat && String(p.subcat).split(',').some(function (v) { return subs.indexOf(v) >= 0; })) n += 4;
+          mine.forEach(function (w) { if (title.indexOf(w) >= 0) n += 1; });
+          if (d && d.score != null) n += Math.max(0, Number(d.score)) / 60;
+          return { p: p, n: n };
+        }).sort(function (a, b) { return b.n - a.n; }).slice(0, 4).map(function (x) { return x.p; });
+      }
+      function drawPicks(tries) {
+        if (!window.__CATALOG_OK && tries < 60) { setTimeout(function () { drawPicks(tries + 1); }, 250); return; }
+        $('pcGrid').innerHTML = picks().map(function (p) {
+          return '<article class="product" data-id="' + esc(p.id) + '" data-resell="' + (p.resell ? 'yes' : 'no') + '" data-catlabel="' + esc(p.cat) + '" data-price="' + Number(p.priceNum) + '">' +
+            '<div class="p-thumb" style="background-image:url(&quot;' + esc(String(p.image).replace(/["\\\n]/g, encodeURIComponent)) + '&quot;)"></div>' +
+            '<div class="p-body"><h3 class="p-name">' + esc(p.title) + '</h3><div class="p-price-row"><span class="p-price" data-usd="' + Number(p.priceNum) + '">' +
+            esc(window.__money ? window.__money(p.priceNum) : '$' + p.priceNum) + '</span></div></div></article>';
+        }).join('');
+        if (window.__syncRobuxCards) window.__syncRobuxCards($('pcGrid'));
+        var paid = (window.__CATALOG || []).filter(function (p) { return Number(p.priceNum) > 0; }).length;
+        if (paid >= 50) $('pcShop').textContent = 'Browse ' + Math.floor(paid / 10) * 10 + '+ products';
+      }
+      function finished(j) {
+        if (j.gift && j.gift.code) {
+          var end = new Date(j.gift.until + 'T12:00:00');
+          $('pcGiftPct').textContent = Number(j.gift.pct) + '% off your next order';
+          $('pcGiftEnds').textContent = 'One use, until ' + end.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + '.';
+          $('pcGiftCode').textContent = j.gift.code;
+          $('pcGift').hidden = false;
+        }
+        if (!$('pcDone').hidden) return;
+        $('pcGotImg').src = img.currentSrc || img.src;
+        $('pcGotName').textContent = $('pcTitle').textContent;
+        $('pcCard').hidden = true;
+        $('pcDone').hidden = false;
+        window.scrollTo(0, 0);
+        $('pcGotTitle').focus({ preventScroll: true });
+        drawPicks(0);
+      }
       function show(o) {
+        $('pcDone').hidden = true;
+        $('pcCard').hidden = false;
         var on = account && account.platform;
         var order = on === 'roblox' ? ['pcRoblox', 'pcDiscord'] : ['pcDiscord', 'pcRoblox'];
         order.forEach(function (id) { $(id).parentNode.appendChild($(id)); });
@@ -389,7 +489,7 @@
       }
       function lock(on) {
         busy = on;
-        ['pcDownload', 'pcDiscord', 'pcRoblox'].forEach(function (id) { $(id).disabled = on; });
+        ['pcDownload', 'pcDiscord', 'pcRoblox', 'pcAgain'].forEach(function (id) { $(id).disabled = on; });
       }
       function askSignIn() { account = null; show({ msg: 'Sign in with the account you bought it with.', signin: true }); }
 
@@ -428,14 +528,15 @@
         if (busy) return;
         if ($('pcDownload').textContent === 'Try again') { load(); return; }
         lock(true);
-        $('pcDownload').textContent = 'Checking your purchase\u2026';
+        $('pcDownload').textContent = $('pcAgain').textContent = 'Checking your purchase\u2026';
         ask(false).then(function (j) {
           lock(false);
+          $('pcAgain').textContent = 'Download again';
           if (j && j.account) account = j.account;
           if (!j || !j.ok || !j.url) { refused(j); return; }
           if (window.__coldDownload) window.__coldDownload(j.url, j.filename);
           else location.href = j.url;
-          show({ msg: 'Your download has started.', download: 'Download again', help: true });
+          finished(j);
         });
       }
       function signIn(kind) {
@@ -450,6 +551,14 @@
         }).catch(failed);
       }
       $('pcDownload').addEventListener('click', getFile);
+      $('pcAgain').addEventListener('click', getFile);
+      $('pcGiftCopy').addEventListener('click', function () {
+        var btn = this, code = $('pcGiftCode');
+        var said = function (t) { btn.textContent = t; setTimeout(function () { btn.textContent = 'Copy code'; }, 2000); };
+        var pick = function () { var r = document.createRange(); r.selectNodeContents(code); var g = getSelection(); g.removeAllRanges(); g.addRange(r); said('Selected'); };
+        if (!navigator.clipboard) { pick(); return; }
+        navigator.clipboard.writeText(code.textContent).then(function () { said('Copied'); }, pick);
+      });
       $('pcDiscord').addEventListener('click', function () { signIn('discord'); });
       $('pcRoblox').addEventListener('click', function () { signIn('roblox'); });
 

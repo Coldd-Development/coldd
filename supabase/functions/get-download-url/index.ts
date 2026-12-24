@@ -41,7 +41,7 @@ import { cdnSignatureOk, cdnTrackedUrl, isCdnPath } from "../_shared/cdn.ts";
 import { downloadName, signPrivateDownload } from "../_shared/download.ts";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
 import { clientIp, clientNet, tooMany } from "../_shared/rate_limit.ts";
-import { PARCEL_SLUG_RE, parcelAccount, parcelLicence } from "../_shared/parcel_licence.ts";
+import { PARCEL_SLUG_RE, parcelAccount, parcelGift, parcelLicence } from "../_shared/parcel_licence.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const SIGNED_URL_TTL_SECONDS = 120;
@@ -136,7 +136,7 @@ async function parcelDownload(req: Request, admin: any, userClient: any, body: a
   const filename = downloadName(product.storage_path, product.title);
   const url = await signPrivateDownload(admin, product.storage_path, filename, 60);
   if (!url) return json({ ok: false, code: "unavailable", account, error: "Could not get your file. Please try again." }, 500);
-  return json({ ok: true, url, filename, account });
+  return json({ ok: true, url, filename, account, gift: await parcelGift(admin, me, user, rbx) });
 }
 
 Deno.serve(async (req: Request) => {
