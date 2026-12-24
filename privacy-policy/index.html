@@ -31,6 +31,11 @@
 
 
   <link rel="stylesheet" href="/styles.css?v=20261221flw" />
+  <style id="ppCss">
+    .legal-card h2[id], .legal-sub[id] { scroll-margin-top: 110px; }
+    .legal-clause ul { margin: 10px 0 0; }
+    .legal-sub > .legal-table { margin-bottom: 4px; }
+  </style>
   <!-- ld:start -->
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://coldd.dev/"}, {"@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": "https://coldd.dev/privacy-policy/"}]}</script>
   <!-- ld:end -->
@@ -134,140 +139,360 @@
     <section class="section-pad" style="padding-top: 6px;">
       <div class="wrap legal-wrap">
         <div class="glass legal-card">
-                    <p class="legal-meta">Last updated: December 23, 2026</p>
+          <p class="legal-meta" style="margin-bottom:4px;color:var(--fg-2);">coldd Development is a registered business in Australia · <a href="https://abr.business.gov.au/ABN/View?abn=34127589633" target="_blank" rel="noopener">ABN 34 127 589 633</a></p>
+          <p class="legal-meta">Last updated: December 24, 2026</p>
 
-          <p>This Privacy Policy explains how coldd Development ("coldd", "we", "us"; ABN 34 127 589 633) collects, uses, discloses and protects personal information when you use coldd.dev (the "Site"). This Policy forms part of our <a href="/terms-of-service">Terms of Service</a>.</p>
+          <p>This Privacy Policy explains how coldd Development ("coldd", "we", "us" or "our") collects, uses, shares and protects your personal information when you use coldd.dev (the "Site"), our Discord server or our support, or buy our products here or on another marketplace. It forms part of our <a href="/terms-of-service">Terms of Service</a>.</p>
+          <p>It is written to follow the Australian Privacy Principles and, where they apply to you, the European Union and United Kingdom General Data Protection Regulation ("GDPR").</p>
 
-          <h2>1. Information We Collect</h2>
-          <p>We collect information you provide, information from services you connect, and information collected automatically when you use the Site.</p>
-          <p><strong>Information you provide directly:</strong> When you create an account, we store your email address and a securely hashed password. We also keep messages you send us, such as support requests.</p>
-          <p><strong>OAuth providers:</strong> When you sign in with Google, Discord or Roblox, the provider shares basic profile details, typically your name or username, account ID and email address, so we can create and secure your account.</p>
-          <p><strong>Payment processors:</strong> Card payments are processed by Stripe. We also support PayPal, cryptocurrency (processed by NOWPayments), and Robux via Roblox. coldd never receives or stores your full card number, PayPal credentials, crypto wallet keys, or Roblox password. For cryptocurrency payments, we send NOWPayments the order reference, description and USD amount to create an invoice. NOWPayments processes the payment on its hosted page and may collect information directly from you; its <a href="https://nowpayments.io/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> explains its practices. We collect a guest buyer's name and email for the order and receipt, but do not send them in the invoice request. We keep a record of the transaction itself (amount, date, product, payment method, the processor's own reference, and when you accepted our terms and which version) for order history, refunds, disputes and support.</p>
-          <p><strong>Downloads:</strong> When you download a file you bought, we record the order, the product, the file and its version, the time, your IP address, and how much of the file was sent and arrived. We use this to show that your purchase was delivered, to help if a download fails, and to respond to payment disputes.</p>
-          <p><strong>Roblox:</strong> If you pay with Robux, you link a Roblox account via Roblox's own OAuth sign-in, which requests permission to read your inventory. We use your Roblox user ID to confirm which account is yours and match a completed gamepass purchase to your order - we do not use it to browse, store or analyse the rest of your inventory. If you delete your coldd account, this link is deleted with it (see "Data Retention" below).</p>
-          <p><strong>Discord and support communications:</strong> We retain emails and Discord messages to help resolve your request.</p>
-          <p><strong>Reviews and other public content:</strong> If you post a review, your username, avatar and the review text are shown publicly on the product page and in our review listings. We never publish your email address. If you delete your account, your reviews are removed (see section 5).</p>
-          <p><strong>Referrals:</strong> If you use the referral programme, we store your referral code, the paid orders that were attributed to your links (the product, date and amount you earned), and your payout requests (method, original currency, amount, status, PayPal payout email or Roblox gamepass URL, correction messages and payment references), your store-credit transactions and service email delivery records. We do not show you who bought. If you buy through someone's referral link, we record the referral code on your order so that the referrer can be credited; the referrer is not given your name, email or any other personal information.</p>
-          <p><strong>Gifts:</strong> We use the recipient's email to find their account, show you its display name, deliver the gift and notify them. Only enter the email of someone who would reasonably expect a gift.</p>
-          <p><strong>Emails we send:</strong> Besides order confirmations, sign-in and password-reset codes (which are part of providing the service), we send a one-off email asking you to review a product after you buy it, and, if you have opted in to marketing, deals, drops, re-engagement and cart-reminder discount emails. Every non-essential email has an unsubscribe link, and you can switch these off in your dashboard.</p>
-          <p><strong>Cookies and similar storage:</strong> We use your browser's cookies and local/session storage in two ways. <em>Essential</em> storage keeps you signed in, remembers your cart, wishlist, currency and theme, powers recommendations while you browse (below), and records the cookie choice you make below. The Site cannot function without it, so it isn't offered as a choice. <em>Analytics</em> storage is optional and stays off until you actively turn it on. It covers three things, which are not equally anonymous:</p>
-          <ul>
-            <li><strong>Page-view beacon</strong> - a page visit logged against two random ids generated in your browser: a session id that lasts until you close the tab, and a visitor id kept in your browser's local storage so that we can tell a returning visitor from a new one. Neither is linked to your account or identity, and they are used only in aggregate, to see which pages get used. Clear your browser's site data to reset the visitor id.</li>
-            <li><strong>Event beacon</strong> - the same random ids are attached to a short list of actions: adding to cart, starting checkout, the search terms you type into the Site's search, which A/B test variant you saw, and (if you answer the optional "how did you hear about us?" question after buying) your answer. Search terms can occasionally contain personal information, so please avoid typing any.</li>
-            <li><strong>Abandoned-cart snapshot</strong> - if you reach checkout with items still in your cart, we save that cart so we can follow up if you don't complete the order. If you're signed in, this snapshot <strong>is</strong> linked to your account and email address, and may be used to send you up to a few reminder emails about that cart (the later ones may include a discount code, only if you've separately opted in to marketing emails). If you're signed out, the snapshot has no account or email attached. Either way, it's cleared as soon as you check out or empty your cart.</li>
-          </ul>
-          <p>Analytics runs on our Supabase infrastructure. We do not share it for third-party advertising. You can change your analytics choice using the button below; withdrawing consent stops new collection.</p>
-          <p><strong>Recommendations:</strong> While you browse, your browser keeps a short list of the categories and words you looked at, searched for or added to your cart (a "session interest" profile, stored locally and not linked to your account). To rank suggestions such as "you might also like" at checkout, the Site sends that list with the request. We use it to answer that request and do not store it. This is part of the essential functioning of the Site and is separate from the analytics option above.</p>
-          <p>So that we can show that you made your choice, we keep a record of each cookie-banner decision: a random identifier generated in your browser (not linked to you unless you were signed in at the time, in which case your account ID is included), whether you accepted analytics, the time, the version of the banner you saw, and the page you were on.</p>
-          <table class="legal-table">
-            <thead><tr><th>Name</th><th>Where</th><th>Purpose</th><th>Type</th></tr></thead>
-            <tbody>
-              <tr><td><code>coldd_auth</code> and the Supabase sign-in session</td><td>Local storage</td><td>Keeps you signed in. Lasts until you sign out.</td><td>Essential</td></tr>
-              <tr><td><code>coldd_cart_v1</code>, <code>coldd_wish_v1</code></td><td>Local storage</td><td>Your cart and wishlist.</td><td>Essential</td></tr>
-              <tr><td><code>coldd_currency</code>, <code>coldd_theme</code>, <code>coldd_site_mode</code></td><td>Local storage</td><td>Currency, light/dark theme and site-status preference.</td><td>Essential</td></tr>
-              <tr><td><code>coldd_cookie_consent</code>, <code>coldd_consent_vid</code></td><td>Local storage</td><td>Your cookie choice, and a random id for the consent record.</td><td>Essential</td></tr>
-              <tr><td><code>coldd_interest</code></td><td>Local storage</td><td>Session interest profile used for recommendations (see above).</td><td>Essential</td></tr>
-              <tr><td><code>coldd_bundle_token</code>, <code>coldd_roblox_return</code>, <code>coldd_roblox_oauth_state</code>, <code>coldd_bounce</code></td><td>Local / session storage</td><td>Carrying a bundle offer, a Roblox sign-in, and sign-in redirects through a page load.</td><td>Essential</td></tr>
-              <tr><td><code>coldd_visitor_id</code></td><td>Local storage</td><td>Random id for the page-view and event beacons. Lasts until you clear site data.</td><td>Analytics (consent)</td></tr>
-              <tr><td><code>coldd_session_id</code></td><td>Session storage</td><td>Random id for the beacons and abandoned-cart snapshot. Cleared when you close the tab.</td><td>Analytics (consent)</td></tr>
-              <tr><td><code>coldd_how_heard</code></td><td>Local storage</td><td>Remembers that you answered the optional "how did you hear about us?" question.</td><td>Only set if you answer it</td></tr>
-            </tbody>
-          </table>
-          <p><button type="button" class="btn btn-tinted" id="cookiePrefsBtn">Manage Cookie Preferences</button></p>
-          <script>
-            document.addEventListener('DOMContentLoaded', function () {
-              var b = document.getElementById('cookiePrefsBtn');
-              if (!b) return;
-              if (!window.coldConsent) { b.hidden = true; return; }
-              b.addEventListener('click', function () { window.coldConsent.reopen(); });
-            });
-          </script>
-          <p><strong>Automatically collected information:</strong> Our infrastructure providers (our web host, Cloudflare and Supabase, see "How We Share Information" below) automatically log standard web request data for every visit to the Site, including IP address, browser and device type, the pages requested, timestamps, and error logs generated when something goes wrong. We also use IP addresses ourselves in a narrow, targeted way - for example, to rate-limit repeated abuse of coupon codes - and Supabase's authentication service keeps its own sign-in and account-security logs (such as failed login attempts) to help keep accounts secure. We use this information for security, fraud and abuse prevention, and diagnosing technical problems - not to build a profile of your browsing habits.</p>
+          <h2 id="s1">§ 1 · Scope &amp; Data Controller</h2>
 
-          <h2>2. How We Use Your Information</h2>
-          <p>Where the EU or UK GDPR applies, we use the following lawful bases:</p>
-          <ul>
-            <li><strong>Create and maintain your account; process orders and deliver purchased assets; send order confirmations and sign-in codes</strong> - because it is necessary to perform our contract with you (<em>contract</em>).</li>
-            <li><strong>Keep records of transactions</strong> - to meet tax and business-records laws (<em>legal obligation</em>).</li>
-            <li><strong>Keep records of downloads</strong> - to show that we delivered what you bought and to respond to payment disputes (<em>contract / legitimate interests</em>).</li>
-            <li><strong>Provide customer support and respond to inquiries</strong> - to perform our contract with you, and in our interest in resolving your request (<em>contract / legitimate interests</em>).</li>
-            <li><strong>Detect and prevent fraud, chargebacks, abuse of coupons and breaches of our license terms; keep the Site secure; fix errors</strong> - our interest in protecting the Site, our customers and ourselves (<em>legitimate interests</em>). You can object to this; see section 6.</li>
-            <li><strong>Page-view and event analytics and abandoned-cart reminder emails</strong> - only if you accept analytics in the cookie banner (<em>consent</em>). You can withdraw it at any time.</li>
-            <li><strong>Recommendations while you browse</strong> (the session interest profile) - to make the Site's suggestions relevant, which is part of the service you asked for and our interest in a useful storefront (<em>legitimate interests</em>). You can object, or clear it by clearing your browser's site data.</li>
-            <li><strong>Publish your reviews</strong> - to show your review next to the product you reviewed (<em>contract / legitimate interests</em>).</li>
-            <li><strong>Run the referral programme and deliver gifts</strong> - to credit referrers, pay out earnings and deliver a gift to the person you chose (<em>contract / legitimate interests</em>).</li>
-            <li><strong>Ask for a review after your purchase</strong> - a single service email about something you bought (<em>legitimate interests</em>). You can opt out in your dashboard or with the unsubscribe link.</li>
-            <li><strong>Marketing emails</strong> (deals, drops, the welcome discount, re-engagement emails) - only if you tick the box or submit the pop-up form (<em>consent</em>). Every email has an unsubscribe link, and you can also switch it off in your dashboard.</li>
-            <li><strong>Keep a record of your cookie and marketing choices</strong> - so that we can show that you made them (<em>legal obligation / legitimate interests</em>).</li>
-            <li><strong>Check that account holders are at least 13</strong> - see section 7 (<em>legitimate interests</em>).</li>
-          </ul>
-          <p>We do not use your information for automated decision-making that has legal or similarly significant effects on you, and we do not sell it.</p>
+          <div class="legal-sub" id="s1-1">
+            <h3>§ 1.1 · Scope</h3>
+            <div class="legal-clause"><p><span class="lc-num">§1.1(a)</span>This Policy applies to everyone whose personal information we handle. That includes visitors to the Site, customers, account holders, people who receive a gift, resellers, referrers, people claiming a prize, people who commission work from us, people who contact us, and people who buy our products on another marketplace.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§1.1(b)</span>"Personal information" means information about an identified person, or a person who can reasonably be identified. It does not include totals and statistics that cannot be linked back to a person, such as the number of products we have sold, which we may use and publish for any purpose.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§1.1(c)</span>Marketplaces, payment providers, Roblox, Discord and other companies we link to or work with have their own privacy policies. This Policy does not cover what they do with information they collect for themselves.</p></div>
+          </div>
 
-          <h2>3. How We Share Information</h2>
-          <p>We share information as needed to operate the Site:</p>
-          <ul>
-            <li><strong>Payment processors</strong> - Stripe (cards), PayPal, NOWPayments (cryptocurrency) and Roblox (Robux), to take payment and confirm it completed. If you dispute a payment, we may send the processor the order and its download records as evidence</li>
-            <li><strong>OAuth providers</strong> - Google, Discord and Roblox, when you choose to sign in or link through them</li>
-            <li><strong>Infrastructure providers</strong> - Supabase, which hosts our database, authentication and file storage; Cloudflare, which fronts the Site's traffic and provides security filtering; and our web host, the server that serves the Site's pages (managed with the Hestia control panel)</li>
-            <li><strong>Email delivery</strong> - Resend, which sends order confirmations, sign-in codes, and (if you've opted in) marketing emails on our behalf</li>
-            <li>Where required by law, or to protect coldd's rights and users' safety</li>
-          </ul>
-          <p>We do not sell your personal information, and we do not share it with third parties for their own advertising.</p>
+          <div class="legal-sub" id="s1-2">
+            <h3>§ 1.2 · Data Controller</h3>
+            <div class="legal-clause"><p><span class="lc-num">§1.2(a)</span>coldd Development (ABN 34 127 589 633) operates the Site and is the controller of your personal information. You can contact us about privacy at <a href="mailto:support@coldd.dev">support@coldd.dev</a>. We have not appointed a data protection officer.</p></div>
+          </div>
 
-          <h2>4. Where Your Information Is Stored</h2>
-          <p>Supabase hosts our database, authentication and file storage in the <strong>European Union</strong>, including account and order data.</p>
-          <p>Our other providers may also process information internationally:</p>
-          <ul>
-            <li>Cloudflare operates a global network and may handle your requests at an edge location anywhere in the world, purely to route traffic and filter abuse - it does not store your personal information.</li>
-            <li>Our web host's server serves the Site's pages and logs standard web requests (IP address, pages requested, timestamps) to do so and to keep the Site secure.</li>
-            <li>Stripe, PayPal, Resend, Google, Discord and Roblox are all headquartered in the United States and process data there and in other countries as part of their own global operations.</li>
-            <li>NOWPayments processes cryptocurrency payments internationally; your payment information may be processed outside your country of residence.</li>
-          </ul>
-          <p><strong>Safeguards for transfers.</strong> Your information may be stored and processed outside the country where you live. When personal information leaves the European Economic Area or the United Kingdom, we rely on a recognised transfer safeguard: the provider's certification under the EU-US Data Privacy Framework (and its UK Extension) where it has one, or Standard Contractual Clauses in the provider's data processing terms. For Australian residents, we take reasonable steps under Australian Privacy Principle 8 to make sure overseas providers handle information consistently with the Australian Privacy Principles. Our providers act on our instructions under data processing terms. You can ask us at <a href="mailto:support@coldd.dev">support@coldd.dev</a> which safeguard applies to a specific provider.</p>
+          <div class="legal-sub" id="s1-3">
+            <h3>§ 1.3 · Providing Information</h3>
+            <div class="legal-clause"><p><span class="lc-num">§1.3(a)</span>You can browse the Site without an account, buy most products as a guest, and use a username instead of your real name. If you do not give us information we need, such as an email address for your receipt or your country at checkout, we may not be able to take your order, deliver it or help you with it.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§1.3(b)</span>Please do not send us sensitive information, such as identity documents or health information. We do not ask for it.</p></div>
+          </div>
 
-          <h2>5. Data Retention</h2>
-          <p>Our retention periods depend on the information:</p>
-          <ul>
-            <li><strong>Account and profile information</strong> is kept while your account is active. If you delete your account, your profile, Roblox account link, any reviews you've posted, your marketing email opt-in, and any active cart snapshot or unredeemed bundle offer are removed immediately.</li>
-            <li><strong>Order and payment records</strong> are kept for as long as we're legally required to - Australian tax and business records law generally requires transaction records to be kept for around <strong>five years</strong>. If you delete your account, these records are kept but disassociated from your account where we're able to do that.</li>
-            <li><strong>Download records</strong> are kept with the order they belong to, for the same time.</li>
-            <li><strong>Resell licence records</strong> - your email, display name, and where you sell - are kept for as long as necessary to administer and enforce the <a href="/resell-license">Resell Licence Terms</a>, including after a licence is suspended or revoked, and to protect customers who bought a product from you while your licence was valid. If you delete your account, this record is kept but disassociated from your account where we're able to, the same as order records above.</li>
-            <li><strong>Support and Discord correspondence</strong> is kept for as long as reasonably necessary to resolve your request and for a reasonable period afterwards, in case the same issue recurs.</li>
-            <li><strong>Page-view and event analytics</strong> (the beacons described in section 1) are never linked to an account, so they aren't affected by account deletion. They are kept in aggregate-friendly form for as long as they are useful for understanding how the Site is used, and you can stop new collection at any time by withdrawing analytics consent.</li>
-            <li><strong>Referral records</strong> - the referral code on an order and your payout requests - are kept with order and payment records (above) because they affect money paid out.</li>
-            <li><strong>Abandoned-cart snapshots</strong> are deleted automatically once you check out or empty your cart; if left abandoned, the reminder sequence itself completes within about two weeks, after which the snapshot is no longer actively used.</li>
-            <li><strong>Security, fraud and error logs</strong> that we hold ourselves (rate-limiting records, client error reports and staff action logs) are kept for as long as reasonably necessary for security, fraud prevention and accountability purposes, and are not tied to routine account deletion. Infrastructure request logs kept by Supabase, Cloudflare and GitHub follow those providers' own retention schedules.</li>
-            <li><strong>Cookie and marketing consent records</strong> (section 1) are kept for as long as we rely on the consent and as needed to show what you agreed to. They are not linked to you unless you were signed in when you made the choice.</li>
-          </ul>
+          <h2 id="s2">§ 2 · Collection of Information</h2>
 
-          <h2>6. Your Rights</h2>
-          <p>You have the following rights over your personal information. If you are in the EU or UK they come from the GDPR; if you are in Australia you have comparable rights under the Privacy Act, and we apply them to everyone:</p>
-          <ul>
-            <li><strong>Access</strong> - to know what we hold about you and get a copy.</li>
-            <li><strong>Portability</strong> - to receive the information you gave us in a portable format. The <strong>Download my data</strong> button in your <a href="/dashboard?panel=account">dashboard</a> gives you a JSON file with your profile, orders, reviews, wishlist and notifications.</li>
-            <li><strong>Correction</strong> - to have inaccurate information fixed (most of it you can edit yourself in your dashboard).</li>
-            <li><strong>Erasure</strong> - to have your information deleted. Use <strong>Delete my account</strong> in your dashboard, or ask us. Section 5 explains what we must keep (for example order records for tax purposes) and <a href="/terms-of-service">§ 3.6 of our Terms of Service</a> explains how deletion interacts with your licences and already-published content.</li>
-            <li><strong>Restriction and objection</strong> - to ask us to pause using your information, or to object to uses based on legitimate interests (section 2), including security and fraud checks. We will stop unless we have compelling grounds or need it for a legal claim.</li>
-            <li><strong>Withdraw consent</strong> - at any time, as easily as you gave it: use <strong>Manage Cookie Preferences</strong> in section 1 for analytics, and the unsubscribe link or your dashboard notification settings for marketing email. Withdrawing doesn't affect anything we did before you withdrew.</li>
-          </ul>
-          <p>To exercise any of these, email <a href="mailto:support@coldd.dev">support@coldd.dev</a> or use our <a href="/contact">Contact Form</a>. We may need to verify your identity first, so that we don't disclose or change someone else's information. We will respond <strong>within one month</strong>; if your request is complex or we receive many, we may extend that by up to two further months and will tell you why. We don't charge for requests unless they are clearly unfounded or excessive.</p>
-          <p>If you have a concern about how we've handled your information, please contact us first so we have a chance to resolve it directly. You are always entitled to complain to a regulator: in Australia, the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" target="_blank" rel="noopener">Office of the Australian Information Commissioner</a>; in the EU or UK, your local data protection authority (in the UK, the Information Commissioner's Office).</p>
+          <div class="legal-sub" id="s2-1">
+            <h3>§ 2.1 · Information Provided Directly</h3>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(a)</span><strong>Account.</strong> Your email address, username, password (stored only in hashed form), profile picture if you add one, notification choices and wishlist. If you do not choose a username, yours starts as the name from the service you signed in with, or the part of your email address before the @, until you change it in your dashboard. While you are signed in, your cart and currency are saved to your account so they follow you between devices.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(b)</span><strong>Orders.</strong> The products, price, date, payment method, any discount code, the country you select at checkout, and when you accepted our Terms and which version. Guests also give us an email address, and a name if they pay with cryptocurrency, which we do not keep. If you later prove that email address is yours by signing in, your guest orders are added to your account.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(c)</span><strong>Support and messages.</strong> Your name, contact details and what you write when you use our <a href="/contact">Contact Form</a>, email us, or message us on Discord. We keep a copy in our mailbox and staff tools. Messages in our public Discord channels can be seen by other members.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(d)</span><strong>Reviews.</strong> Your rating and review, shown publicly with your username and profile picture. We never publish your full email address.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(e)</span><strong>Gifts.</strong> The recipient's account email address, which we use to find their account, show you its display name, deliver the gift and notify them.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(f)</span><strong>Referrals.</strong> Your referral code, the orders credited to it, your earnings and store credit, your payout requests, and the PayPal email address or Roblox gamepass you want to be paid through.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(g)</span><strong>Resell Licences.</strong> An email address we can reach you on, your Discord name if you add it, the places you sell our products, and any notes you add.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(h)</span><strong>Prize claims.</strong> The prize and where you won it, your screenshot, the Discord or BuiltByBit account that won, your account name and email address, and the PayPal email address, Roblox gamepass (with its public details) or product needed to deliver it.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.1(i)</span><strong>Commissioned work.</strong> Your name or username, how to reach you, your project brief, references and budget, your payments, and our notes about the work, if you ask us to make something for you.</p></div>
+          </div>
 
-          <h2>7. Children's Privacy</h2>
-          <p>coldd is not directed at children. You must be at least 13 to create an account. We ask for your date of birth at sign-up to check this.</p>
-          <p><strong>We do not store your date of birth.</strong> Your browser checks it and discards it without sending it to our servers. If the check fails, a temporary flag in your browser tab prevents another attempt; it contains no date of birth or age and is cleared when you close the tab. The check relies on what you enter and is not verified against a document.</p>
-          <p><strong>Minimising information from children:</strong> Because we don't keep date of birth or any other age information, we don't knowingly collect more personal information from a child than is necessary to operate the Site, and we don't use information from an account we later learn belongs to a child for marketing or profiling.</p>
-          <p><strong>If we learn a user is underage:</strong> If we become aware that an account belongs to a child below the applicable minimum age for using the Site without parental consent, we will take reasonable steps to deactivate the account and remove the associated personal information we're not otherwise legally required to retain (see "Data Retention" below), and, where practical, notify the account holder that this has happened.</p>
-          <p><strong>Parent and guardian requests:</strong> A parent or guardian who believes their child has created a coldd account or given us personal information can contact <a href="mailto:support@coldd.dev">support@coldd.dev</a> to ask us to review, restrict, or delete it. We will take reasonable steps to verify the request and respond as set out in "Your Rights" below.</p>
-          <p><strong>Roblox-linked accounts:</strong> Roblox sets its own minimum age for using Roblox and linking a Roblox account to third-party services like ours. Where a Roblox account is linked to pay with Robux, we only use that link to verify and process the specific purchase (see "Roblox" above) - we do not use it to collect any further information about a child's Roblox account or activity.</p>
-          <p>These practices are intended to be consistent with the Australian Privacy Act, the Children's Online Privacy Code as it comes into effect and applies to services like ours, and comparable international children's privacy laws, to the extent they apply to coldd. This section describes our practices and is not a legal determination of how any specific law applies to coldd; we'll update it as those requirements take effect.</p>
+          <div class="legal-sub" id="s2-2">
+            <h3>§ 2.2 · Sign-in &amp; Linked Accounts</h3>
+            <div class="legal-clause"><p><span class="lc-num">§2.2(a)</span>If you sign in with Google, Discord or Roblox, that service gives us basic profile details, usually your name or username, account ID, profile picture and email address (Roblox does not give us an email address). We never receive your password for that service.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.2(b)</span>We ask Discord only for your basic profile and email address. Some accounts that signed in with Discord before October 2026 still have an older copy of their server list and their membership of our server on file. We no longer collect or use it, and you can ask us to delete it.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.2(c)</span>If you sign in with Roblox or link a Roblox account to pay with Robux, Roblox asks your permission for us to read your inventory. We keep your Roblox user ID, username and the access Roblox gives us. We use them to confirm the account is yours and to check, before and after a payment, whether you own the item used to pay us. We do not browse or analyse the rest of your inventory.</p></div>
+          </div>
 
-          <h2>8. Changes to This Policy</h2>
-          <p>We may update this Policy from time to time. Material changes will be reflected by updating the "Last updated" date above. If a change affects how we use personal information you have already given us in a way you would not reasonably expect, or needs your consent, we will tell you by email or a notice on the Site and, where the law requires, ask for your consent again. Our cookie banner is re-shown whenever what we ask you to accept materially changes.</p>
+          <div class="legal-sub" id="s2-3">
+            <h3>§ 2.3 · Payments</h3>
+            <div class="legal-clause"><p><span class="lc-num">§2.3(a)</span>Payments are taken by Stripe, PayPal, NOWPayments (cryptocurrency) and Roblox (Robux). We never receive or store your full card number, PayPal password, crypto wallet keys or Roblox password.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.3(b)</span>The payment provider sends us a record of the payment. This can include its reference, the amount, currency, fees and status, the email address you paid with, the country of your card, billing address or PayPal account, and any later refund or dispute. We use the country to work out tax.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.3(c)</span>For a cryptocurrency payment we send NOWPayments the order reference, a description and the amount. We do not send your name or email address.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.3(d)</span>For a Robux payment, Roblox's sales records show us the Roblox account that bought the item.</p></div>
+          </div>
 
-          <h2>9. Who Is Responsible and How to Contact Us</h2>
-          <p>The controller of your personal information is <strong>coldd Development</strong> (ABN 34 127 589 633), operating coldd.dev. For any privacy question or request, email <a href="mailto:support@coldd.dev">support@coldd.dev</a>. We have not appointed a data protection officer. If you are in the EU or UK and want to raise a concern about how we handle your information, you can email us at the address above or contact your local data protection authority directly.</p>
+          <div class="legal-sub" id="s2-4">
+            <h3>§ 2.4 · Purchases on Other Marketplaces</h3>
+            <div class="legal-clause"><p><span class="lc-num">§2.4(a)</span>If you buy our products on another marketplace, such as BuiltByBit, ClearlyDev, Payhip, Parcel or the Roblox Creator Store, we receive and keep a record of that purchase. It includes the product, price, date and order reference. Depending on the marketplace, it can also include:</p>
+              <ul>
+                <li>your name or username, account ID and profile picture on that marketplace;</li>
+                <li>your Roblox or Discord account;</li>
+                <li>your email address (for example, on ClearlyDev and Payhip).</li>
+              </ul>
+            </div>
+            <div class="legal-clause"><p><span class="lc-num">§2.4(b)</span>These records reach us through the marketplace's own seller tools, its notification emails, or order messages it posts in our Discord server, and we keep the original notification. We also receive the reviews, messages, disputes and copyright cases you or others raise with us there, and we may show your marketplace review on the Site with the name and picture from that marketplace, Roblox or Discord.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.4(c)</span>We use these records to help you with your purchase, confirm that you bought a product, keep accounts, deal with refunds, disputes and misuse, and, if you ask us to add a marketplace purchase to your coldd account, check that the purchase is yours.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.4(d)</span>We do not use an email address we receive from a marketplace to send you marketing unless you have separately opted in with us.</p></div>
+          </div>
 
+          <div class="legal-sub" id="s2-5">
+            <h3>§ 2.5 · Information Collected Automatically</h3>
+            <div class="legal-clause"><p><span class="lc-num">§2.5(a)</span><strong>Request logs.</strong> Our web host, Cloudflare and Supabase log standard details of each request, including your IP address, browser and device type, the page or file requested, and the time. Supabase also keeps the IP address and browser of each sign-in session.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.5(b)</span><strong>Downloads.</strong> When you download a product, we record the order, product, file and version, the time, your IP address, and how much of the file was sent and received.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.5(c)</span><strong>Sign-in and misuse limits.</strong> We count attempts by IP address, email address or account to limit password guessing, repeated discount code checks and similar misuse.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.5(d)</span><strong>Errors.</strong> If a page or request fails, we record the error, the page address, what was being done (such as the payment method and discount code at checkout), your browser type and, if you are signed in, your account ID.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.5(e)</span><strong>Campaign links.</strong> If you open one of our promotional links (coldd.dev/<em>name</em>), we count the visit using a scrambled code made from your IP address and browser type, which changes every day. If you have turned on optional storage (§ 4.2), your browser remembers the link for 30 days, and if you create an account or place an order in that time we record which link brought you here.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§2.5(f)</span><strong>Optional storage and analytics.</strong> Used only if you turn them on. See § 4.2.</p></div>
+          </div>
+
+          <h2 id="s3">§ 3 · Use of Information</h2>
+
+          <div class="legal-sub" id="s3-1">
+            <h3>§ 3.1 · Purposes &amp; Lawful Bases</h3>
+            <div class="legal-clause"><p><span class="lc-num">§3.1(a)</span>We use personal information for the purposes below. Where the EU or UK GDPR applies to you, the last column shows the lawful basis we rely on.</p></div>
+            <table class="legal-table">
+              <thead><tr><th>Purpose</th><th>Information</th><th>Lawful basis</th></tr></thead>
+              <tbody>
+                <tr><td>Run your account, take orders, deliver products, gifts, prizes and commissioned work, and send receipts and sign-in codes</td><td>Account, order, payment, gift, prize claim and project information</td><td>Contract; legitimate interests in delivering a gift to its recipient</td></tr>
+                <tr><td>Answer support requests, including for marketplace purchases</td><td>Messages, order and marketplace records</td><td>Contract; legitimate interests in helping our customers</td></tr>
+                <tr><td>Keep transaction and tax records</td><td>Order, payment, country and marketplace records</td><td>Legal obligation where EU or UK law requires it; otherwise legitimate interests in meeting Australian and other tax and record-keeping laws</td></tr>
+                <tr><td>Show that a product was delivered, and respond to refunds and payment disputes</td><td>Order, download and payment records</td><td>Contract; legitimate interests in answering claims</td></tr>
+                <tr><td>Prevent fraud, chargebacks and misuse, protect accounts, and enforce our licences</td><td>Account, order, download, sign-in and marketplace records, IP address</td><td>Legitimate interests in protecting customers, the Site and our products</td></tr>
+                <tr><td>Run the referral programme and administer Resell Licences</td><td>Referral, payout and reseller information</td><td>Contract; legitimate interests in running them fairly</td></tr>
+                <tr><td>Publish reviews</td><td>Review, username and profile picture</td><td>Legitimate interests in showing genuine feedback</td></tr>
+                <tr><td>Understand our sales and improve what we offer</td><td>Order, payment and marketplace records</td><td>Legitimate interests in running and improving our business</td></tr>
+                <tr><td>Suggest products to account holders and avoid showing ones they own</td><td>Purchases</td><td>Legitimate interests in a useful store</td></tr>
+                <tr><td>Show notifications in your account</td><td>Account, order, prize claim and referral information</td><td>Contract; legitimate interests in telling customers about products and sales</td></tr>
+                <tr><td>Find and fix faults</td><td>Error reports and request logs</td><td>Legitimate interests in a working, secure Site</td></tr>
+                <tr><td>Optional analytics, suggestions based on browsing, remembered links and saved carts</td><td>See § 4.2</td><td>Consent</td></tr>
+                <tr><td>Marketing emails and reminders</td><td>Email address, purchases, cart and wishlist</td><td>Consent</td></tr>
+                <tr><td>Record your cookie and marketing choices</td><td>See § 4.3</td><td>Legal obligation; legitimate interests in proving your choice</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="legal-sub" id="s3-2">
+            <h3>§ 3.2 · Emails &amp; Marketing</h3>
+            <div class="legal-clause"><p><span class="lc-num">§3.2(a)</span>We send emails that are part of our service whether or not you have opted in to marketing. These include receipts, sign-in and password codes, referral and payout updates, replies to you, and important notices about your account, a purchase or these policies. If an address permanently bounces or reports us as spam, we stop sending to it, apart from sign-in and password codes.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§3.2(b)</span>Gift and prize claim updates, product updates and sale announcements appear as notifications in your account. You can turn sale and product announcements off in your dashboard.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§3.2(c)</span>We only send other emails if you have opted in. These include welcome codes, deals, new products, product suggestions, reminders about your cart or wishlist, price drops, and requests to review a purchase. You can opt out at any time with the unsubscribe link in the email or in your dashboard, and we keep a record of your choice so that we follow it.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§3.2(d)</span>Our email provider tells us whether an email was sent, delivered, bounced or reported as spam.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s3-3">
+            <h3>§ 3.3 · Recommendations</h3>
+            <div class="legal-clause"><p><span class="lc-num">§3.3(a)</span>The page you are on uses the categories, products and words you look at, search for or add to your cart to suggest relevant products. If you turn on optional storage, your browser keeps this as a short list while you move between pages, until you close the tab. The Site sends it with some requests, but we do not store it on our servers or link it to your account. If you are signed in, we may also use your past purchases to suggest products and avoid showing you ones you own.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s3-4">
+            <h3>§ 3.4 · Automated Decisions</h3>
+            <div class="legal-clause"><p><span class="lc-num">§3.4(a)</span>Our systems make some decisions without a person being involved. They use your IP address, account and linked accounts, email address, order, payment and referral records to:</p>
+              <ul>
+                <li>pause sign-in, checkout or discount code attempts after too many tries, and limit new accounts from one connection;</li>
+                <li>ask you to prove an email address is yours before an order or prize claim goes through;</li>
+                <li>confirm that a payment matches an order, and release or hold its downloads;</li>
+                <li>decide whether a discount code, offer, store credit or referral applies to an order, and hold new referral earnings for a short time;</li>
+                <li>check that a prize claim has what it needs, such as the account that won and a gamepass that is on sale, before our staff see it;</li>
+                <li>turn off an order's downloads when a payment is refunded, reversed or disputed, and turn them back on if a dispute is settled in our favour;</li>
+                <li>stop a sign-up by someone who enters an age under 13.</li>
+              </ul>
+            </div>
+            <div class="legal-clause"><p><span class="lc-num">§3.4(b)</span>People, not software alone, decide whether to close an account, permanently revoke a licence under our Terms, approve a refund, or approve a prize claim or referral payout. Our systems may bring these to our attention.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§3.4(c)</span>If an automated decision affects you, you can ask us to have a person review it by emailing <a href="mailto:support@coldd.dev">support@coldd.dev</a>.</p></div>
+          </div>
+
+          <h2 id="s4">§ 4 · Cookies &amp; Similar Storage</h2>
+
+          <div class="legal-sub" id="s4-1">
+            <h3>§ 4.1 · Essential Storage</h3>
+            <div class="legal-clause"><p><span class="lc-num">§4.1(a)</span>The Site keeps small amounts of information in your browser, mostly in local and session storage and sometimes in cookies. Essential storage keeps you signed in, remembers your cart, wishlist, currency, theme and choices, and keeps the Site secure and working as you expect, so it is always on.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s4-2">
+            <h3>§ 4.2 · Optional Storage &amp; Analytics</h3>
+            <div class="legal-clause"><p><span class="lc-num">§4.2(a)</span>These stay off until you accept them in our cookie banner. If you do:</p>
+              <ul>
+                <li><strong>Page views and actions</strong> - we record the pages and product lists you view, the products you open, what you add to your cart, when you start checkout, what you type in the Site's search, and your answer if we ask how you heard about us. We use random IDs for your browser and visit, and a scrambled code made from your IP address that changes every day so each visitor is counted once. We do not record your account or email address with them. Please do not type personal information into search.</li>
+                <li><strong>Suggestions</strong> - your browser keeps the list described in § 3.3 until you close the tab.</li>
+                <li><strong>Referral and campaign links</strong> - your browser remembers the link that brought you here, so that the person who referred you is credited and we know which of our links work.</li>
+                <li><strong>Saved carts</strong> - if you reach checkout with items in your cart, we save a copy of it under its own random ID. If you are signed in, it is linked to your account and email address, and we may send you up to three reminders if you have also opted in to marketing. If you are signed out, it is not linked to you. We delete it when you place an order, empty your cart at checkout, turn optional storage off or delete your account.</li>
+              </ul>
+            </div>
+            <div class="legal-clause"><p><span class="lc-num">§4.2(b)</span>Analytics runs on our own database. We do not give it to advertisers or use it for advertising on other sites.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s4-3">
+            <h3>§ 4.3 · Consent &amp; Preferences</h3>
+            <div class="legal-clause"><p><span class="lc-num">§4.3(a)</span>You can change your choice at any time with the button below, and we ask again after a year. Turning optional storage off stops new collection straight away and removes the random IDs, suggestions list, remembered links and saved cart. It does not delete visits already counted, because we cannot tell which ones were yours. You can also clear the Site's data in your browser, which signs you out on that device.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§4.3(b)</span>We keep a record of each choice: a random ID, your account ID if you were signed in, whether you accepted, the time, the banner version and the page.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§4.3(c)</span>Because we do not sell personal information or follow you across other sites, and optional storage is off by default, "Do Not Track" and Global Privacy Control signals do not change how the Site works.</p></div>
+            <p><button type="button" class="btn btn-tinted" id="cookiePrefsBtn">Manage Cookie Preferences</button></p>
+            <script>
+              document.addEventListener('DOMContentLoaded', function () {
+                var b = document.getElementById('cookiePrefsBtn');
+                if (!b) return;
+                if (!window.coldConsent) { b.hidden = true; return; }
+                b.addEventListener('click', function () { window.coldConsent.reopen(); });
+              });
+            </script>
+          </div>
+
+          <div class="legal-sub" id="s4-4">
+            <h3>§ 4.4 · Items Stored in Your Browser</h3>
+            <div class="legal-clause"><p><span class="lc-num">§4.4(a)</span>The table shows what is stored, where and for how long. Session storage clears when you close the tab. Local storage stays until the time shown or until you clear it in your browser. Apart from the cookies Cloudflare sets for us, we do not give other companies access to these items.</p></div>
+            <table class="legal-table">
+              <thead><tr><th>Purpose</th><th>Where</th><th>How long</th><th>Type</th></tr></thead>
+              <tbody>
+                <tr><td>Keeping you signed in and showing your profile</td><td>Local, session</td><td>Until you sign out</td><td>Essential</td></tr>
+                <tr><td>Your cart, wishlist and offers</td><td>Local</td><td>Until you remove or use them</td><td>Essential</td></tr>
+                <tr><td>Currency, theme, checkout country and whether the Site is open</td><td>Local, session</td><td>Until you change them</td><td>Essential</td></tr>
+                <tr><td>Your cookie choice, a random ID for the record of it, and whether you have seen a policy update</td><td>Local</td><td>We ask for your choice again after a year</td><td>Essential</td></tr>
+                <tr><td>Taking you back to the right page after you sign in or link an account</td><td>Local, session</td><td>Until you are back on the Site</td><td>Essential</td></tr>
+                <tr><td>Your unfinished prize claim</td><td>Session</td><td>Until you close the tab</td><td>Essential</td></tr>
+                <tr><td>Stopping repeated attempts after a failed age check (no age or date of birth is stored)</td><td>Session</td><td>Until you close the tab</td><td>Essential</td></tr>
+                <tr><td>Messages and pop-ups you have closed, and a welcome code we gave you</td><td>Local, session</td><td>Until you clear it</td><td>Essential</td></tr>
+                <tr><td>Public product information, so pages load faster</td><td>Local, session</td><td>Replaced as it goes out of date</td><td>Essential</td></tr>
+                <tr><td>Cloudflare security checks, and early access for staff and testers</td><td>Cookie</td><td>Up to 12 hours for ours. Cloudflare sets its own</td><td>Essential, only when needed</td></tr>
+                <tr><td>Random IDs for analytics and saved carts</td><td>Local, session</td><td>Browser ID until you turn it off. Visit and cart IDs until you close the tab</td><td>Optional</td></tr>
+                <tr><td>Your suggestions list (§ 3.3)</td><td>Session</td><td>Until you close the tab</td><td>Optional</td></tr>
+                <tr><td>The referral or campaign link you opened</td><td>Local</td><td>Until you turn it off or open another link. A campaign link counts for 30 days</td><td>Optional</td></tr>
+                <tr><td>Remembering that you told us how you heard about us</td><td>Local</td><td>Until you clear it</td><td>Only if you answer</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="legal-sub" id="s4-5">
+            <h3>§ 4.5 · Content From Other Services</h3>
+            <div class="legal-clause"><p><span class="lc-num">§4.5(a)</span>Some parts of a page come straight from another service, which receives your IP address and browser details when they load. These are product videos and their preview pictures (YouTube), some profile pictures (Discord, Roblox, BuiltByBit, Google and DiceBear, which draws a default picture from your account ID), and a code library (jsDelivr). Your browser also connects directly to Supabase for our database and sign-in. A video itself only loads when you press play, and YouTube may then set its own cookies.</p></div>
+          </div>
+
+          <h2 id="s5">§ 5 · Disclosure of Information</h2>
+
+          <div class="legal-sub" id="s5-1">
+            <h3>§ 5.1 · Service Providers</h3>
+            <div class="legal-clause"><p><span class="lc-num">§5.1(a)</span>We share personal information with the providers that help us run the Site, and only what each one needs.</p></div>
+            <table class="legal-table">
+              <thead><tr><th>Provider</th><th>What they do</th><th>Information</th><th>Location</th></tr></thead>
+              <tbody>
+                <tr><td>Supabase</td><td>Database, accounts, private file storage and database backups</td><td>Account, order and other records we hold</td><td>Germany (EU)</td></tr>
+                <tr><td>Our hosting providers</td><td>Serve the Site and product files</td><td>IP address and request details, uploaded profile pictures</td><td>Ask us for current locations</td></tr>
+                <tr><td>Cloudflare</td><td>Delivers the Site and blocks attacks</td><td>IP address and request details</td><td>Worldwide</td></tr>
+                <tr><td>Stripe, PayPal</td><td>Card, wallet and PayPal payments</td><td>Order reference and amount. Stripe also receives product names, any discount code, your email address and your account ID</td><td>United States and other countries</td></tr>
+                <tr><td>NOWPayments</td><td>Cryptocurrency payments</td><td>Order reference, description and amount</td><td>International</td></tr>
+                <tr><td>Roblox</td><td>Robux payments and sign-in</td><td>Roblox account and purchase</td><td>United States</td></tr>
+                <tr><td>Google, Discord</td><td>Sign-in, and our Discord server and support</td><td>Sign-in details and messages</td><td>United States</td></tr>
+                <tr><td>Resend</td><td>Sends our other emails</td><td>Email address and email content</td><td>United States</td></tr>
+                <tr><td>Migadu</td><td>Hosts our mailboxes and sends sign-in and password codes</td><td>Emails between you and us, and your email address</td><td>Europe</td></tr>
+                <tr><td>BuiltByBit</td><td>Confirms who won a prize there</td><td>BuiltByBit account, when you connect it</td><td>International</td></tr>
+                <tr><td>Development, maintenance and support tools</td><td>Help us build, fix and support the Site</td><td>Only what the task needs</td><td>United States and other countries</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="legal-sub" id="s5-2">
+            <h3>§ 5.2 · Other People &amp; Platforms</h3>
+            <div class="legal-clause"><p><span class="lc-num">§5.2(a)</span>If you buy a gift, we tell the recipient about the gift but not who sent it. If you buy through a referral link, the referrer sees the product, date and what they earned, but not who you are.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§5.2(b)</span>If a payment is disputed, we may send the payment provider or marketplace the order, download and message records needed to respond. If a purchase from another marketplace involves a refund, dispute or breach of its rules or our licence, we may share the relevant details with that marketplace.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§5.2(c)</span>If you send us a copyright complaint or a response to one, we may pass it, including your name and contact details, to the other person involved and to the platform hosting the content.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s5-3">
+            <h3>§ 5.3 · Legal Disclosure &amp; Business Transfers</h3>
+            <div class="legal-clause"><p><span class="lc-num">§5.3(a)</span>We may share information with government bodies and other authorities where the law requires or allows it. These include tax authorities such as the Australian Taxation Office and their equivalents in other countries, courts and tribunals, police and other law enforcement, and regulators such as the Australian Competition and Consumer Commission, the Office of the Australian Information Commissioner and the eSafety Commissioner.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§5.3(b)</span>We may also share information with our accountants, lawyers and insurers, and with others where reasonably necessary to prevent fraud or harm or to protect our rights, our customers or the public.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§5.3(c)</span>If we sell, merge or restructure all or part of our business, personal information may be transferred as part of it. The new owner must keep handling it in line with this Policy unless you are told about a change.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s5-4">
+            <h3>§ 5.4 · No Sale or Third-Party Advertising</h3>
+            <div class="legal-clause"><p><span class="lc-num">§5.4(a)</span>We do not sell or rent personal information, and we do not share it with anyone for their own advertising.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s5-5">
+            <h3>§ 5.5 · Transfers Overseas</h3>
+            <div class="legal-clause"><p><span class="lc-num">§5.5(a)</span>Our main database is in Germany, and our staff and other providers may handle information in Australia, the United States and other countries. These countries may have different privacy laws from yours.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§5.5(b)</span>Where the EU or UK GDPR requires a safeguard for sending personal information to another country, we rely on one it recognises, such as an adequacy decision, the provider's certification under the EU-US Data Privacy Framework and its UK Extension, or Standard Contractual Clauses. For people in Australia, we take reasonable steps to make sure overseas providers protect your information. You can ask us which safeguard applies to a provider.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§5.5(c)</span>Providers that process information for us do so under their data processing terms. Payment, sign-in and marketplace providers also use some information for their own purposes under their own privacy policies.</p></div>
+          </div>
+
+          <h2 id="s6">§ 6 · Security, Retention &amp; Deletion</h2>
+
+          <div class="legal-sub" id="s6-1">
+            <h3>§ 6.1 · Security</h3>
+            <div class="legal-clause"><p><span class="lc-num">§6.1(a)</span>We use reasonable technical and organisational measures to protect personal information. These include encrypted connections, hashed passwords, access limited to authorised staff, records of staff actions, limits on sign-in attempts, and download links that expire.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§6.1(b)</span>No system is completely secure. Please use a strong password that you do not use elsewhere, and tell us straight away if you think someone else has used your account.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s6-2">
+            <h3>§ 6.2 · Data Breaches</h3>
+            <div class="legal-clause"><p><span class="lc-num">§6.2(a)</span>If personal information is lost, or accessed or shared without permission, we will act to contain it and assess the risk. We will notify you and the relevant regulator where the law requires it.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s6-3">
+            <h3>§ 6.3 · Retention Periods</h3>
+            <div class="legal-clause"><p><span class="lc-num">§6.3(a)</span>We keep personal information only for as long as we need it for the purposes in this Policy or the law requires. When it is no longer needed, we delete it or remove what identifies you.</p></div>
+            <table class="legal-table">
+              <thead><tr><th>Information</th><th>How long we keep it</th></tr></thead>
+              <tbody>
+                <tr><td>Account and profile</td><td>While your account is open</td></tr>
+                <tr><td>Order, payment, commission and marketplace purchase records</td><td>At least five years after the transaction, as Australian tax law generally requires, and longer while the licence, a dispute or a claim is ongoing</td></tr>
+                <tr><td>Download records</td><td>As long as the order they belong to</td></tr>
+                <tr><td>Resell Licence records</td><td>As long as needed to administer and enforce the <a href="/resell-license">Resell Licence Terms</a> and protect people who bought from you, including after the licence ends</td></tr>
+                <tr><td>Referral payouts and prize claims</td><td>While your account is open. The referrer on an order is kept with the order until they delete their account</td></tr>
+                <tr><td>Support emails, contact messages and Discord support</td><td>Until your request is resolved, and for a reasonable time after in case it comes up again</td></tr>
+                <tr><td>Emails we sent and their delivery records</td><td>As long as needed to show what was sent and fix delivery problems</td></tr>
+                <tr><td>Marketing choices, including opt-outs</td><td>As long as needed to follow your choice, or until you delete your account</td></tr>
+                <tr><td>Records of cookie choices</td><td>As long as needed to show that you made the choice</td></tr>
+                <tr><td>Optional analytics</td><td>Up to six months in a form that can recognise a returning browser. After that we replace the random IDs, remove the scrambled IP code and the exact time, and keep only anonymous statistics</td></tr>
+                <tr><td>Saved carts</td><td>Until you place an order, empty your cart at checkout, turn optional storage off or delete your account</td></tr>
+                <tr><td>Sign-in and misuse counts</td><td>About three days</td></tr>
+                <tr><td>Error reports, security records and staff action records</td><td>As long as reasonably needed for security, fixing faults and accountability</td></tr>
+                <tr><td>Request logs held by our providers</td><td>Set by each provider</td></tr>
+                <tr><td>Backups</td><td>A limited time, until replaced by newer backups</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="legal-sub" id="s6-4">
+            <h3>§ 6.4 · Account Deletion</h3>
+            <div class="legal-clause"><p><span class="lc-num">§6.4(a)</span>You can delete your account at any time in your dashboard, or ask us to do it. This removes your profile, uploaded profile picture, saved cart, wishlist, notifications, reviews, linked Roblox account, marketing opt-in, unused offers, prize claims and their screenshots, and referral payout details and requests.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§6.4(b)</span>We keep order, payment and download records, Resell Licence records, emails and messages between us, and records we need for security and fixing faults, but no longer connect them to an account where practical. An order record still includes details such as the email address its receipt was sent to, the country, and the payment and Roblox references. Records of purchases on other marketplaces are not part of your coldd account and are kept separately. We retain purchase records and their order details on our internal dashboard for security, record-keeping and analytics purposes.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§6.4(c)</span>Deleted information can remain in backups, and copies of a public picture in web caches, until they are replaced or expire. We do not use it in the meantime.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§6.4(d)</span>Deleting your account also ends your licences and download access, and you lose any store credit and unpaid referral earnings, so download your products and request any payout first. <a href="/terms-of-service">§ 3.6 and § 4.2 of our Terms of Service</a> explain what this means for products you have already used.</p></div>
+          </div>
+
+          <h2 id="s7">§ 7 · Your Rights &amp; Choices</h2>
+
+          <div class="legal-sub" id="s7-1">
+            <h3>§ 7.1 · Privacy Rights</h3>
+            <div class="legal-clause"><p><span class="lc-num">§7.1(a)</span>Privacy laws give people different rights depending on where they live. We offer the following to everyone:</p>
+              <ul>
+                <li><strong>Access and copy</strong> - ask what we hold about you and get a copy. <strong>Download my data</strong> in your <a href="/dashboard?panel=account">dashboard</a> gives you a machine-readable file with your profile, orders, reviews, wishlist and notifications straight away. For anything else, ask us through <a href="mailto:support@coldd.dev">support@coldd.dev</a>.</li>
+                <li><strong>Correction</strong> - fix information that is wrong or out of date. You can change most of it yourself in your dashboard.</li>
+                <li><strong>Deletion</strong> - delete your account, or ask us to delete other information, except where we need to keep it (see § 6).</li>
+                <li><strong>Restriction and objection</strong> - ask us to pause using your information, or object where we rely on legitimate interests. We will stop unless we have a strong reason to continue or need it for a legal claim.</li>
+                <li><strong>Withdraw consent</strong> - turn off optional storage in § 4.3, or unsubscribe from marketing. This does not affect what we did before.</li>
+                <li><strong>Human review</strong> - ask for a person to look at an automated decision (see § 3.4).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="legal-sub" id="s7-2">
+            <h3>§ 7.2 · Requests</h3>
+            <div class="legal-clause"><p><span class="lc-num">§7.2(a)</span>Email <a href="mailto:support@coldd.dev">support@coldd.dev</a> or use our <a href="/contact">Contact Form</a>. If your request is about a marketplace purchase, tell us the marketplace and order number so we can find it. We may need to confirm who you are first, so that we do not give out or change someone else's information.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§7.2(b)</span>We will respond within one month. If your request is complex or we receive a lot of requests, we may extend this by up to two more months and will tell you why. Requests are free unless they are clearly unfounded or excessive. If we refuse a request, we will tell you why and how you can complain.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s7-3">
+            <h3>§ 7.3 · Complaints</h3>
+            <div class="legal-clause"><p><span class="lc-num">§7.3(a)</span>If you are unhappy with how we have handled your information, please email us first with the details. We will look into it and reply within one month.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§7.3(b)</span>You can also complain to a regulator at any time. In Australia this is the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" target="_blank" rel="noopener">Office of the Australian Information Commissioner</a>, in the UK it is the <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener">ICO</a>, and in the EU it is the data protection authority where you live.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s7-4">
+            <h3>§ 7.4 · United States Residents</h3>
+            <div class="legal-clause"><p><span class="lc-num">§7.4(a)</span>Some US states give residents the right to know about, access, correct and delete their personal information, and to opt out of its sale or use for targeted advertising. § 2 to § 6 describe what we collect, why, who receives it and how long we keep it. We do not sell personal information or use it for targeted advertising on other sites, and we will not treat you differently for using your rights.</p></div>
+          </div>
+
+          <h2 id="s8">§ 8 · Children</h2>
+
+          <div class="legal-sub" id="s8-1">
+            <h3>§ 8.1 · Minimum Age</h3>
+            <div class="legal-clause"><p><span class="lc-num">§8.1(a)</span>The Site and our products are not for anyone under 13. If you are 13 or over but under 18, you may only use the Site and buy from us with the involvement and consent of a parent or guardian, as set out in <a href="/terms-of-service">§ 3.5 of our Terms of Service</a>. Our sign-in and payment providers also set their own minimum ages.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§8.1(b)</span>Our sign-up page asks for a date of birth. Your browser checks it and discards it. It is not sent to us or stored, and we do not check it against a document.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s8-2">
+            <h3>§ 8.2 · Information About Children</h3>
+            <div class="legal-clause"><p><span class="lc-num">§8.2(a)</span>If we learn that we hold personal information from someone under 13, we will take reasonable steps to close the account and delete the information, except anything the law requires us to keep.</p></div>
+            <div class="legal-clause"><p><span class="lc-num">§8.2(b)</span>A parent or guardian can email <a href="mailto:support@coldd.dev">support@coldd.dev</a> to ask us to review, correct or delete their child's information. We may need to confirm that they are the parent or guardian first.</p></div>
+          </div>
+
+          <h2 id="s9">§ 9 · Changes &amp; Contact</h2>
+
+          <div class="legal-sub" id="s9-1">
+            <h3>§ 9.1 · Changes to This Policy</h3>
+            <div class="legal-clause"><p><span class="lc-num">§9.1(a)</span>We may update this Policy as our services or the law change. The date at the top shows when it was last updated. If we make a significant change, we will tell account holders with a notice on the Site or by email. If it significantly affects how we use information we already hold, we will do this before it applies, and ask for your consent where the law requires it. We show the cookie banner again if what we ask you to accept changes.</p></div>
+          </div>
+
+          <div class="legal-sub" id="s9-2">
+            <h3>§ 9.2 · Contact</h3>
+            <div class="legal-clause"><p><span class="lc-num">§9.2(a)</span>For any privacy question, request or complaint, email <a href="mailto:support@coldd.dev">support@coldd.dev</a> or use our <a href="/contact">Contact Form</a>. We are coldd Development, ABN 34 127 589 633, Australia.</p></div>
+          </div>
 
           <!-- related:start -->
           <nav class="legal-more" aria-labelledby="relHead">
@@ -452,9 +677,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261222pw"></script>
+  <script src="/supabase-init.js?v=20261224pp"></script>
   <script src="/site-gate.js?v=20261216gate"></script>
-  <script src="/catalog.js?v=20261224tier2" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261224pp" data-then="/app.js?v=20261026-credit"></script>
   <script>
     (function () {
       try {
