@@ -31,16 +31,17 @@
 // file arrived with action "received". A record that can't be saved never stops the
 // download: the buyer gets the plain link instead.
 //
-// Action "parcel" ({ slug }) is the page behind coldd.dev/parcel/<slug>: Parcel buyers have
+// Action "parcel" ({ slug, check? }) is the page behind coldd.dev/parcel/<slug>: Parcel buyers have
 // no order here, so Parcel is asked whether the signed-in Discord or Roblox account owns
-// the listing (_shared/parcel_licence.ts, secret PARCEL_API_KEY).
+// the listing (_shared/parcel_licence.ts, secret PARCEL_API_KEY). check: true only answers
+// yes or no, so the page shows its download button to owners alone; the click asks again.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cdnSignatureOk, cdnTrackedUrl, isCdnPath } from "../_shared/cdn.ts";
 import { downloadName, signPrivateDownload } from "../_shared/download.ts";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
 import { clientIp, clientNet, tooMany } from "../_shared/rate_limit.ts";
-import { PARCEL_SLUG_RE, parcelLicence } from "../_shared/parcel_licence.ts";
+import { PARCEL_SLUG_RE, parcelAccount, parcelLicence } from "../_shared/parcel_licence.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const SIGNED_URL_TTL_SECONDS = 120;
@@ -111,34 +112,31 @@ async function recordReceived(admin: any, b: any): Promise<Response> {
 async function parcelDownload(req: Request, admin: any, userClient: any, body: any): Promise<Response> {
   const slug = String(body.slug || "").toLowerCase();
   if (!PARCEL_SLUG_RE.test(slug)) return json({ ok: false, code: "no_listing", error: "This link isn't right. Use the link Parcel sent you." }, 400);
-  if (await tooMany(admin, "parcel-dl:" + clientNet(req), 40, 600)) return json({ ok: false, code: "slow_down", error: "Too many tries. Wait a few minutes and try again." }, 429);
+  if (await tooMany(admin, "parcel-dl:" + clientNet(req), 60, 600)) return json({ ok: false, code: "slow_down", error: "Too many tries. Wait a few minutes and try again." }, 429);
   const { data: auth } = await userClient.auth.getUser();
   const user = auth?.user;
   if (!user) return json({ ok: false, code: "signin", error: "Please sign in." }, 401);
-  if (await tooMany(admin, "parcel-dl-u:" + user.id, 20, 600)) return json({ ok: false, code: "slow_down", error: "Too many tries. Wait a few minutes and try again." }, 429);
+  if (await tooMany(admin, "parcel-dl-u:" + user.id, 30, 600)) return json({ ok: false, code: "slow_down", error: "Too many tries. Wait a few minutes and try again." }, 429);
 
-  // deno-lint-ignore no-explicit-any
-  const discordRow = (user.identities ?? []).find((i: any) => i.provider === "discord");
-  const discord = String(discordRow?.identity_data?.provider_id || discordRow?.identity_data?.sub || discordRow?.id || "");
-  const { data: rbx, error: rbxErr } = await admin.from("roblox_accounts").select("roblox_id").eq("user_id", user.id).maybeSingle();
+  const { data: rbx, error: rbxErr } = await admin.from("roblox_accounts").select("roblox_id, roblox_username, linked_at").eq("user_id", user.id).maybeSingle();
   if (rbxErr) return json({ ok: false, code: "unavailable", error: "Could not check your purchase. Please try again." }, 500);
-  const roblox = String(rbx?.roblox_id || "");
-  const ids = { discord: /^\d{15,21}$/.test(discord) ? discord : null, roblox: /^\d{1,20}$/.test(roblox) ? roblox : null };
-  const has = { discord: !!ids.discord, roblox: !!ids.roblox };
-  if (!ids.discord && !ids.roblox) return json({ ok: false, code: "connect", has, error: "Connect the Discord or Roblox account you bought with." }, 403);
+  const me = parcelAccount(user, rbx, (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, ""));
+  if (!me) return json({ ok: false, code: "signin", error: "Please sign in." }, 401);
+  const account = { platform: me.platform, name: me.name, avatar: me.avatar };
 
-  const verdict = await parcelLicence(slug, ids);
-  if (verdict === "unavailable") return json({ ok: false, code: "unavailable", error: "Parcel isn't answering right now. Please try again in a minute." }, 503);
-  if (verdict === "no_listing") return json({ ok: false, code: "no_listing", error: "This product can't be downloaded here. Message us on Discord and we'll help." }, 404);
-  if (verdict === "not_owned") return json({ ok: false, code: "not_owned", has, error: "This account hasn't bought this product on Parcel." }, 403);
+  const verdict = await parcelLicence(slug, me);
+  if (verdict === "unavailable") return json({ ok: false, code: "unavailable", account, error: "Parcel isn't answering right now. Please try again in a minute." }, 503);
+  if (verdict === "no_listing") return json({ ok: false, code: "no_listing", account, error: "This product can't be downloaded here. Message us on Discord and we'll help." }, 404);
+  if (verdict !== "owned") return json({ ok: false, code: "not_owned", account, error: "This account hasn't bought this product." }, 403);
+  if (body.check === true) return json({ ok: true, owned: true, account });
 
   const { data: product, error } = await admin.from("products").select("storage_path, title").eq("slug", slug).maybeSingle();
   if (error) return json({ ok: false, code: "unavailable", error: "Could not get your file. Please try again." }, 500);
   if (!product?.storage_path) return json({ ok: false, code: "no_listing", error: "This product can't be downloaded here. Message us on Discord and we'll help." }, 404);
   const filename = downloadName(product.storage_path, product.title);
-  const url = await signPrivateDownload(admin, product.storage_path, filename, SIGNED_URL_TTL_SECONDS);
-  if (!url) return json({ ok: false, code: "unavailable", error: "Could not get your file. Please try again." }, 500);
-  return json({ ok: true, url, filename });
+  const url = await signPrivateDownload(admin, product.storage_path, filename, 60);
+  if (!url) return json({ ok: false, code: "unavailable", account, error: "Could not get your file. Please try again." }, 500);
+  return json({ ok: true, url, filename, account });
 }
 
 Deno.serve(async (req: Request) => {

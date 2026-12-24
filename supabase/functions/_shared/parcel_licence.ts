@@ -6,9 +6,13 @@
 // nothing. The caller signs in, and Parcel is asked whether that Discord or Roblox
 // account holds a licence for the listing.
 //
-// The ids come only from places a user cannot write: the Discord identity Supabase Auth
-// got from Discord, and roblox_accounts (service role only). Never read discord_id or
-// roblox_id from profiles or user_metadata here.
+// Only the account this very session signed in with counts (parcelAccount). Its id comes
+// from places a user cannot write: the Discord identity Supabase Auth got from Discord, and
+// roblox_accounts (service role only). Never read discord_id or roblox_id from profiles or
+// user_metadata here, and never accept a password or Google session: it says nothing about
+// who bought on Parcel.
+//
+// Anything that is not a clear yes from Parcel is a no.
 //
 // Which listing a slug belongs to is read from Parcel itself: every listing whose file is
 // this link counts, so a new listing works as soon as its file is set.
@@ -19,10 +23,58 @@ const API = "https://v2.parcelroblox.com";
 const LIST_MS = 10 * 60 * 1000;
 export const PARCEL_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,119}$/;
 
-export type ParcelIds = { discord: string | null; roblox: string | null };
+export type ParcelAccount = { platform: "discord" | "roblox"; id: string; name: string; avatar: string };
 export type ParcelVerdict = "owned" | "not_owned" | "no_listing" | "unavailable";
 
 type Fetch = typeof fetch;
+
+// How and when this session was signed in, from the caller's token. The token must already
+// have been checked (auth.getUser).
+export function sessionSignIn(token: string): { method: string; at: number } | null {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), (c) => c.charCodeAt(0))));
+    // deno-lint-ignore no-explicit-any
+    const all = (Array.isArray(claims.amr) ? claims.amr : []).filter((a: any) => typeof a?.method === "string" && Number(a.timestamp) > 0);
+    // deno-lint-ignore no-explicit-any
+    all.sort((a: any, b: any) => Number(b.timestamp) - Number(a.timestamp));
+    return all.length ? { method: all[0].method, at: Number(all[0].timestamp) * 1000 } : null;
+  } catch (_err) {
+    return null;
+  }
+}
+
+// Supabase stamps the Discord identity, and roblox-signin stamps roblox_accounts, at the
+// moment of each sign-in, so a session that began right then was opened by that account.
+const follows = (at: number, stamp: unknown, withinMs: number): boolean => {
+  const t = Date.parse(String(stamp || ""));
+  return Number.isFinite(t) && at - t > -30_000 && at - t < withinMs;
+};
+
+// deno-lint-ignore no-explicit-any
+export function parcelAccount(user: any, robloxRow: any, token: string): ParcelAccount | null {
+  const via = sessionSignIn(token);
+  if (!via) return null;
+  if (via.method === "oauth") {
+    // deno-lint-ignore no-explicit-any
+    const row = (user?.identities ?? []).find((i: any) => i.provider === "discord");
+    const d = row?.identity_data ?? {};
+    const id = String(d.provider_id || d.sub || "");
+    if (!row || !/^\d{15,21}$/.test(id) || !follows(via.at, row.updated_at, 120_000)) return null;
+    const avatar = String(d.avatar_url || "");
+    return {
+      platform: "discord", id,
+      name: String(d.custom_claims?.global_name || d.full_name || d.name || "").replace(/#0$/, "").slice(0, 60),
+      avatar: avatar.startsWith("https://cdn.discordapp.com/") ? avatar : "",
+    };
+  }
+  if (via.method === "otp") {
+    const id = String(robloxRow?.roblox_id || "");
+    if (!/^\d{1,20}$/.test(id) || !follows(via.at, robloxRow?.linked_at, 300_000)) return null;
+    return { platform: "roblox", id, name: String(robloxRow?.roblox_username || "").slice(0, 60), avatar: "" };
+  }
+  return null;
+}
 
 async function parcelGet(path: string, f: Fetch): Promise<{ status: number; body: any }> {
   const key = Deno.env.get("PARCEL_API_KEY") || "";
@@ -68,23 +120,18 @@ async function listingIds(slug: string, f: Fetch): Promise<string[] | null> {
   return listed ? listed.map.get(slug) ?? null : null;
 }
 
-export async function parcelLicence(slug: string, ids: ParcelIds, f: Fetch = fetch): Promise<ParcelVerdict> {
+export async function parcelLicence(slug: string, account: ParcelAccount, f: Fetch = fetch): Promise<ParcelVerdict> {
   const products = await listingIds(slug, f);
   if (products === null) return "unavailable";
   if (!products.length) return "no_listing";
-  const asks: Promise<boolean | null>[] = [];
-  for (const [kind, id] of [["roblox", ids.roblox], ["discord", ids.discord]] as const) {
-    if (!id) continue;
-    for (const pid of products) {
-      asks.push(parcelGet(`/whitelist/check/${kind}/${encodeURIComponent(id)}?product_id=${encodeURIComponent(pid)}`, f).then((r) => {
-        if (r.status === 200) return r.body?.data?.owns_license === true;
-        if (r.status === 404) return false;
-        console.error("[parcel] licence check failed:", kind, r.status);
-        return null;
-      }));
-    }
-  }
-  const answers = await Promise.all(asks);
+  const answers = await Promise.all(products.map(async (pid) => {
+    const r = await parcelGet(`/whitelist/check/${account.platform}/${encodeURIComponent(account.id)}?product_id=${encodeURIComponent(pid)}`, f);
+    const owns = r.body?.data?.owns_license;
+    if (r.status === 200 && typeof owns === "boolean") return owns;
+    if (r.status === 404) return false;
+    console.error("[parcel] licence check failed:", account.platform, r.status);
+    return null;
+  }));
   if (answers.some((a) => a === true)) return "owned";
   return answers.some((a) => a === null) ? "unavailable" : "not_owned";
 }

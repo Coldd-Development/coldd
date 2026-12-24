@@ -26,15 +26,19 @@
     .pc-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: rgba(255,255,255,0.04); }
     .pc-body { padding: 26px 28px 28px; }
     .pc-body h1 { font-size: 23px; line-height: 1.22; font-weight: 700; letter-spacing: -0.025em; margin: 0 0 20px; overflow-wrap: anywhere; }
-    .pc-msg { font-size: 14.5px; line-height: 1.5; color: var(--fg); margin: 0 0 16px; }
-    .pc-msg:empty, .pc-body [hidden] { display: none !important; }
+    .pc-body [hidden], .pc-msg:empty { display: none !important; }
+    .pc-who { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 16px; }
+    .pc-who-pic { position: relative; flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(127,127,140,0.16); color: var(--fg); }
+    .pc-who-pic svg { width: 20px; height: 20px; }
+    .pc-who-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .pc-who-text { min-width: 0; font-size: 13px; line-height: 1.35; color: var(--fg-2); }
+    .pc-who-text strong { display: block; font-size: 15px; font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pc-msg { font-size: 15px; line-height: 1.5; color: var(--fg); margin: 0 0 16px; }
     .pc-actions { display: flex; flex-direction: column; gap: 10px; }
     .pc-actions .btn { width: 100%; justify-content: center; min-height: 48px; }
-    .pc-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 18px 0 0; font-size: 13.5px; }
-    .pc-links a, .pc-links button, .pc-legal a { color: var(--fg-2); text-decoration: underline; text-underline-offset: 3px; }
-    .pc-links button { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-    .pc-links a:hover, .pc-links button:hover, .pc-legal a:hover { color: var(--fg); }
-    .pc-legal { font-size: 12.5px; line-height: 1.5; color: var(--fg-3); margin: 18px 0 0; }
+    .pc-note { font-size: 13.5px; line-height: 1.5; color: var(--fg-2); margin: 18px 0 0; }
+    .pc-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+    .pc-note a:hover { color: var(--fg); }
     @media (max-width: 520px) { .pc-page { padding: 92px 16px 72px; } .pc-body { padding: 22px 20px 24px; } }
   </style>
 </head>
@@ -124,17 +128,18 @@
         <img class="pc-img" id="pcImg" src="/banner.jpg" alt="" width="460" height="259" />
         <div class="pc-body">
           <h1 id="pcTitle">Your coldd purchase</h1>
+          <div class="pc-who" id="pcWho" hidden>
+            <span class="pc-who-pic" id="pcWhoPic"></span>
+            <div class="pc-who-text"><strong id="pcWhoName"></strong><span id="pcWhoKind"></span></div>
+          </div>
           <p class="pc-msg" id="pcMsg" role="status" aria-live="polite"></p>
           <div class="pc-actions">
             <button class="btn btn-primary" type="button" id="pcDownload" hidden>Download</button>
             <button class="auth-oauth" type="button" id="pcDiscord" hidden><svg viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> <span>Continue with Discord</span></button>
             <button class="auth-oauth" type="button" id="pcRoblox" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"/></svg> <span>Continue with Roblox</span></button>
           </div>
-          <div class="pc-links" id="pcLinks" hidden>
-            <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Get help on Discord</a>
-            <button type="button" id="pcSwitch" hidden>Use another account</button>
-          </div>
-          <p class="pc-legal">We check your Discord or Roblox ID with Parcel to confirm you bought this. By continuing you agree to our <a href="/terms-of-service/">Terms</a> and <a href="/privacy-policy/">Privacy Policy</a>.</p>
+          <p class="pc-note" id="pcTerms" hidden>By signing in you agree to our <a href="/terms-of-service/">Terms</a> and <a href="/privacy-policy/">Privacy Policy</a>.</p>
+          <p class="pc-note" id="pcHelp" hidden>Not working? Make sure you’re signed in with the account you bought it with, or <a href="https://discord.gg/coldd" target="_blank" rel="noopener">message us on Discord</a>.</p>
           <noscript><p class="pc-msg">Turn on JavaScript and reload the page to download your file.</p></noscript>
         </div>
       </section>
@@ -340,107 +345,115 @@
       var m = /^\/parcel\/([a-z0-9][a-z0-9-]{0,119})\/?$/i.exec(location.pathname);
       var slug = m ? m[1].toLowerCase() : '';
       var here = '/parcel/' + slug;
-      var LINK_KEY = 'coldd_parcel_link';
       var auth = window.coldAuth, sb = window.coldSupabase;
-      var signedIn = false, busy = false, has = {};
+      var NAMES = { discord: 'Discord', roblox: 'Roblox' };
+      var ICONS = { discord: $('pcDiscord').querySelector('svg'), roblox: $('pcRoblox').querySelector('svg') };
+      var account = null, busy = false, run = 0;
       var img = $('pcImg');
       img.addEventListener('error', function () { if (!/banner\.jpg$/.test(img.src)) img.src = '/banner.jpg'; });
 
+      function showAccount() {
+        $('pcWho').hidden = !account;
+        if (!account) return;
+        var pic = $('pcWhoPic');
+        pic.textContent = '';
+        pic.appendChild(ICONS[account.platform].cloneNode(true));
+        if (account.avatar) {
+          var face = document.createElement('img');
+          face.alt = '';
+          face.referrerPolicy = 'no-referrer';
+          face.addEventListener('error', function () { face.remove(); });
+          face.src = account.avatar;
+          pic.appendChild(face);
+        }
+        $('pcWhoName').textContent = account.name || 'Signed in';
+        $('pcWhoKind').textContent = NAMES[account.platform] + ' account';
+      }
       function show(o) {
+        var on = account && account.platform;
+        var order = on === 'roblox' ? ['pcRoblox', 'pcDiscord'] : ['pcDiscord', 'pcRoblox'];
+        order.forEach(function (id) { $(id).parentNode.appendChild($(id)); });
+        showAccount();
         $('pcMsg').textContent = o.msg || '';
         $('pcDownload').hidden = !o.download;
-        $('pcDiscord').hidden = !o.discord;
-        $('pcRoblox').hidden = !o.roblox;
-        $('pcDiscord').querySelector('span').textContent = signedIn ? 'Connect Discord' : 'Continue with Discord';
-        $('pcRoblox').querySelector('span').textContent = signedIn ? 'Connect Roblox' : 'Continue with Roblox';
-        $('pcLinks').hidden = !o.help;
-        $('pcSwitch').hidden = !(o.help && signedIn);
+        $('pcDownload').textContent = o.download || 'Download';
+        [['pcDiscord', 'discord'], ['pcRoblox', 'roblox']].forEach(function (b) {
+          $(b[0]).hidden = !(o.signin || (on && (on === b[1] || o.other)));
+          $(b[0]).querySelector('span').textContent = on === b[1] ? 'Change to a different ' + NAMES[b[1]] + ' account' : 'Continue with ' + NAMES[b[1]];
+        });
+        $('pcTerms').hidden = !o.signin;
+        $('pcHelp').hidden = !o.help;
       }
-      function setBusy(on, text) {
+      function lock(on) {
         busy = on;
         ['pcDownload', 'pcDiscord', 'pcRoblox'].forEach(function (id) { $(id).disabled = on; });
-        $('pcDownload').textContent = on && text ? text : 'Download';
       }
-      function askSignIn(msg) { show({ msg: msg || 'Sign in with the account you bought it with.', discord: true, roblox: true, help: !!msg }); }
+      function askSignIn() { account = null; show({ msg: 'Sign in with the account you bought it with.', signin: true }); }
 
-      function onAnswer(j) {
-        has = (j && j.has) || {};
-        var code = (j && j.code) || '';
-        if (code === 'signin') { signedIn = false; askSignIn(); return; }
-        if (code === 'connect') { show({ msg: 'Connect the Discord or Roblox account you bought it with.', discord: true, roblox: true, help: true }); return; }
-        if (code === 'not_owned') {
-          var both = has.discord && has.roblox;
-          show({
-            msg: both ? 'Your Discord and Roblox accounts haven\u2019t bought this on Parcel.'
-              : 'Your ' + (has.discord ? 'Discord' : 'Roblox') + ' account hasn\u2019t bought this on Parcel. Bought it with another one?',
-            discord: !has.discord, roblox: !has.roblox, download: both, help: true
-          });
-          return;
-        }
-        show({ msg: (j && j.error) || 'Something went wrong. Please try again.', download: code !== 'no_listing', help: true });
-      }
-
-      function getFile() {
-        if (busy) return;
-        setBusy(true, 'Checking your purchase\u2026');
-        $('pcMsg').textContent = '';
-        sb.functions.invoke('get-download-url', { body: { action: 'parcel', slug: slug } }).then(function (res) {
+      function ask(check) {
+        return sb.functions.invoke('get-download-url', { body: { action: 'parcel', slug: slug, check: check } }).then(function (res) {
           if (!res.error) return res.data;
           var ctx = res.error.context;
           return ctx && typeof ctx.json === 'function' ? ctx.json().catch(function () { return null; }) : null;
-        }).catch(function () { return null; }).then(function (j) {
-          setBusy(false);
-          if (!j || !j.ok || !j.url) { onAnswer(j); return; }
-          if (window.__coldDownload) window.__coldDownload(j.url, j.filename);
-          else location.href = j.url;
-          show({ msg: 'Your download has started.', download: true, help: true });
-          $('pcDownload').textContent = 'Download again';
-        });
+        }).catch(function () { return null; });
+      }
+      function refused(j) {
+        var code = (j && j.code) || '';
+        if (code === 'signin') { askSignIn(); return; }
+        if (code === 'not_owned') {
+          show({ msg: 'This ' + NAMES[account.platform] + ' account hasn\u2019t bought this product.', other: true, help: true });
+          return;
+        }
+        show({ msg: (j && j.error) || 'Something went wrong. Please try again.', download: code === 'no_listing' ? '' : 'Try again', help: true });
       }
 
-      function remember(kind) {
-        try { sessionStorage.setItem('coldd_auth_return', JSON.stringify({ path: here, ts: Date.now() })); } catch (e) {}
-        try { sessionStorage.setItem(LINK_KEY, signedIn ? kind : ''); } catch (e) {}
+      function load() {
+        var mine = ++run;
+        lock(false);
+        show({ msg: 'Checking your purchase\u2026' });
+        sb.auth.getSession().then(function (r) {
+          if (!(r && r.data && r.data.session)) { if (mine === run) askSignIn(); return null; }
+          return ask(true).then(function (j) {
+            if (mine !== run) return;
+            account = (j && j.account) || null;
+            if (j && j.ok && j.owned) show({ download: 'Download', help: true });
+            else refused(j);
+          });
+        }).catch(function () { if (mine === run) askSignIn(); });
       }
-      $('pcDownload').addEventListener('click', getFile);
-      $('pcDiscord').addEventListener('click', function () {
+      function getFile() {
         if (busy) return;
-        remember('discord');
-        setBusy(true);
-        var failed = function (r) { setBusy(false); if (r && r.error) $('pcMsg').textContent = 'Discord sign-in didn\u2019t open. Please try again.'; };
-        if (!signedIn) { Promise.resolve(auth.signInDiscord()).then(failed); return; }
-        sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: location.origin + '/callback.html' } }).then(failed, function () { failed({ error: true }); });
-      });
-      $('pcRoblox').addEventListener('click', function () {
+        if ($('pcDownload').textContent === 'Try again') { load(); return; }
+        lock(true);
+        $('pcDownload').textContent = 'Checking your purchase\u2026';
+        ask(false).then(function (j) {
+          lock(false);
+          if (j && j.account) account = j.account;
+          if (!j || !j.ok || !j.url) { refused(j); return; }
+          if (window.__coldDownload) window.__coldDownload(j.url, j.filename);
+          else location.href = j.url;
+          show({ msg: 'Your download has started.', download: 'Download again', help: true });
+        });
+      }
+      function signIn(kind) {
         if (busy) return;
-        remember('roblox');
-        setBusy(true);
-        auth.signInRoblox(here);
-      });
-      $('pcSwitch').addEventListener('click', function () {
+        lock(true);
+        var failed = function () { lock(false); $('pcMsg').textContent = NAMES[kind] + ' sign-in didn\u2019t open. Please try again.'; };
         sb.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () {
           if (auth.clearProfile) auth.clearProfile();
-          signedIn = false;
-          askSignIn();
-        });
-      });
-      window.addEventListener('pageshow', function (e) { if (e.persisted) setBusy(false); });
+          if (kind === 'roblox') { auth.signInRoblox(here, true); return; }
+          try { sessionStorage.setItem('coldd_auth_return', JSON.stringify({ path: here, ts: Date.now() })); } catch (e) {}
+          return Promise.resolve(auth.signInDiscord(true)).then(function (r) { if (r && r.error) failed(); });
+        }).catch(failed);
+      }
+      $('pcDownload').addEventListener('click', getFile);
+      $('pcDiscord').addEventListener('click', function () { signIn('discord'); });
+      $('pcRoblox').addEventListener('click', function () { signIn('roblox'); });
 
       if (!slug) { show({ msg: 'This link isn\u2019t complete. Use the link Parcel sent you.', help: true }); return; }
       if (!sb || !auth) { show({ msg: 'The page didn\u2019t load fully. Please refresh.', help: true }); return; }
-      sb.auth.getSession().then(function (r) {
-        var user = r && r.data && r.data.session && r.data.session.user;
-        signedIn = !!user;
-        if (!user) { askSignIn(); return; }
-        var tried = '';
-        try { tried = sessionStorage.getItem(LINK_KEY) || ''; sessionStorage.removeItem(LINK_KEY); } catch (e) {}
-        var linked = (user.identities || []).some(function (i) { return i.provider === 'discord'; });
-        if (tried === 'discord' && !linked) {
-          show({ msg: 'That Discord account already has its own coldd account. Choose \u201cUse another account\u201d, then continue with Discord.', download: true, help: true });
-          return;
-        }
-        show({ download: true });
-      }).catch(function () { askSignIn(); });
+      window.addEventListener('pageshow', function (e) { if (e.persisted) load(); });
+      load();
     })();
   </script>
 </body>

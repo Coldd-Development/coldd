@@ -467,11 +467,10 @@
     checkIsAdmin: checkIsAdmin,
     getReferralAttribution: getReferralAttribution,
     getCampaignCode: getCampaignCode,
-    signInDiscord: function () {
-      return startOAuth({
-        provider: 'discord',
-        options: { redirectTo: location.origin + '/callback.html', scopes: 'identify email' }
-      });
+    signInDiscord: function (pick) {
+      var options = { redirectTo: location.origin + '/callback.html', scopes: 'identify email' };
+      if (pick === true) options.queryParams = { prompt: 'consent' };
+      return startOAuth({ provider: 'discord', options: options });
     },
     signInGoogle: function () {
       return startOAuth({
@@ -482,7 +481,7 @@
         }
       });
     },
-    signInRoblox: function (returnTo) {
+    signInRoblox: function (returnTo, pick) {
       if (!ROBLOX_OAUTH_CLIENT_ID) { console.error('[coldd] Roblox sign-in is unavailable.'); return; }
       var redirectUri = location.origin + '/roblox-callback.html';
       var state = '';
@@ -508,6 +507,7 @@
         response_type: 'code',
         state: state
       });
+      if (pick === true) params.set('prompt', 'select_account');
       location.href = 'https://apis.roblox.com/oauth/v1/authorize?' + params.toString();
     },
     unlinkRoblox: function () {
