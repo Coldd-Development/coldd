@@ -6133,7 +6133,7 @@
     var everywhere = 0, missing = 0, byMk = {};
     live.forEach(function (p) {
       var all = true;
-      MARKETPLACES.forEach(function (m) { var st = mpStatus(p.dbId, m.key); if (st !== 'live' && st !== 'needs_update') { all = false; missing++; byMk[m.label] = (byMk[m.label] || 0) + 1; } });
+      MARKETPLACES.forEach(function (m) { if (!mpWanted(p, m.key)) return; var st = mpStatus(p.dbId, m.key); if (st !== 'live' && st !== 'needs_update') { all = false; missing++; byMk[m.label] = (byMk[m.label] || 0) + 1; } });
       if (all) everywhere++;
     });
     var covTitle = Object.keys(byMk).map(function (k) { return k + ': ' + byMk[k] + ' missing'; }).join(', ');
@@ -8248,15 +8248,18 @@
   });
 
   /* ================================================================
-     MARKETPLACES (BuiltByBit, ClearlyDev, Parcel, Creator Store)
+     MARKETPLACES (BuiltByBit, ClearlyDev, Parcel, Creator Store, Payhip)
      A missing listing row means "not uploaded yet". See supabase/marketplaces.sql.
      ================================================================ */
   var MARKETPLACES = [
     { key: 'builtbybit', label: 'BuiltByBit' },
     { key: 'clearlydev', label: 'ClearlyDev' },
     { key: 'parcel', label: 'Parcel' },
-    { key: 'creatorstore', label: 'Creator Store' }
+    { key: 'creatorstore', label: 'Creator Store' },
+    { key: 'payhip', label: 'Payhip' }
   ];
+  // Free products are not sold on Payhip, so they never count as missing there.
+  function mpWanted(p, key) { return key !== 'payhip' || p.price > 0 || mpStatus(p.dbId, key) !== 'pending'; }
   // Places a custom to-do can be set for: the marketplaces plus our own site.
   // coldd.dev: tasks for a product on our own site. Site development: work on the site itself
   // (reported issues, bugs), not about one product.
@@ -8359,6 +8362,7 @@
     prods.forEach(function (p) {
       if (!p.visible) return;
       MARKETPLACES.forEach(function (m) {
+        if (!mpWanted(p, m.key)) return;
         var st = mpStatus(p.dbId, m.key);
         if (st === 'pending') items.push({ kind: 'upload', product: p, mk: m.key, text: 'Upload to ' + m.label });
         else if (st === 'needs_update') items.push({ kind: 'update', product: p, mk: m.key, text: 'Update on ' + m.label });
@@ -9355,8 +9359,8 @@
     var items = mpOpenItems();
     var live = prods.filter(function (p) { return p.visible; });
     function cover(key) {
-      var r = { live: 0, upd: 0, none: 0 };
-      live.forEach(function (p) { var st = mpStatus(p.dbId, key); if (st === 'live') r.live++; else if (st === 'needs_update') r.upd++; else r.none++; });
+      var r = { live: 0, upd: 0, none: 0, all: 0 };
+      live.forEach(function (p) { if (!mpWanted(p, key)) return; r.all++; var st = mpStatus(p.dbId, key); if (st === 'live') r.live++; else if (st === 'needs_update') r.upd++; else r.none++; });
       return r;
     }
     // The platform tiles are the filter: click one to see only its tasks, click it again for all.
@@ -9366,12 +9370,12 @@
       return '<button type="button" class="adm-kpi-cell adm-mp-stat mk-' + m.key + (MP_FILTER === m.key ? ' is-active' : '') + (MP_FILTER !== 'all' && MP_FILTER !== m.key ? ' is-dim' : '') + '" data-mp="' + m.key + '" aria-pressed="' + (MP_FILTER === m.key) + '">' +
         '<span class="adm-mp-stat-top">' + mpLogo(m.key) + esc(m.label) + '</span>' +
         '<span class="adm-mp-stat-num"><b>' + num(n) + '</b><em>' + (n ? (n === 1 ? 'task to do' : 'tasks to do') : 'all done') + '</em></span>' +
-        (c ? '<span class="adm-mp-stat-bar" aria-hidden="true"><i style="width:' + (live.length ? c.live / live.length * 100 : 0).toFixed(1) + '%"></i></span>' +
-          '<span class="adm-mp-stat-sub">' + num(c.live) + ' of ' + num(live.length) + ' live</span>' : '<span class="adm-mp-stat-sub">' + (m.key === 'sitedev' ? 'Bugs and reported issues' : 'Product tasks on our site') + '</span>') + '</button>';
+        (c ? '<span class="adm-mp-stat-bar" aria-hidden="true"><i style="width:' + (c.all ? c.live / c.all * 100 : 0).toFixed(1) + '%"></i></span>' +
+          '<span class="adm-mp-stat-sub">' + num(c.live) + ' of ' + num(c.all) + ' live</span>' : '<span class="adm-mp-stat-sub">' + (m.key === 'sitedev' ? 'Bugs and reported issues' : 'Product tasks on our site') + '</span>') + '</button>';
     }).join('');
     var cov = $('admMpCoverage');
     if (cov) cov.innerHTML = live.length ? '<div class="adm-mp-cov">' + MARKETPLACES.map(function (m) {
-      var c = cover(m.key), t = live.length;
+      var c = cover(m.key), t = c.all || 1;
       function seg(v, cls, label) { return v ? '<i class="' + cls + '" style="flex:' + v + ' 1 0" title="' + esc(label + ': ' + num(v)) + '"></i>' : ''; }
       return '<div class="adm-mp-cov-row" style="--pf:' + pfVar(m.key) + '"><span class="adm-mp-cov-name">' + mpLogo(m.key) + esc(m.label) + '</span>' +
         '<span class="adm-mp-cov-val">' + sharePct(c.live / t * 100) + '</span>' +

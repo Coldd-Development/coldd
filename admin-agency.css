@@ -228,3 +228,16 @@ body.ag-dlg-open { overflow: hidden; }
 html[data-theme="light"] .ag-row:hover { background: rgba(0,0,0,0.035); }
 html[data-theme="light"] .ag-chip, html[data-theme="light"] .ag-answers, html[data-theme="light"] .ag-tier, html[data-theme="light"] .ag-sample { background: rgba(0,0,0,0.03); }
 html[data-theme="light"] .ag-stage-bar i { background: rgba(0,0,0,0.08); }
+
+.mk-payhip { --mk: #2cc9ff; }
+@media (min-width: 1251px) {
+  #admMpStats { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  #admMpStats .adm-mp-stat { grid-column: span 2; }
+  #admMpStats .adm-mp-stat.mk-site, #admMpStats .adm-mp-stat.mk-sitedev { grid-column: span 5; }
+}
+@media (min-width: 561px) and (max-width: 1250px) {
+  #admMpStats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #admMpStats .adm-mp-stat { grid-column: span 2; }
+  #admMpStats .adm-mp-stat.mk-creatorstore, #admMpStats .adm-mp-stat.mk-payhip, #admMpStats .adm-mp-stat.mk-site, #admMpStats .adm-mp-stat.mk-sitedev { grid-column: span 3; }
+}
+@media (max-width: 560px) { #admMpStats .adm-mp-stat.mk-payhip { grid-column: 1 / -1; } }

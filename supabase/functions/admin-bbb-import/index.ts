@@ -64,7 +64,7 @@ const CATEGORIES: Record<string, string> = {
   "Buildings": "/shop", "Assets": "/shop", "Uniforms & Gear": "/shop", "Boats": "/shop", "Weapons": "/shop",
   "Vehicles": "/shop", "Animations & VFX": "/shop",
 };
-const TASK_MARKETS = ["builtbybit", "clearlydev", "parcel", "creatorstore", "site"];
+const TASK_MARKETS = ["builtbybit", "clearlydev", "parcel", "creatorstore", "payhip", "site"];
 
 // Subcategory guesses (keys of window.__SUBCAT_LABELS), first matches win, at most 3.
 const SUBCAT_RULES: Record<string, Array<[string, RegExp]>> = {
