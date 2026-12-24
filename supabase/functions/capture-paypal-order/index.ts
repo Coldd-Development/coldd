@@ -190,7 +190,7 @@ Deno.serve(async (req: Request) => {
       const giftEmail = await resolveGiftReceipt(admin, { id: order.id, user_id: updated.user_id, purchased_by_user_id: updated.purchased_by_user_id });
       const receipt = await sendOrderReceipt(admin, order.id, giftEmail || guestEmail);
       if (!receipt.ok) console.error("[capture-paypal-order] receipt email failed:", receipt.error);
-      if (updated.marketing_opt_in) await recordMarketingOptIn(admin, guestEmail, updated.user_id);
+      if (updated.marketing_opt_in) await recordMarketingOptIn(admin, guestEmail, updated.purchased_by_user_id || updated.user_id);
     }
 
     return json({ ok: true, status: "paid", orderId: order.id });

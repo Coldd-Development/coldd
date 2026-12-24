@@ -160,7 +160,7 @@ Deno.serve(async (req: Request) => {
         const giftEmail = await resolveGiftReceipt(admin, { id: orderId, user_id: order.user_id, purchased_by_user_id: order.purchased_by_user_id });
         const receipt = await sendOrderReceipt(admin, orderId, giftEmail);
         if (!receipt.ok) console.error("[verify-robux-order] receipt email failed:", receipt.error);
-        if (order.marketing_opt_in) await recordMarketingOptIn(admin, giftEmail, order.user_id);
+        if (order.marketing_opt_in) await recordMarketingOptIn(admin, giftEmail, order.purchased_by_user_id || order.user_id);
       }
       return "paid" as const;
     };

@@ -33,7 +33,7 @@ import { queueEmail, drainEmailQueue } from "../_shared/email_delivery.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clientNet, tooMany } from "../_shared/rate_limit.ts";
 import { mintOneTimeCoupon } from "../_shared/discount_codes.ts";
-import { escapeHtml, sendSingle, wrapTransactionalEmail } from "../_shared/email.ts";
+import { escapeHtml, sendSingle, unsubscribeHeaders, wrapCampaignEmail, wrapTransactionalEmail } from "../_shared/email.ts";
 import { codeEmailHtml } from "../_shared/email_design.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -78,7 +78,9 @@ async function emailWelcomeCode(admin: any, to: string, code: string, resend: bo
     // Code stays out of the subject - "...code: WELCOME-XYZ" reads as spam;
     // it's in the body where it belongs.
     const deliveryKey = 'welcome/'+crypto.randomUUID();
-    const result = await queueEmail(admin, { dedupe_key: deliveryKey, kind: 'service', category: 'welcome_code', recipient: to, subject: `Your ${DISCOUNT_PCT}% off coldd code`, html: wrapTransactionalEmail(body) });
+    const { data: opt } = await admin.from("marketing_optins").select("unsub_token").eq("email", to).maybeSingle();
+    const unsubUrl = opt?.unsub_token ? `${Deno.env.get("SUPABASE_URL")}/functions/v1/email-unsubscribe?t=${opt.unsub_token}` : null;
+    const result = await queueEmail(admin, { dedupe_key: deliveryKey, kind: 'service', category: 'welcome_code', recipient: to, subject: `Your ${DISCOUNT_PCT}% off coldd code`, html: unsubUrl ? wrapCampaignEmail(body, unsubUrl) : wrapTransactionalEmail(body), headers: unsubUrl ? unsubscribeHeaders(unsubUrl) : null });
     if (!result.ok) throw new Error(result.error);
     await drainEmailQueue(admin, deliveryKey);
   } catch (err) {

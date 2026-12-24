@@ -18,6 +18,7 @@
 // to match on.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { clearAccountRows, deleteAccountFiles } from "../_shared/account_cleanup.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -48,29 +49,11 @@ Deno.serve(async (req: Request) => {
     const userId = userData.user.id;
     const email = userData.user.email;
 
-    // Errors here are logged, not thrown - a failed cleanup row must
-    // never block the actual account deletion the person asked for.
-    // Matched by user_id where available and by email for
-    // marketing_optins, whose primary key IS the email address (user_id
-    // there is only ever a secondary link).
-    const { error: cartErr } = await admin.from("cart_snapshots").delete().eq("user_id", userId);
-    if (cartErr) console.error("[delete-account] cart_snapshots cleanup failed:", cartErr.message);
-    const { error: bundleErr } = await admin.from("bundle_deals").delete().eq("user_id", userId);
-    if (bundleErr) console.error("[delete-account] bundle_deals cleanup failed:", bundleErr.message);
-    // By email only when this account has proven it owns the address: an
-    // auto-confirmed sign-up must not wipe someone else's opt-in.
-    const { error: mktUidErr } = await admin.from("marketing_optins").delete().eq("user_id", userId);
-    if (mktUidErr) console.error("[delete-account] marketing_optins cleanup failed:", mktUidErr.message);
-    if (email) {
-      const { data: proven } = await admin.rpc("email_proven", { p_user: userId, p_email: email });
-      if (proven === true) {
-        const { error: mktErr } = await admin.from("marketing_optins").delete().eq("email", email);
-        if (mktErr) console.error("[delete-account] marketing_optins cleanup failed:", mktErr.message);
-      }
-    }
+    await clearAccountRows(admin, userId, email);
 
     const { error: delErr } = await admin.auth.admin.deleteUser(userId);
     if (delErr) return json({ ok: false, error: delErr.message }, 500);
+    await deleteAccountFiles(admin, userId);
 
     return json({ ok: true });
   } catch (err) {

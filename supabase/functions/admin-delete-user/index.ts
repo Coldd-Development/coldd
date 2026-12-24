@@ -14,6 +14,8 @@
 // Body: { userId }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { clearAccountRows, deleteAccountFiles } from "../_shared/account_cleanup.ts";
+import { staffAudit } from "../_shared/staff_audit.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -65,8 +67,12 @@ Deno.serve(async (req: Request) => {
     const { data: target } = await admin.from("profiles").select("is_admin").eq("id", userId).maybeSingle();
     if (target?.is_admin) return json({ ok: false, error: "Remove staff access first before deleting an admin account." }, 400);
 
+    const { data: targetUser } = await admin.auth.admin.getUserById(userId);
+    await clearAccountRows(admin, userId, targetUser?.user?.email);
     const { error: delErr } = await admin.auth.admin.deleteUser(userId);
     if (delErr) return json({ ok: false, error: delErr.message }, 500);
+    await deleteAccountFiles(admin, userId);
+    await staffAudit(admin, userData.user.id, `Deleted the account ${userId}`);
 
     return json({ ok: true });
   } catch (err) {

@@ -26,7 +26,7 @@ rclone lsd enc:
 rclone ls enc:database
 ```
 
-Folders: `database` (last 40 nights), `database-monthly` (1st of each month, kept for good), `storage-box` (all CDN files: product files, images, licence proofs, receipts), `supabase-storage` (Supabase buckets), `code` (weekly git bundles).
+Folders: `database` (last 40 nights), `database-monthly` (1st of each month, kept 12 months), `storage-box` (all CDN files: product files, images, licence proofs, receipts), `supabase-storage` (Supabase buckets), `code` (weekly git bundles).
 
 ## 4. Download
 

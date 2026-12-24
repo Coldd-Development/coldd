@@ -58,8 +58,7 @@ const clip = (s: unknown, n: number) => {
 // fills a missing part with the word "undefined". Never publish an email address.
 function cdName(raw: unknown): string | null {
   const parts = String(raw ?? "").split(/\s+/).filter((p) => p && !/^(undefined|null)$/i.test(p));
-  let first = parts[0] || "";
-  if (first.includes("@")) first = first.split("@")[0];
+  const first = parts.find((p) => !p.includes("@")) || "";
   return first.slice(0, 60) || null;
 }
 

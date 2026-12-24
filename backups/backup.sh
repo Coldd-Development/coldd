@@ -5,9 +5,11 @@
 # Backblaze only ever holds encrypted files with encrypted names.
 #
 #   database/            pg_dump of public, auth and storage, every night, kept 40 days
-#   database-monthly/    the dump from the 1st of each month, kept for good
+#   database-monthly/    the dump from the 1st of each month, kept 12 months
 #   storage-box/         every file on the Hetzner Storage Box (copy only, never deletes)
 #   supabase-storage/    every file in Supabase Storage buckets (copy only)
+#   Customer uploads (profile pictures, prize screenshots) are left out of both, so a
+#   deleted account does not live on in them (Privacy Policy section 6).
 #   code/                weekly git bundle of the coldd repo, kept 100 days
 #
 # One secret, BACKUP_CONFIG (JSON), holds every credential. Each run writes a row
@@ -90,19 +92,20 @@ DB_BYTES=$(stat -c %s "out/coldd-$DAY.dump")
 echo "Database: $DB_BYTES bytes, $ENTRIES tables."
 rclone copyto "out/coldd-$DAY.dump" "enc:database/coldd-$DAY.dump" "${RC[@]}"
 if [ "$(date -u +%d)" = "01" ]; then rclone copyto "out/coldd-$DAY.dump" "enc:database-monthly/coldd-$DAY.dump" "${RC[@]}"; fi
+rclone delete enc:database-monthly --min-age 366d || echo "Old monthly dumps not pruned this time."
 rclone delete enc:database --min-age 40d || echo "Old dumps not pruned this time."
 
 STEP="storage box copy"
-rclone copy box: enc:storage-box "${RC[@]}"
+rclone copy box: enc:storage-box --exclude "**/avatars/**" --exclude "avatars/**" "${RC[@]}"
 BOX_JSON=$(rclone size box: --json)
 BOX_FILES=$(jq -r .count <<<"$BOX_JSON"); BOX_BYTES=$(jq -r .bytes <<<"$BOX_JSON")
 echo "Storage Box: $BOX_FILES files, $BOX_BYTES bytes."
 STEP="storage box check"
-rclone check box: enc:storage-box --one-way --size-only "${RC[@]}"
+rclone check box: enc:storage-box --one-way --size-only --exclude "**/avatars/**" --exclude "avatars/**" "${RC[@]}"
 
 if [ -n "$(cfg sb_s3_key_id)" ]; then
   STEP="supabase storage copy"
-  rclone copy sbs: enc:supabase-storage "${RC[@]}"
+  rclone copy sbs: enc:supabase-storage --exclude "prize-claims/**" --exclude "**/avatars/**" "${RC[@]}"
   SB_FILES=$(rclone size sbs: --json | jq -r .count)
   echo "Supabase Storage: $SB_FILES files."
 else

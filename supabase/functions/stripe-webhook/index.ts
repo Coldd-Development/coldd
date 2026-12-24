@@ -183,7 +183,7 @@ Deno.serve(async (req: Request) => {
           const giftEmail = await resolveGiftReceipt(admin, { id: orderId, user_id: updated.user_id, purchased_by_user_id: updated.purchased_by_user_id });
           const receipt = await sendOrderReceipt(admin, orderId, giftEmail || guestEmail);
           if (!receipt.ok) console.error("[stripe-webhook] receipt email failed:", receipt.error);
-          if (updated.marketing_opt_in) await recordMarketingOptIn(admin, guestEmail, updated.user_id);
+          if (updated.marketing_opt_in) await recordMarketingOptIn(admin, guestEmail, updated.purchased_by_user_id || updated.user_id);
         }
       }
     } else if (event.type === "charge.refunded") {
