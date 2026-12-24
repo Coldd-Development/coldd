@@ -41,18 +41,15 @@ const SYNTH_EMAIL_RE = /@roblox\.coldd\.internal$/i;
 // An announcement goes to EVERY account regardless of marketing consent
 // (ToS changes, outages), so who can send one is locked to the site
 // owner's own linked accounts - checked here server-side, not just hidden
-// in the UI. Discord id is the stable check; the handle checks are a
-// convenience if the owner links a Roblox account later.
+// in the UI. Discord id is the stable check; the Roblox handle is a
+// convenience if the owner links that account later.
 const ANNOUNCE_ALLOWED_DISCORD_IDS = ["1327350011054526505"];
-const ANNOUNCE_ALLOWED_DISCORD_USERNAMES = ["frchrono."];
 const ANNOUNCE_ALLOWED_ROBLOX_USERNAMES = ["frchrono"];
 
 // deno-lint-ignore no-explicit-any
 function callerCanAnnounce(p: any): boolean {
   if (!p) return false;
   if (p.discord_id && ANNOUNCE_ALLOWED_DISCORD_IDS.includes(String(p.discord_id))) return true;
-  const discordUser = String(p.member_info?.user || "").toLowerCase();
-  if (discordUser && ANNOUNCE_ALLOWED_DISCORD_USERNAMES.includes(discordUser)) return true;
   const uname = String(p.username || "").toLowerCase();
   if (p.roblox_id && ANNOUNCE_ALLOWED_ROBLOX_USERNAMES.includes(uname)) return true;
   return false;
@@ -91,7 +88,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .select("is_admin, role, email_unsub_token, discord_id, roblox_id, username, member_info")
+      .select("is_admin, role, email_unsub_token, discord_id, roblox_id, username")
       .eq("id", userData.user.id)
       .single();
     if (profileErr || !profile?.is_admin || profile.role === "support") return json({ ok: false, error: "Admin access required." }, 403);
