@@ -21,6 +21,7 @@
 //     -> { ok }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { cleanTitle, hasContactInfo, itemsMissingInfo, licenceState, stopInfoReminders } from "../_shared/resell_info.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,11 +85,11 @@ Deno.serve(async (req: Request) => {
     if (action === "get") {
       const { data: rows } = await admin
         .from("resellers")
-        .select("contact_type, contact_value, email, discord, selling_locations, selling_notes, created_at")
-        .eq("user_id", uid)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      const r = (rows || [])[0];
+        .select("order_item_id, contact_type, contact_value, email, discord, selling_locations, selling_notes, status, info_waived_at, created_at")
+        .in("order_item_id", items.map((it) => it.id))
+        .order("created_at", { ascending: false });
+      const byItem = new Map((rows || []).map((row) => [row.order_item_id, row]));
+      const r = (rows || []).find((row) => hasContactInfo(row));
       const profile = r
         ? {
           contactType: r.contact_type === "discord" ? "discord" : "email",
@@ -100,7 +101,7 @@ Deno.serve(async (req: Request) => {
         }
         : null;
       const licenses = items
-        .map((it) => ({ slug: it.product_slug, title: it.title, orderId: it.orders?.id, createdAt: it.orders?.created_at }))
+        .map((it) => ({ slug: it.product_slug, title: cleanTitle(it.title), orderId: it.orders?.id, createdAt: it.orders?.created_at, state: licenceState(byItem.get(it.id)) }))
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
       // Linked contact details, so the form can pre-fill instead of asking
@@ -111,8 +112,8 @@ Deno.serve(async (req: Request) => {
       const identities = (userData.user.identities || []) as Array<{ provider?: string; identity_data?: Record<string, unknown> }>;
       const di = identities.find((i) => i.provider === "discord");
       const dd = (di?.identity_data || {}) as Record<string, unknown>;
-      const cc = (dd.custom_claims || {}) as Record<string, unknown>;
-      const discord = (cc.global_name as string) || (dd.full_name as string) || (dd.name as string) || (dd.user_name as string) || null;
+      // The username, never the display name (custom_claims.global_name): only the username finds an account.
+      const discord = String(dd.full_name || dd.name || dd.user_name || "").replace(/#0$/, "") || null;
 
       return json({ ok: true, profile, account: { email, discord }, licenses });
     }
@@ -135,7 +136,16 @@ Deno.serve(async (req: Request) => {
       const notes = body.notes ? String(body.notes).trim().slice(0, 2000) : null;
       const summary = locations.map((l: { platform: string; url: string }) => `${l.platform}: ${l.url}`).join("  •  ").slice(0, 500);
 
-      const rows = items.map((it) => ({
+      // The required screen fills in only the licences still waiting; the seller profile saves all of them.
+      let targets = items;
+      if (body.onlyMissing === true) {
+        const missing = await itemsMissingInfo(admin, items.map((it) => it.id));
+        if (!missing) return json({ ok: false, error: "Could not save your seller profile." }, 500);
+        targets = items.filter((it) => missing.has(it.id));
+        if (!targets.length) return json({ ok: true });
+      }
+
+      const rows = targets.map((it) => ({
         user_id: uid,
         order_id: it.orders?.id,
         order_item_id: it.id,
@@ -151,6 +161,7 @@ Deno.serve(async (req: Request) => {
       }));
       const { error: upErr } = await admin.from("resellers").upsert(rows, { onConflict: "order_item_id" });
       if (upErr) return json({ ok: false, error: "Could not save your seller profile." }, 500);
+      await stopInfoReminders(admin, [...new Set(targets.map((it) => it.orders?.id).filter(Boolean))]);
       return json({ ok: true });
     }
 

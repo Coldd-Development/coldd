@@ -16,6 +16,8 @@
 //                 status?, sellingNotes?, displayName?, productId? } }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { notifyUser } from "../_shared/notify.ts";
+import { cleanTitle, hasContactInfo, licenceState, SELLER_PROFILE_PATH, stopInfoReminders } from "../_shared/resell_info.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -46,6 +48,15 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
+}
+
+type HeldItem = { id: string; order_id: string; product_id: string | null; title: string };
+/** Every paid resell licence this account holds, test orders left out. Null when it could not be read. */
+// deno-lint-ignore no-explicit-any
+async function holderItems(admin: any, userId: string): Promise<HeldItem[] | null> {
+  const { data, error } = await admin.from("order_items").select("id, order_id, product_id, title, orders!inner(user_id, status, is_test)")
+    .eq("licence", "resell").eq("orders.user_id", userId).eq("orders.status", "paid").eq("orders.is_test", false);
+  return error ? null : (data || []) as HeldItem[];
 }
 
 Deno.serve(async (req: Request) => {
@@ -80,10 +91,10 @@ Deno.serve(async (req: Request) => {
       // (if any) just adds their onboarding answers on top.
       const [{ data: items, error: itemsErr }, { data: rows, error: rowsErr }] = await Promise.all([
         admin.from("order_items")
-          .select("id, product_id, product_slug, title, orders!inner(id, user_id, created_at, status)")
-          .eq("licence", "resell").eq("orders.status", "paid"),
+          .select("id, product_id, product_slug, title, orders!inner(id, user_id, created_at, status, is_test)")
+          .eq("licence", "resell").eq("orders.status", "paid").eq("orders.is_test", false),
         admin.from("resellers")
-          .select("id, user_id, order_item_id, product_id, email, discord, display_name, contact_type, contact_value, selling_locations, selling_where, selling_notes, status, source, created_at"),
+          .select("id, user_id, order_item_id, product_id, email, discord, display_name, contact_type, contact_value, selling_locations, selling_where, selling_notes, status, source, created_at, info_waived_at"),
       ]);
       if (itemsErr || rowsErr) return json({ ok: false, error: (itemsErr || rowsErr)!.message }, 500);
 
@@ -116,13 +127,17 @@ Deno.serve(async (req: Request) => {
         productId: base.productId,
         accountName: base.accountName,
         accountEmail: base.accountEmail,
-        onboarded: !!r,
+        // Counts as done only with contact information, or with staff approval to go without it.
+        onboarded: base.orderItemId ? hasContactInfo(r) || !!r?.info_waived_at : !!r,
+        approvedAt: !hasContactInfo(r) && r?.info_waived_at || null,
+        email: r?.email || null,
         contactType: r?.contact_type || null,
         contactValue: r?.contact_value || r?.email || null,
         discord: r?.discord || null,
         sellingLocations: Array.isArray(r?.selling_locations) ? r.selling_locations : [],
         sellingWhere: r?.selling_where || null,
         sellingNotes: r?.selling_notes || null,
+        displayName: r?.display_name || null,
         status: r?.status || "active",
         source: r?.source || "purchase",
         createdAt: r?.created_at || base.licencedAt,
@@ -141,10 +156,11 @@ Deno.serve(async (req: Request) => {
           accountName: prof ? (prof.username || prof.email) : null, accountEmail: prof?.email || null,
         }, r));
       }
-      // Manual / external resellers rows not attached to a paid resell licence.
+      // Resellers staff added by hand. A purchase row with no paid licence behind it (a test
+      // order, a refund, a deleted order) is not a reseller.
       // deno-lint-ignore no-explicit-any
       for (const r of (rows || []) as any[]) {
-        if (used.has(r.id)) continue;
+        if (used.has(r.id) || r.source !== "manual") continue;
         const prof = profById.get(r.user_id) as { username?: string; email?: string } | undefined;
         const prod = prodById.get(r.product_id) as { title?: string; slug?: string } | undefined;
         list.push(entry({
@@ -218,6 +234,88 @@ Deno.serve(async (req: Request) => {
         .single();
       if (error) return json({ ok: false, error: error.message }, 500);
       return json({ ok: true, reseller: data });
+    }
+
+    // One reseller is one account: their contact details, places and notes are saved on every
+    // resell licence they hold, and on the ones staff added by hand.
+    if (action === "save_holder") {
+      const userId = String(body.userId || "");
+      const contactType = body.contactType === "discord" ? "discord" : "email";
+      const email = String(body.email || "").trim().slice(0, 200) || null;
+      const discord = String(body.discord || "").trim().slice(0, 100) || null;
+      const contactValue = contactType === "email" ? email : discord;
+      const locations = cleanLocations(body.sellingLocations);
+      if (!userId) return json({ ok: false, error: "Missing account." }, 400);
+      if (!contactValue) return json({ ok: false, error: "A contact email or Discord is required." }, 400);
+      if (email && !EMAIL_RE.test(email)) return json({ ok: false, error: "Enter a valid contact email." }, 400);
+      if (!locations.length) return json({ ok: false, error: "Add at least one place they're selling, with a link." }, 400);
+
+      const items = await holderItems(admin, userId);
+      const { data: manual, error: manErr } = await admin.from("resellers").select("id").eq("user_id", userId).eq("source", "manual");
+      if (!items || manErr) return json({ ok: false, error: "Could not read this reseller's licences." }, 500);
+      if (!items.length && !manual?.length) return json({ ok: false, error: "This account holds no resell licence." }, 404);
+      const info = {
+        email, discord, contact_type: contactType, contact_value: contactValue,
+        selling_locations: locations, selling_where: locSummary(locations),
+        display_name: String(body.displayName || "").trim().slice(0, 200) || null,
+        selling_notes: String(body.sellingNotes || "").trim().slice(0, 2000) || null,
+      };
+      if (items.length) {
+        const { error } = await admin.from("resellers").upsert(
+          items.map((it) => ({ ...info, user_id: userId, order_id: it.order_id, order_item_id: it.id, product_id: it.product_id, source: "purchase" })),
+          { onConflict: "order_item_id" },
+        );
+        if (error) return json({ ok: false, error: error.message }, 500);
+      }
+      if (manual?.length) {
+        const { error } = await admin.from("resellers").update(info).in("id", manual.map((m: { id: string }) => m.id));
+        if (error) return json({ ok: false, error: error.message }, 500);
+      }
+      await stopInfoReminders(admin, [...new Set(items.map((it) => it.order_id))]);
+      return json({ ok: true });
+    }
+
+    // Written approval to go without contact information (Resell Licence Terms 2.2). It covers
+    // the resell licences this person holds now, and they are told in their account.
+    if (action === "approve") {
+      const userId = String(body.userId || "");
+      if (!userId) return json({ ok: false, error: "Missing account." }, 400);
+      const items = await holderItems(admin, userId);
+      if (!items) return json({ ok: false, error: "Could not read this reseller's licences." }, 500);
+      if (!items.length) return json({ ok: false, error: "This account holds no resell licence." }, 404);
+      const { data: rows, error: rowErr } = await admin.from("resellers").select("id, order_item_id, contact_value, email, info_waived_at, status").in("order_item_id", items.map((it) => it.id));
+      if (rowErr) return json({ ok: false, error: "Could not read this reseller's licences." }, 500);
+
+      if (body.approve === false) {
+        const ids = (rows || []).filter((r) => !hasContactInfo(r) && r.info_waived_at).map((r) => r.id);
+        if (ids.length) {
+          const { error } = await admin.from("resellers").update({ info_waived_at: null, info_waived_by: null }).in("id", ids);
+          if (error) return json({ ok: false, error: error.message }, 500);
+        }
+        return json({ ok: true, changed: ids.length });
+      }
+
+      const byItem = new Map((rows || []).map((r) => [r.order_item_id, r]));
+      const targets = items.filter((it) => licenceState(byItem.get(it.id)) === "needs_info");
+      if (targets.length) {
+        const stamp = { info_waived_at: new Date().toISOString(), info_waived_by: userData.user.id };
+        const known = targets.filter((it) => byItem.has(it.id)).map((it) => it.id);
+        const fresh = targets.filter((it) => !byItem.has(it.id));
+        if (known.length) {
+          const { error } = await admin.from("resellers").update(stamp).in("order_item_id", known);
+          if (error) return json({ ok: false, error: error.message }, 500);
+        }
+        if (fresh.length) {
+          const { error } = await admin.from("resellers").insert(fresh.map((it) => ({
+            user_id: userId, order_id: it.order_id, order_item_id: it.id, product_id: it.product_id, selling_where: "", source: "purchase", ...stamp,
+          })));
+          if (error) return json({ ok: false, error: error.message }, 500);
+        }
+        await stopInfoReminders(admin, [...new Set(targets.map((it) => it.order_id))]);
+        await notifyUser(admin, userId, targets.length > 1 ? "Your resell licences are valid" : "Your resell licence is valid",
+          "We've approved you to sell without giving us your contact information. This covers " + targets.map((it) => cleanTitle(it.title)).join(", ") + ".", SELLER_PROFILE_PATH);
+      }
+      return json({ ok: true, changed: targets.length });
     }
 
     if (action === "update") {

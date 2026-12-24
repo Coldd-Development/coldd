@@ -21,6 +21,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
+import { itemsMissingInfo } from "../_shared/resell_info.ts";
 import { formatAbn, gstSettings, receiptTax } from "../_shared/gst.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -59,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
     const query = admin
       .from("orders")
-      .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, payment_provider, gst_applies, gst_aud, total_aud, buyer_country, order_items(product_slug, title, qty, licence)");
+      .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, payment_provider, gst_applies, gst_aud, total_aud, buyer_country, is_test, order_items(id, product_slug, title, qty, licence)");
     const { data: order, error } = await (orderId ? query.eq("id", orderId) : query.eq("stripe_checkout_session_id", sessionId)).maybeSingle();
     if (error) return json({ ok: false, error: "Could not look up order." }, 500);
     if (!order) return json({ ok: false, error: "Order not found." }, 404);
@@ -93,11 +94,21 @@ Deno.serve(async (req: Request) => {
       has_file: !!a.storage_path,
     }));
 
+    // A resell licence is not valid until its holder gave us their contact information, so the
+    // page keeps asking until it is in. The holder of a gift is the recipient, not the buyer.
+    const resellIds = (order.order_items || []).filter((i: { licence: string }) => i.licence === "resell").map((i: { id: string }) => i.id);
+    let resellInfoNeeded = false;
+    if (resellIds.length && order.status === "paid" && !order.is_test) {
+      const holder = verdict.via !== "account" || !order.purchased_by_user_id || (await getUserId()) === order.user_id;
+      if (holder) resellInfoNeeded = ((await itemsMissingInfo(admin, resellIds))?.size ?? 0) > 0;
+    }
+
     const settings = await gstSettings(admin);
     return json({
       ok: true,
       status: order.status,
-      items: order.order_items || [],
+      items: (order.order_items || []).map(({ id: _id, ...item }: { id: string }) => item),
+      resell_info_needed: resellInfoNeeded,
       addons,
       guest: !order.user_id,
       // Tax invoice (Australian buyer: ABN + GST included) or GST-free export; null for Robux

@@ -20,6 +20,7 @@
 //         notes? }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { stopInfoReminders } from "../_shared/resell_info.ts";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -104,6 +105,11 @@ Deno.serve(async (req: Request) => {
     const verdict = await verifyOrderAccess(order, getUserId, token, { requirePaid: true });
     if (!verdict.ok) return json({ ok: false, code: verdict.code, error: verdict.error }, verdict.status);
 
+    // A gifted licence belongs to the person it was gifted to, so only they can give their own details.
+    if (verdict.via === "account" && order.purchased_by_user_id && (await getUserId()) !== order.user_id) {
+      return json({ ok: false, code: "GIFT_RECIPIENT_ONLY", error: "This order was a gift, so the person you gave it to provides this from their own account." }, 403);
+    }
+
     const resellItems = (order.order_items || []).filter((it: { licence: string }) => it.licence === "resell");
     if (!resellItems.length) return json({ ok: false, error: "No resell licences on this order." }, 400);
 
@@ -127,6 +133,7 @@ Deno.serve(async (req: Request) => {
 
     const { error: upsertErr } = await admin.from("resellers").upsert(rows, { onConflict: "order_item_id" });
     if (upsertErr) return json({ ok: false, error: "Could not save your info." }, 500);
+    await stopInfoReminders(admin, [order.id]);
 
     return json({ ok: true });
   } catch (err) {

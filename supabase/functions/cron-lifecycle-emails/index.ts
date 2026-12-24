@@ -37,6 +37,7 @@ import { dispatchReferralEmails } from "../_shared/referral_emails.ts";
 import { refreshAvatars } from "../_shared/avatars.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { secretMatches } from "../_shared/cron.ts";
+import { runResellInfoReminders } from "../_shared/resell_info.ts";
 import { ctaButtonHtml, emailConfigured, itemsTableHtml, productHeroHtml, renderAutomationEmail, unsubscribeHeaders } from "../_shared/email.ts";
 import { mintOneTimeCoupon, mintBundleDeal } from "../_shared/discount_codes.ts";
 
@@ -87,6 +88,7 @@ Deno.serve(async (req: Request) => {
       repeatBuyer: await runRepeatBuyer(admin, configs.get("repeat_buyer"), supabaseUrl),
       winback: await runWinback(admin, configs.get("winback"), supabaseUrl),
       newForYou: await runNewForYou(admin, configs.get("new_for_you"), supabaseUrl),
+      resellInfo: await runResellInfoReminders(admin).catch((error) => { console.error("[resell-info] reminders failed", String(error)); return { sent: 0, skipped: 0 }; }),
     };
 
     const delivery = await drainEmailQueue(admin);

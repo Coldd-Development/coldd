@@ -324,6 +324,172 @@
       else window.__syncRobuxCards(document);
     })();
 
+    window.__resellInfo = (function () {
+      var X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+      var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+      function css() {
+        if (document.getElementById('rs-info-css')) return;
+        var s = document.createElement('style');
+        s.id = 'rs-info-css';
+        s.textContent =
+          '.rs-rules{margin:0 0 20px;padding:14px 16px;border-radius:12px;border:1px solid rgba(246,196,84,.34);background:var(--warn-tint);display:grid;gap:10px;font-size:14px;line-height:1.5;color:var(--fg-1)}' +
+          '.rs-rules p{margin:0}.rs-rules b{color:var(--fg);font-weight:700}' +
+          '.rs-rules a,.rs-foot a{color:var(--accent);font-weight:600;text-decoration:none}.rs-rules a:hover,.rs-foot a:hover{text-decoration:underline}' +
+          '.rs-foot{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin:14px 0 0;font-size:12.5px;color:var(--fg-3)}' +
+          '.reseller-modal .pay-sub b{color:var(--fg)}' +
+          '.rs-done-acts{display:grid;gap:10px}.rs-done-acts .btn{width:100%;justify-content:center}' +
+          '#acSellerLicenses .dr-main{flex:1 1 0;min-width:0}#acSellerLicenses .dr-title{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;white-space:normal}';
+        document.head.appendChild(s);
+      }
+      function rules(where) {
+        css();
+        return '<div class="rs-rules"><p><b>Keep this up to date.</b> If you start selling on another platform, add it ' + where + '.</p>' +
+          '<p><b>Read the full <a href="/resell-license" target="_blank" rel="noopener">Resell Licence Terms</a>.</b> If you break them, your licence can be revoked with no refund.</p></div>';
+      }
+      function names(titles) {
+        var t = titles.map(function (x) { return '<b>' + esc(String(x).replace(/\s*\(Resell licen[cs]e\)\s*$/i, '')) + '</b>'; });
+        if (t.length > 4) t = t.slice(0, 3).concat(['<b>' + (t.length - 3) + ' other products</b>']);
+        return t.length > 1 ? t.slice(0, -1).join(', ') + ' or ' + t[t.length - 1] : t[0] || 'the product';
+      }
+      function places(wrap) {
+        function rows() { return Array.prototype.slice.call(wrap.querySelectorAll('.rs-loc-row')); }
+        function sync() { var r = rows(); r.forEach(function (x) { x.querySelector('.rs-loc-x').disabled = r.length <= 1; }); }
+        function add(platform, url) {
+          var row = document.createElement('div');
+          row.className = 'rs-loc-row';
+          row.innerHTML =
+            '<input type="text" class="rs-input rs-loc-platform" autocomplete="off" aria-label="Platform or Discord server" placeholder="Platform or Discord server" />' +
+            '<input type="url" class="rs-input rs-loc-url" autocomplete="off" aria-label="Store link or Discord invite" placeholder="Store link or Discord invite" />' +
+            '<button type="button" class="rs-loc-x" aria-label="Remove location">' + X + '</button>';
+          row.querySelector('.rs-loc-platform').value = platform || '';
+          row.querySelector('.rs-loc-url').value = url || '';
+          row.querySelector('.rs-loc-x').addEventListener('click', function () { if (rows().length <= 1) return; row.remove(); sync(); });
+          wrap.appendChild(row);
+          sync();
+        }
+        function read() {
+          var out = { list: [], bad: false };
+          rows().forEach(function (r) {
+            var p = r.querySelector('.rs-loc-platform').value.trim(), u = r.querySelector('.rs-loc-url').value.trim();
+            if (!p && !u) return;
+            if (!p || !u) out.bad = true; else out.list.push({ platform: p, url: u });
+          });
+          return out;
+        }
+        function fill(list) {
+          list = (list || []).filter(function (l) { return l && (l.platform || l.url); });
+          wrap.innerHTML = '';
+          if (list.length) list.forEach(function (l) { add(l.platform, l.url); });
+          else { add(); add(); add(); }
+        }
+        return { add: add, read: read, fill: fill, rows: rows };
+      }
+      function check(f) {
+        var email = f.email.value.trim(), p = f.places.read();
+        if (!EMAIL.test(email)) { f.email.focus(); return { error: 'Enter your email.' }; }
+        if (p.bad) return { error: 'Every selling location needs both a platform and a link.' };
+        if (!p.list.length) return { error: 'Add at least one place you sell, with a link.' };
+        return { payload: { email: email, discord: f.discord.value.trim() || null, contactType: 'email', contactValue: email, sellingLocations: p.list, notes: f.notes.value.trim() || null } };
+      }
+      function prefill(f, account, profile) {
+        var a = account || {}, p = profile;
+        if (!f.email.value) f.email.value = (p && p.email) || a.email || '';
+        if (!f.discord.value) f.discord.value = (p && p.discord) || a.discord || '';
+        if (p && !f.notes.value) f.notes.value = p.notes || '';
+        var r = f.places.read();
+        if (p && !r.list.length && !r.bad && (p.sellingLocations || []).length) f.places.fill(p.sellingLocations);
+      }
+      function done(many) {
+        css();
+        var ov = document.createElement('div');
+        ov.className = 'pay-overlay';
+        ov.id = 'rsDone';
+        ov.innerHTML = '<div class="pay-modal glass reseller-modal" role="dialog" aria-modal="true" aria-labelledby="rsDoneTitle">' +
+          '<h3 class="pay-title" id="rsDoneTitle" style="margin-bottom:18px;">' + (many ? 'Your resell licences are valid' : 'Your resell licence is valid') + '</h3>' +
+          rules('to your <a href="/dashboard?panel=account&amp;tab=seller">seller profile</a>') +
+          '<div class="rs-done-links">' +
+            '<a class="rs-done-link" href="https://discord.gg/coldd" target="_blank" rel="noopener"><span>Support &amp; licence questions</span><span class="rs-done-sub">Ask in our Discord</span></a>' +
+            '<a class="rs-done-link" href="mailto:support@coldd.dev"><span>Email us</span><span class="rs-done-sub">support@coldd.dev</span></a>' +
+          '</div>' +
+          '<div class="rs-done-acts"><a class="btn btn-primary" href="/resell-license" target="_blank" rel="noopener">Read the Resell Licence Terms</a>' +
+          '<button class="btn btn-ghost" type="button" id="rsDoneClose">Done</button></div></div>';
+        document.body.appendChild(ov);
+        ov.querySelector('#rsDoneClose').addEventListener('click', function () { ov.remove(); });
+      }
+      function open(o) {
+        css();
+        var many = o.titles.length > 1, visible = false;
+        var ov = document.createElement('div');
+        ov.className = 'pay-overlay';
+        ov.id = 'rsRequired';
+        ov.hidden = true;
+        ov.innerHTML = '<div class="pay-modal glass reseller-modal" role="dialog" aria-modal="true" aria-labelledby="rsReqTitle">' +
+          '<h3 class="pay-title" id="rsReqTitle">' + (many ? 'Your resell licences aren’t valid yet' : 'Your resell licence isn’t valid yet') + '</h3>' +
+          '<p class="pay-sub">' + (many ? 'They are' : 'It is') + ' not valid until you give us your contact information. Until then you may not sell ' + names(o.titles) + '.</p>' +
+          rules('to your seller profile in your dashboard') +
+          '<form id="rsReqForm">' +
+            '<div class="rs-field"><label for="rsReqEmail">Email <span class="rs-req-tag">Required</span></label>' +
+              '<input maxlength="200" id="rsReqEmail" type="email" class="rs-input" required autocomplete="email" placeholder="you@example.com" /></div>' +
+            '<div class="rs-field"><label for="rsReqDiscord">Discord username <span class="rs-opt">(optional)</span></label>' +
+              '<input maxlength="100" id="rsReqDiscord" type="text" class="rs-input" autocomplete="off" placeholder="Your Discord username" /></div>' +
+            '<div class="rs-field"><label>Where will you be selling? <span class="rs-req-tag">Required</span></label><div id="rsReqPlaces"></div>' +
+              '<button type="button" class="btn btn-tinted rs-add-loc" id="rsReqAdd">+ Add another location</button></div>' +
+            '<div class="rs-field"><label for="rsReqNotes">Anything else we should know? <span class="rs-opt">(optional)</span></label>' +
+              '<textarea maxlength="2000" id="rsReqNotes" placeholder="Your store name, other names you or your store go by or anything else you think we should know"></textarea></div>' +
+            '<p class="rs-msg" id="rsReqMsg" role="alert"></p>' +
+            '<button class="btn btn-primary rs-submit" type="submit" id="rsReqSubmit">' + (many ? 'Activate my licences' : 'Activate my licence') + '</button>' +
+            '<div class="rs-foot"><a href="/contact" target="_blank" rel="noopener">Can’t give us this?</a>' + (o.onSettings ? '<a href="/dashboard?panel=account" id="rsReqSettings">Account settings</a>' : '') + '</div>' +
+          '</form></div>';
+        document.body.appendChild(ov);
+        var $ = function (id) { return ov.querySelector('#' + id); };
+        var f = { email: $('rsReqEmail'), discord: $('rsReqDiscord'), notes: $('rsReqNotes'), places: places($('rsReqPlaces')) };
+        var btn = $('rsReqSubmit'), msg = $('rsReqMsg'), label = btn.textContent;
+        f.places.fill();
+        $('rsReqAdd').addEventListener('click', function () { f.places.add(); });
+        function onKey(e) {
+          if (!visible) return;
+          if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); e.stopImmediatePropagation(); return; }
+          if (e.key !== 'Tab') return;
+          var els = Array.prototype.filter.call(ov.querySelectorAll('a[href],button,input,textarea'), function (x) { return !x.disabled && x.offsetParent !== null; });
+          var first = els[0], last = els[els.length - 1], at = document.activeElement;
+          if (!ov.contains(at) || (e.shiftKey ? at === first : at === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+        }
+        function onLeave(e) { if (visible && o.guard) { e.preventDefault(); e.returnValue = ''; } }
+        document.addEventListener('keydown', onKey, true);
+        window.addEventListener('beforeunload', onLeave);
+        function show(on) {
+          if (on === visible) return;
+          visible = on;
+          ov.hidden = !on;
+          document.body.style.overflow = on ? 'hidden' : '';
+          if (on) setTimeout(function () { if (visible) (f.email.value ? ov.querySelector('.rs-loc-platform') : f.email).focus({ preventScroll: true }); }, 60);
+        }
+        function close() {
+          show(false);
+          document.removeEventListener('keydown', onKey, true);
+          window.removeEventListener('beforeunload', onLeave);
+          ov.remove();
+        }
+        if (o.onSettings) $('rsReqSettings').addEventListener('click', function (e) { e.preventDefault(); o.onSettings(); });
+        $('rsReqForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var c = check(f);
+          msg.textContent = c.error || '';
+          if (c.error || btn.disabled) return;
+          btn.disabled = true;
+          btn.textContent = 'Saving…';
+          o.send(c.payload).then(function () { close(); done(many); if (o.onDone) o.onDone(); }, function (err) {
+            btn.disabled = false;
+            btn.textContent = label;
+            msg.textContent = (err && err.message) || 'Could not save, please try again.';
+          });
+        });
+        return { show: show, close: close, prefill: function (a, p) { prefill(f, a, p); } };
+      }
+      return { open: open, places: places, check: check, prefill: prefill, rules: rules };
+    })();
+
     window.__coldToast = (function () {
       var box = null;
       var TICK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
@@ -4711,6 +4877,7 @@
         if (name === 'wishlist' && typeof renderWishlist === 'function') renderWishlist();
         if (name === 'account' && typeof loadSecurity === 'function') loadSecurity();
         if (name === 'account' && typeof window.__initSellerProfile === 'function') window.__initSellerProfile();
+        if (window.__resellRequired) window.__resellRequired(name);
         if (name === 'referrals' && typeof refreshReferrals === 'function') refreshReferrals();
       }
       dash.addEventListener('click', function (e) {
@@ -6034,39 +6201,35 @@
         if (!tab || !form) return;
         var emailInput = document.getElementById('acSellerEmail');
         var discordInput = document.getElementById('acSellerDiscord');
-        var locWrap = document.getElementById('acSellerLocations');
         var notesEl = document.getElementById('acSellerNotes');
         var msgEl = document.getElementById('acSellerMsg');
         var saveBtn = document.getElementById('acSellerSave');
-        var loaded = false;
+        var rulesBox = document.getElementById('acSellerRules');
+        var RI = window.__resellInfo;
+        var fields = { email: emailInput, discord: discordInput, notes: notesEl, places: RI.places(document.getElementById('acSellerLocations')) };
+        var loaded = false, holds = false, required = null, linked = new URLSearchParams(location.search).get('tab') === 'seller';
 
-        window.__revealSellerTab = function () { tab.hidden = false; };
+        function curPanel() { var p = document.querySelector('.dash-panel:not([hidden])'); return p ? p.id.replace(/^panel-/, '') : ''; }
+        window.__resellRequired = function (name) { if (required) required.show(name !== 'account'); };
+        window.__revealSellerTab = function () {
+          if (holds) return;
+          holds = true;
+          tab.hidden = false;
+          if (rulesBox) rulesBox.innerHTML = RI.rules('here');
+          fields.places.fill();
+          if (linked) tab.click();
+          initSellerProfile();
+        };
 
         function setMsg(t, ok) { if (!msgEl) return; msgEl.textContent = t || ''; msgEl.classList.toggle('ok', !!ok); }
-        function prefillContact(linked) {
-          if (emailInput && !emailInput.value && linked.email) emailInput.value = linked.email;
-          if (discordInput && !discordInput.value && linked.discord) discordInput.value = linked.discord;
-        }
-
-        function locRows() { return Array.prototype.slice.call(locWrap.querySelectorAll('.rs-loc-row')); }
-        function syncRemove() { var rows = locRows(); rows.forEach(function (r) { var x = r.querySelector('.rs-loc-x'); if (x) x.disabled = rows.length <= 1; }); }
-        function addLocRow(platform, url) {
-          var row = document.createElement('div');
-          row.className = 'rs-loc-row';
-          row.innerHTML =
-            '<input type="text" class="rs-input rs-loc-platform" autocomplete="off" placeholder="Platform or Discord server" />' +
-            '<input type="url" class="rs-input rs-loc-url" autocomplete="off" placeholder="Store link or Discord invite" />' +
-            '<button type="button" class="rs-loc-x" aria-label="Remove location"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
-          if (platform) row.querySelector('.rs-loc-platform').value = platform;
-          if (url) row.querySelector('.rs-loc-url').value = url;
-          row.querySelector('.rs-loc-x').addEventListener('click', function () {
-            if (locRows().length <= 1) return; row.remove(); syncRemove();
-          });
-          locWrap.appendChild(row); syncRemove();
-        }
         var addLocBtn = document.getElementById('acSellerAddLoc');
-        if (addLocBtn) addLocBtn.addEventListener('click', function () { addLocRow(); });
+        if (addLocBtn) addLocBtn.addEventListener('click', function () { fields.places.add(); });
 
+        function stateBadge(state) {
+          if (state === 'needs_info') return '<span class="dt-badge warn">Not valid yet</span>';
+          if (state === 'inactive') return '<span class="dt-badge mute">Inactive</span>';
+          return state ? '<span class="dt-badge ok">Valid</span>' : '';
+        }
         function renderLicenses(list) {
           if (!licBox) return;
           if (!list || !list.length) { licBox.innerHTML = '<p class="dash-empty-note">No resell licences found.</p>'; return; }
@@ -6076,62 +6239,60 @@
             var since = l.createdAt ? (typeof fmtDate === 'function' ? fmtDate(l.createdAt) : new Date(l.createdAt).toLocaleDateString()) : '';
             return '<div class="dash-row">' +
               '<span class="dr-thumb" style="background-image:url(\'' + img + '\')"></span>' +
-              '<div class="dr-main"><div class="dr-title">' + esc(l.title) + '</div>' +
+              '<div class="dr-main"><div class="dr-title">' + esc(l.title) + stateBadge(l.state) + '</div>' +
               '<div class="dr-sub">Resell licence' + (since ? ' · Since ' + since : '') + '</div></div>' +
               '<div class="dr-actions"><a class="btn btn-ghost dr-btn" href="/product/' + encodeURIComponent(l.slug) + '">' + (window.msym ? window.msym('visibility') : '') + 'View</a></div></div>';
           }).join('');
         }
 
+        function askFor(d) {
+          var waiting = (d.licenses || []).filter(function (l) { return l.state === 'needs_info'; });
+          if (!waiting.length) { if (required) required.close(); required = null; return; }
+          if (required) return;
+          required = RI.open({
+            titles: waiting.map(function (l) { return l.title; }),
+            onSettings: function () { showPanel('account'); tab.click(); },
+            send: function (payload) { return window.coldAuth.invokeFn('reseller-profile', Object.assign({ action: 'update', onlyMissing: true }, payload)); },
+            onDone: function () { required = null; loaded = false; initSellerProfile(); }
+          });
+          required.prefill(d.account, d.profile);
+          required.show(curPanel() !== 'account');
+        }
+
         function initSellerProfile() {
-          if (!window.coldSupabase) return;
+          if (!holds || !window.coldSupabase) return;
           window.coldSupabase.functions.invoke('reseller-profile', { body: { action: 'get' } }).then(function (res) {
             var d = res && res.data;
-            if (!d || !d.ok) { tab.hidden = true; return; }
-            tab.hidden = false;
+            if (!d || !d.ok) {
+              if (res && res.error && res.error.context && res.error.context.status === 403) tab.hidden = true;
+              return;
+            }
             renderLicenses(d.licenses);
+            askFor(d);
             if (loaded) return;
             loaded = true;
-            var p = d.profile;
-            if (p) {
-              emailInput.value = p.email || (p.contactType !== 'discord' ? p.contactValue : '') || '';
-              discordInput.value = p.discord || (p.contactType === 'discord' ? p.contactValue : '') || '';
-              prefillContact((d.account) || {});
-              notesEl.value = p.notes || '';
-              locWrap.innerHTML = '';
-              var locs = (p.sellingLocations || []).filter(function (l) { return l && (l.platform || l.url); });
-              if (locs.length) locs.forEach(function (l) { addLocRow(l.platform, l.url); });
-              else { addLocRow(); addLocRow(); addLocRow(); }
-            } else {
-              prefillContact((d.account) || {});
-              addLocRow(); addLocRow(); addLocRow();
+            RI.prefill(fields, d.account, d.profile);
+            if (linked && (d.licenses || []).some(function (l) { return l.state === 'needs_info'; })) {
+              linked = false;
+              var card = form.closest('.dash-card');
+              card.style.scrollMarginTop = '110px';
+              card.scrollIntoView({ block: 'start' });
             }
-          }).catch(function () { tab.hidden = true; });
+          }).catch(function () {});
         }
         window.__initSellerProfile = initSellerProfile;
 
         form.addEventListener('submit', function (e) {
           e.preventDefault();
-          var emailVal = emailInput.value.trim(), discordVal = discordInput.value.trim();
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) { setMsg('Enter your email.'); emailInput.focus(); return; }
-          var locations = [], bad = false;
-          locRows().forEach(function (r) {
-            var pl = r.querySelector('.rs-loc-platform').value.trim();
-            var u = r.querySelector('.rs-loc-url').value.trim();
-            if (!pl && !u) return;
-            if (!pl || !u) bad = true; else locations.push({ platform: pl, url: u });
-          });
-          if (bad) { setMsg('Every selling location needs both a platform and a link.'); return; }
-          if (!locations.length) { setMsg('Add at least one place you sell, with a link.'); return; }
-          saveBtn.disabled = true; setMsg('');
-          window.coldSupabase.functions.invoke('reseller-profile', { body: {
-            action: 'update', email: emailVal, discord: discordVal || null, contactType: 'email', contactValue: emailVal,
-            sellingLocations: locations, notes: notesEl.value.trim() || null
-          } }).then(function (res) {
+          var c = RI.check(fields);
+          setMsg(c.error || '');
+          if (c.error) return;
+          saveBtn.disabled = true;
+          window.coldAuth.invokeFn('reseller-profile', Object.assign({ action: 'update' }, c.payload)).then(function () {
             saveBtn.disabled = false;
-            var d = res && res.data;
-            if (!d || !d.ok) { setMsg((d && d.error) || 'Could not save.'); return; }
             setMsg('Saved.', true);
-          }).catch(function () { saveBtn.disabled = false; setMsg('Could not save.'); });
+            initSellerProfile();
+          }, function (err) { saveBtn.disabled = false; setMsg((err && err.message) || 'Could not save.'); });
         });
       })();
 
@@ -8541,7 +8702,7 @@
               renderAddons(data.addons || []);
               renderTax(data.tax);
               if (data.guest) showGuestClaimNote();
-              maybeShowResellerPopup(data.items || []);
+              maybeShowResellerPopup(data);
               maybeShowHowHeard();
               var orderAllResell = (data.items || []).length > 0 &&
                 (data.items || []).every(function (it) { return it.licence === 'resell'; });
@@ -8758,133 +8919,24 @@
         }).catch(function () {});
       }
 
-      var resellerOverlay = document.getElementById('resellerOverlay');
-      var resellerForm = document.getElementById('resellerForm');
-      function resellerShownKey() { return 'coldd_reseller_popup_' + (sessionId || robuxOrderIdParam); }
-      var resellerLocked = false;
-      function maybeShowResellerPopup(items) {
-        if (!resellerOverlay || !resellerForm) return;
-        var hasResell = items.some(function (it) { return it.licence === 'resell'; });
-        if (!hasResell) return;
-        try { if (localStorage.getItem(resellerShownKey())) return; } catch (e) {}
-        resellerOverlay.hidden = false;
-        resellerLocked = true;
-        document.body.style.overflow = 'hidden';
-        var first = document.getElementById('resellerEmail');
-        if (first) setTimeout(function () { first.focus(); }, 60);
-      }
-      document.addEventListener('keydown', function (e) {
-        if (resellerLocked && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopImmediatePropagation(); }
-      }, true);
-      window.addEventListener('beforeunload', function (e) {
-        if (!resellerLocked) return;
-        e.preventDefault();
-        e.returnValue = '';
-      });
-
-      if (resellerOverlay && resellerForm) {
-        var rsEmail = document.getElementById('resellerEmail');
-        var rsDiscord = document.getElementById('resellerDiscord');
-        var rsLocWrap = document.getElementById('resellerLocations');
-
-        if (window.coldSupabase && window.coldSupabase.auth) {
-          window.coldSupabase.auth.getUser().then(function (ur) {
-            var u = ur && ur.data && ur.data.user; if (!u) return;
-            var raw = String(u.email || '');
-            if (rsEmail && !rsEmail.value && raw && !/@.*\.coldd\.internal$/i.test(raw)) rsEmail.value = raw;
-            var di = (u.identities || []).filter(function (i) { return i.provider === 'discord'; })[0];
-            var dd = (di && di.identity_data) || {}; var cc = dd.custom_claims || {};
-            var discord = cc.global_name || dd.full_name || dd.name || dd.user_name || '';
-            if (rsDiscord && !rsDiscord.value && discord) rsDiscord.value = discord;
-          }).catch(function () {});
-        }
-
-        function resellerLocRows() { return rsLocWrap ? Array.prototype.slice.call(rsLocWrap.querySelectorAll('.rs-loc-row')) : []; }
-        function syncLocRemoveButtons() {
-          var rows = resellerLocRows();
-          rows.forEach(function (r) {
-            var x = r.querySelector('.rs-loc-x');
-            if (x) x.disabled = rows.length <= 1;
-          });
-        }
-        function addResellerLocRow() {
-          if (!rsLocWrap) return;
-          var row = document.createElement('div');
-          row.className = 'rs-loc-row';
-          row.innerHTML =
-            '<input type="text" class="rs-input rs-loc-platform" autocomplete="off" placeholder="Platform or Discord server" />' +
-            '<input type="url" class="rs-input rs-loc-url" autocomplete="off" placeholder="Store link or Discord invite" />' +
-            '<button type="button" class="rs-loc-x" aria-label="Remove location"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
-          row.querySelector('.rs-loc-x').addEventListener('click', function () {
-            if (resellerLocRows().length <= 1) return;
-            row.remove(); syncLocRemoveButtons();
-          });
-          rsLocWrap.appendChild(row);
-          syncLocRemoveButtons();
-        }
-        var rsAddLoc = document.getElementById('resellerAddLoc');
-        if (rsAddLoc) rsAddLoc.addEventListener('click', addResellerLocRow);
-        addResellerLocRow(); addResellerLocRow(); addResellerLocRow();
-
-        resellerForm.addEventListener('submit', function (e) {
-          e.preventDefault();
-          var submitBtn = document.getElementById('resellerSubmit');
-          var msgEl = document.getElementById('resellerMsg');
-          var setMsg = function (t) { if (msgEl) msgEl.textContent = t || ''; };
-
-          var emailVal = rsEmail ? rsEmail.value.trim() : '', discordVal = rsDiscord ? rsDiscord.value.trim() : '';
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) { setMsg('Enter your email.'); if (rsEmail) rsEmail.focus(); return; }
-
-          var locations = [];
-          var bad = false;
-          resellerLocRows().forEach(function (r) {
-            var platform = r.querySelector('.rs-loc-platform').value.trim();
-            var url = r.querySelector('.rs-loc-url').value.trim();
-            if (!platform && !url) return;
-            if (!platform || !url) bad = true;
-            else locations.push({ platform: platform, url: url });
-          });
-          if (bad) { setMsg('Every selling location needs both a platform and a link.'); return; }
-          if (!locations.length) { setMsg('Add at least one place you’ll be selling, with a link.'); return; }
-
-          var payload = {
-            email: emailVal,
-            discord: discordVal || null,
-            contactType: 'email',
-            contactValue: emailVal,
-            sellingLocations: locations,
-            notes: document.getElementById('resellerNotes').value.trim() || null
-          };
-          if (sessionId) payload.sessionId = sessionId; else payload.orderId = robuxOrderIdParam;
-          payload.token = claimToken;
-          submitBtn.disabled = true; submitBtn.textContent = 'Submitting…';
-          setMsg('');
-          window.coldSupabase.functions.invoke('submit-reseller-info', { body: payload })
-            .then(function (res) {
-              var data = res && res.data;
-              if (!data || !data.ok) {
-                submitBtn.disabled = false; submitBtn.textContent = 'Submit';
-                setMsg((data && data.error) || 'Could not save, please try again.');
-                return;
-              }
-              try { localStorage.setItem(resellerShownKey(), '1'); } catch (e2) {}
-              resellerLocked = false;
-              document.body.style.overflow = '';
-              resellerOverlay.hidden = true;
-              var done = document.getElementById('resellerDoneOverlay');
-              if (done) done.hidden = false;
-            })
-            .catch(function () {
-              submitBtn.disabled = false; submitBtn.textContent = 'Submit';
-              setMsg('Could not save, please try again.');
-            });
+      var resellerAsked = false;
+      function maybeShowResellerPopup(data) {
+        if (!data.resell_info_needed || resellerAsked) return;
+        resellerAsked = true;
+        var pop = window.__resellInfo.open({
+          titles: (data.items || []).filter(function (it) { return it.licence === 'resell'; }).map(function (it) { return it.title; }),
+          guard: true,
+          send: function (payload) {
+            if (sessionId) payload.sessionId = sessionId; else payload.orderId = robuxOrderIdParam;
+            payload.token = claimToken;
+            return window.coldAuth.invokeFn('submit-reseller-info', payload);
+          }
         });
-
-        var resellerDoneClose = document.getElementById('resellerDoneClose');
-        if (resellerDoneClose) resellerDoneClose.addEventListener('click', function () {
-          var done = document.getElementById('resellerDoneOverlay');
-          if (done) done.hidden = true;
-        });
+        pop.show(true);
+        if (!data.guest) window.coldSupabase.functions.invoke('reseller-profile', { body: { action: 'get' } }).then(function (res) {
+          var d = res && res.data;
+          if (d && d.ok) pop.prefill(d.account, d.profile);
+        }).catch(function () {});
       }
 
       var INITIAL_POLL_TRIES = 30;

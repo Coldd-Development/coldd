@@ -10540,30 +10540,62 @@
      RESELLERS PANEL
      ================================================================ */
   var RESELLERS = [];
+  // One entry per account, holding every resell licence it has. Rows with no account stand alone.
+  function groupResellers(list) {
+    var by = {}, out = [];
+    list.forEach(function (l) {
+      var k = l.userId ? 'u-' + l.userId : 'r-' + (l.id || l.orderItemId);
+      if (!by[k]) { by[k] = { key: k, userId: l.userId, accountName: l.accountName, accountEmail: l.accountEmail, licences: [] }; out.push(by[k]); }
+      by[k].licences.push(l);
+    });
+    out.forEach(function (g) {
+      g.licences.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      var info = g.licences.filter(function (l) { return l.contactValue; })[0] || g.licences[0], seen = {};
+      g.contactType = info.contactType; g.contactValue = info.contactValue; g.email = info.email; g.discord = info.discord;
+      g.displayName = info.displayName; g.sellingNotes = info.sellingNotes; g.sellingWhere = info.sellingWhere;
+      g.sellingLocations = [];
+      g.licences.forEach(function (l) {
+        l.sellingLocations.forEach(function (p) {
+          var k = String(p.platform + '|' + p.url).toLowerCase();
+          if (!seen[k]) { seen[k] = true; g.sellingLocations.push(p); }
+        });
+      });
+      g.waiting = g.licences.filter(function (l) { return !l.onboarded; }).length;
+      g.onboarded = !g.waiting;
+      g.approved = g.licences.some(function (l) { return l.approvedAt; });
+      g.active = g.licences.some(function (l) { return l.status === 'active'; });
+      g.date = g.licences[0].date;
+      g.bought = g.licences.some(function (l) { return l.orderItemId; });
+      g.holder = !!g.userId && (g.licences.length > 1 || g.bought);
+    });
+    return out;
+  }
   function refreshResellers() {
     return invokeAdminFn('admin-resellers', { action: 'list' }).then(function (d) {
-      RESELLERS = (d.resellers || []).map(function (r) {
+      RESELLERS = groupResellers((d.resellers || []).map(function (r) {
         return {
-          id: r.id || null,                         // resellers row id (null = not onboarded)
-          key: r.id || ('oi:' + (r.orderItemId || '')),
+          id: r.id || null,
           orderItemId: r.orderItemId || null,
           userId: r.userId || null,
           onboarded: !!r.onboarded,
+          approvedAt: r.approvedAt || null,
           contactType: r.contactType || 'email',
           contactValue: r.contactValue || '',
+          email: r.email || '',
           discord: r.discord || '',
           sellingLocations: Array.isArray(r.sellingLocations) ? r.sellingLocations : [],
           accountName: r.accountName || null,
           accountEmail: r.accountEmail || null,
-          productTitle: r.productTitle || null,
+          displayName: r.displayName || null,
+          productTitle: String(r.productTitle || '').replace(/\s*\(Resell licen[cs]e\)\s*$/i, '') || null,
           productId: r.productId || null,
           sellingWhere: r.sellingWhere || null,
           sellingNotes: r.sellingNotes || null,
           status: r.status || 'active',
           source: r.source || 'purchase',
-          createdAt: r.createdAt || r.licencedAt
+          date: r.licencedAt || r.createdAt
         };
-      });
+      }));
       if (curPanel === 'resellers') renderResellers();
     }).catch(function (err) { console.error('[admin] failed to load resellers:', err.message); });
   }
@@ -10577,23 +10609,23 @@
     var rk = $('admReslKpis');
     if (rk) {
       var need = RESELLERS.filter(function (r) { return !r.onboarded; }).length;
-      var selling = RESELLERS.filter(function (r) { return r.onboarded && r.status === 'active'; }).length;
-      var places = RESELLERS.reduce(function (s, r) { return s + (r.sellingLocations || []).length; }, 0);
-      var recent = RESELLERS.filter(function (r) { return Date.now() - Date.parse(r.createdAt || '') < 30 * DAY_MS; }).length;
+      var selling = RESELLERS.filter(function (r) { return r.onboarded && r.active; }).length;
+      var held = RESELLERS.reduce(function (s, r) { return s + r.licences.length; }, 0);
+      var places = RESELLERS.reduce(function (s, r) { return s + r.sellingLocations.length; }, 0);
       rk.innerHTML = [
-        kpiCell({ label: 'Resell licences', value: num(RESELLERS.length), delta: '', sub: recent ? num(recent) + ' in the last 30 days' : 'None in the last 30 days' }),
+        kpiCell({ label: 'Resellers', value: num(RESELLERS.length), delta: '', sub: num(selling) + ' active' }),
+        kpiCell({ label: 'Resell licences', value: num(held), delta: '', sub: '' }),
         kpiCell({ label: 'Need seller info', value: num(need), delta: '', sub: need ? 'Listed first below' : 'All filled in' }),
-        kpiCell({ label: 'Selling', value: num(selling), delta: '', sub: 'Active sellers with their info in' }),
-        kpiCell({ label: 'Places they sell', value: num(places), delta: '', sub: 'Links sellers gave us' })
+        kpiCell({ label: 'Places they sell', value: num(places), delta: '', sub: '' })
       ].join('');
     }
     var q = (($('admResellerSearch') || {}).value || '').trim().toLowerCase();
     var rows = RESELLERS.filter(function (r) {
       if (!q) return true;
-      return [r.contactValue, r.accountEmail, r.accountName, r.productTitle].some(function (v) { return v && v.toLowerCase().indexOf(q) >= 0; });
+      return [r.contactValue, r.discord, r.accountEmail, r.accountName, r.displayName].concat(r.licences.map(function (l) { return l.productTitle; })).some(function (v) { return v && v.toLowerCase().indexOf(q) >= 0; });
     }).sort(function (a, b) {
       if (a.onboarded !== b.onboarded) return a.onboarded ? 1 : -1;   // needs-info first
-      return String(b.createdAt).localeCompare(String(a.createdAt));
+      return String(b.date).localeCompare(String(a.date));
     });
 
     var needInfo = RESELLERS.filter(function (r) { return !r.onboarded; }).length;
@@ -10603,15 +10635,16 @@
       : '';
 
     body.innerHTML = rows.map(function (r) {
-      var name = r.accountName || r.contactValue || 'Unknown seller';
+      var name = r.displayName || r.accountName || r.contactValue || 'Unknown seller';
       var statusHtml = !r.onboarded
-        ? '<span class="dt-badge warn">Needs info</span>'
-        : (r.status === 'active' ? '<span class="dt-badge ok">Active</span>' : '<span class="dt-badge mute">Inactive</span>');
+        ? '<span class="dt-badge warn">Not valid, needs info</span>'
+        : !r.active ? '<span class="dt-badge mute">Inactive</span>'
+        : r.approved && !r.contactValue ? '<span class="dt-badge info">Approved without info</span>'
+        : '<span class="dt-badge ok">Active</span>';
 
-      var meta = [r.source === 'manual' ? 'Manual add' : 'Purchase', fmtDate(new Date(r.createdAt))];
-      if (r.onboarded && r.contactValue) meta.push((r.contactType === 'discord' ? 'Discord: ' : '') + r.contactValue);
-      if (r.onboarded && r.discord && r.contactType !== 'discord') meta.push('Discord: ' + r.discord);
-      else if (!r.onboarded) meta.push('awaiting seller info');
+      var meta = [plural(r.licences.length, 'licence'), 'Latest ' + fmtDate(new Date(r.date))];
+      if (r.contactValue) meta.push((r.contactType === 'discord' ? 'Discord: ' : '') + r.contactValue);
+      if (r.discord && r.contactType !== 'discord') meta.push('Discord: ' + r.discord);
 
       var locsHtml = '';
       if (r.sellingLocations.length) {
@@ -10627,7 +10660,7 @@
         '<span class="adm-reseller-av' + (r.onboarded ? '' : ' needs-info') + '">' + esc(resellerInitials(r)) + '</span>' +
         '<div class="dr-main">' +
           '<div class="dr-title">' + esc(name) + ' ' + statusHtml + '</div>' +
-          '<div class="dr-prod">' + esc(r.productTitle || 'No product set') + '</div>' +
+          '<div class="dr-prod">' + esc(r.licences.map(function (l) { return l.productTitle || 'No product set'; }).join(', ')) + '</div>' +
           '<div class="dr-sub">' + esc(meta.join(' · ')) + '</div>' +
           locsHtml +
         '</div>' +
@@ -10686,24 +10719,79 @@
   }
 
   var admResellerCtx = {};
+  function resellerDo(btn, body, audit) {
+    btn.disabled = true;
+    return invokeAdminFn('admin-resellers', body, 'Could not save.').then(function () {
+      logAudit(audit);
+      return refreshResellers();
+    }).catch(function (err) { btn.disabled = false; $('admResellerMsg').textContent = err.message || 'Something went wrong.'; throw err; });
+  }
+  // Written approval to sell without contact information (Resell Licence Terms 2.2). It covers
+  // every resell licence the person holds now, and they are told in their account.
+  function paintResellerApprove(r) {
+    var btn = $('admResellerApprove'), save = $('admResellerSaveBtn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button'; btn.id = 'admResellerApprove'; btn.className = 'btn btn-ghost'; btn.style.marginLeft = '10px';
+      save.parentNode.insertBefore(btn, save.nextSibling);
+    }
+    var undo = !!(r && r.approved && !r.waiting);
+    btn.hidden = !(r && r.userId && r.bought && (undo || r.waiting));
+    btn.disabled = false;
+    btn.textContent = undo ? 'Withdraw approval' : 'Approve without info';
+    btn.onclick = async function () {
+      var who = r.accountName || 'this reseller';
+      if (!(await dialogConfirm(undo ? 'Their licences stop being valid until ' + who + ' gives their contact information.' : 'All their resell licences become valid without contact information. ' + who + ' is told in their account.', { title: undo ? 'Withdraw approval' : 'Approve without info', acceptLabel: undo ? 'Withdraw' : 'Approve' }))) return;
+      resellerDo(btn, { action: 'approve', userId: r.userId, approve: !undo }, (undo ? 'Withdrew approval for ' : 'Approved ') + who + ' to resell without contact info')
+        .then(function () { showPanel('resellers'); }, function () {});
+    };
+  }
+  // The licences this person holds. Suspending is per licence: a breach normally ends only the one it is about.
+  function paintResellerLicences(r) {
+    var box = $('admResellerLicences'), grid = document.querySelector('#admResellerForm .adm-edit-grid');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'admResellerLicences'; box.className = 'adm-field adm-field-wide';
+      grid.insertBefore(box, grid.firstChild);
+    }
+    var on = !!(r && r.holder);
+    box.hidden = !on;
+    ['admResellerProductDD', 'admResellerStatusDD'].forEach(function (id) { $(id).closest('.adm-field').hidden = on; });
+    if (!on) { box.innerHTML = ''; return; }
+    box.innerHTML = '<span>Resell licences</span><div class="dash-rows">' + r.licences.map(function (l, i) {
+      var st = l.status !== 'active' ? '<span class="dt-badge mute">Inactive</span>' : !l.onboarded ? '<span class="dt-badge warn">Not valid, needs info</span>' : '<span class="dt-badge ok">' + (l.approvedAt ? 'Approved' : 'Active') + '</span>';
+      return '<div class="dash-row"><div class="dr-main"><div class="dr-title">' + esc(l.productTitle || 'No product set') + ' ' + st + '</div><div class="dr-sub">' + (l.source === 'manual' ? 'Added by hand' : 'Bought') + ' · ' + esc(fmtDate(new Date(l.date))) + '</div></div>' +
+        (l.id ? '<div class="dr-actions"><button type="button" class="btn btn-ghost adm-btn-sm" data-lic="' + i + '">' + (l.status === 'active' ? 'Set inactive' : 'Set active') + '</button></div>' : '') + '</div>';
+    }).join('') + '</div>';
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-lic]'); if (!b) return;
+      var l = r.licences[Number(b.getAttribute('data-lic'))], next = l.status === 'active' ? 'inactive' : 'active';
+      resellerDo(b, { action: 'update', id: l.id, patch: { status: next } }, 'Set the resell licence for ' + (l.productTitle || 'a product') + ' (' + (r.accountName || r.contactValue || 'reseller') + ') to ' + next).then(function () {
+        var g = RESELLERS.filter(function (x) { return x.key === r.key; })[0];
+        if (g) { r = g; paintResellerLicences(g); }
+      }, function () {});
+    };
+  }
   function openResellerEditor(r) {
-    // r may be: an onboarded resellers row, a not-yet-onboarded resell
-    // licence (r.id null, r.orderItemId set), or null (fully manual add).
+    // r is one reseller (groupResellers), an account not selling yet (Users page), or null (manual add).
+    if (r && r.userId && !r.licences) r = RESELLERS.filter(function (x) { return x.userId === r.userId; })[0] || r;
+    var one = r && r.licences && !r.holder ? r.licences[0] : null;
     admResellerCtx = {
-      id: (r && r.id) || '',
-      orderItemId: (r && r.orderItemId) || '',
+      holder: !!(r && r.holder),
+      id: (one && one.id) || '',
+      orderItemId: (one && one.orderItemId) || '',
       userId: (r && r.userId) || ''
     };
-    var lockedProduct = r && r.orderItemId && r.productId;   // a real licence - product is fixed
+    paintResellerLicences(r);
     resellerProductDropdown.setOptions([{ value: '', label: 'None' }].concat(
       allProducts().filter(function (p) { return p.resell; }).map(function (p) { return { value: p.id, label: p.title }; }).sort(function (a, b) { return a.label.localeCompare(b.label); })
-    ), (r && r.productId) || '');
-    resellerStatusDropdown.setValue((r && r.status) || 'active', true);
+    ), (one && one.productId) || '');
+    resellerStatusDropdown.setValue((one && one.status) || 'active', true);
     $('admResellerName').value = (r && r.displayName) || '';
     $('admResellerNotes').value = (r && r.sellingNotes) || '';
-    admResellerContactValues = { email: '', discord: '' };
+    admResellerContactValues = { email: (r && (r.email || (r.contactType !== 'discord' && r.contactValue))) || '', discord: (r && (r.discord || (r.contactType === 'discord' && r.contactValue))) || '' };
     admResellerApplyContact((r && r.contactType) || 'email', true);
-    var prefillEmail = (r && !r.onboarded && r.accountEmail && !/\.coldd\.internal$/i.test(r.accountEmail)) ? r.accountEmail : '';
+    var prefillEmail = (r && !r.contactValue && r.accountEmail && !/\.coldd\.internal$/i.test(r.accountEmail)) ? r.accountEmail : '';
     $('admResellerContact').value = (r && r.contactValue) || prefillEmail || '';
     $('admResellerLocations').innerHTML = '';
     var locs = ((r && r.sellingLocations) || []).filter(function (l) { return l && (l.platform || l.url); });
@@ -10712,7 +10800,8 @@
     var heading = !r ? 'Add reseller' : (r.onboarded ? 'Edit reseller' : 'Add seller info');
     $('admResellerEditHeading').textContent = heading + (r && r.accountName ? ' - ' + r.accountName : '');
     $('admResellerMsg').textContent = '';
-    showPanel('reseller-edit', { extra: admResellerCtx.id || admResellerCtx.orderItemId || 'new' });
+    paintResellerApprove(r);
+    showPanel('reseller-edit', { extra: (r && r.key) || 'new' });
   }
   var openResellerCreateBtn = $('admOpenResellerCreate');
   if (openResellerCreateBtn) openResellerCreateBtn.addEventListener('click', function () { openResellerEditor(null); });
@@ -10762,7 +10851,11 @@
       sellingNotes: $('admResellerNotes').value.trim()
     };
 
-    var req = id
+    admResellerContactValues[admResellerContactType] = contactValue;
+    var req = admResellerCtx.holder
+      ? invokeAdminFn('admin-resellers', { action: 'save_holder', userId: admResellerCtx.userId, contactType: admResellerContactType, email: admResellerContactValues.email.trim(), discord: admResellerContactValues.discord.trim(),
+          displayName: payload.displayName, sellingLocations: locations, sellingNotes: payload.sellingNotes }, 'Could not save this reseller.')
+      : id
       ? invokeAdminFn('admin-resellers', { action: 'update', id: id, patch: payload }, 'Could not update reseller.')
       : invokeAdminFn('admin-resellers', Object.assign({ action: 'create' }, payload, {
           orderItemId: admResellerCtx.orderItemId || null,
@@ -10770,7 +10863,7 @@
         }), 'Could not save seller info.');
 
     req.then(function () {
-      logAudit((id ? 'Updated' : 'Added') + ' reseller ' + contactValue);
+      logAudit((id || admResellerCtx.holder ? 'Updated' : 'Added') + ' reseller ' + contactValue);
       return refreshResellers();
     }).then(function () {
       showPanel('resellers');
