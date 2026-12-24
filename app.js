@@ -6970,7 +6970,10 @@
           if (!best || saving > best.saving) best = { v: v, missing: missing, saving: saving };
         });
         if (!best) { box.hidden = true; box.innerHTML = ''; return; }
-        var cost = best.missing.reduce(function (sum, p) { return sum + Math.round(p.priceNum * (1 - best.v.pct / 100) * 100) / 100; }, 0);
+        var cost = best.missing.reduce(function (sum, p) {
+          var bp = Math.round(p.priceNum * (1 - best.v.pct / 100) * 100) / 100;
+          return sum + Math.round(bp * window.__saleLineKeep({ id: p.id, licence: 'standard', price: bp }) * 100) / 100;
+        }, 0);
         box.innerHTML = '<span class="co-bundle-thumb" style="background-image:url(\'' + best.v.image + '\')"></span>' +
           '<div class="co-bundle-body"><div class="co-bundle-title">Complete the ' + esc(best.v.title) + '</div>' +
           '<div class="co-bundle-sub">Add ' + best.missing.map(function (p) { return esc(p.title); }).join(' + ') + ' and save ' + Math.round(best.v.pct) + '% on every product in the bundle</div></div>' +
@@ -7075,24 +7078,30 @@
           paintCrossSell();
         }).catch(function () { if (key === crossSellCartKey) { crossSellRaw = []; paintCrossSell(); } });
       }
-      function crossSellRowHtml(x) {
-        var rbx = robuxPricing();
-        var discounted = !rbx && !x.resell && x.deal < x.list - 0.005;
-        var pct = dealPctOf(x);
-        var priceHtml;
+      function offerPriceHtml(x, cls) {
+        var rbx = robuxPricing(), pct = dealPctOf(x), was, now;
+        var keep = window.__saleLineKeep({ id: x.id + (x.resell ? '--resell' : '--crosssell'), licence: x.resell ? 'resell' : 'standard', price: x.deal });
         if (rbx) {
-          var realRbx = catalogRobuxPrice(x.id, x.resell ? 'resell' : 'standard');
-          if (realRbx == null) realRbx = Math.round(x.list * ROBUX_PER_USD_FALLBACK);
-          var dealRbx = !x.resell && x.deal < x.list - 0.005 ? Math.round(realRbx * (1 - pct / 100)) : realRbx;
-          priceHtml = dealRbx < realRbx
-            ? '<span class="co-cross-was">R$ ' + Math.round(realRbx).toLocaleString('en-US') + '</span>R$ ' + dealRbx.toLocaleString('en-US') + '<span class="co-cross-off">' + pct + '% off</span>'
-            : 'R$ ' + Math.round(realRbx).toLocaleString('en-US');
-        } else if (discounted) {
-          priceHtml = '<span class="co-cross-was">' + fiatMoney(x.list) + '</span>' + fiatMoney(x.deal) +
-            '<span class="co-cross-off">' + pct + '% off</span>';
+          was = catalogRobuxPrice(x.id, x.resell ? 'resell' : 'standard');
+          if (was == null) was = Math.round(x.list * ROBUX_PER_USD_FALLBACK);
+          now = Math.round((!x.resell && x.deal < x.list - 0.005 ? Math.round(was * (1 - pct / 100)) : was) * keep);
         } else {
-          priceHtml = fiatMoney(x.deal) + (x.resell ? '<span class="co-cross-off">Resell licence</span>' : '');
+          was = x.list;
+          now = Math.round(x.deal * keep * 100) / 100;
         }
+        if (keep < 1) {
+          var p = catForCartItem(x.id);
+          var full = x.resell || !p ? 0 : Number(rbx ? window.__rbxWas(x.id) : p.was) || 0;
+          if (full > was) was = full;
+          pct = Math.round((1 - now / was) * 100);
+        }
+        var fmt = function (n) { return rbx ? 'R$ ' + Math.round(n).toLocaleString('en-US') : fiatMoney(n); };
+        var cut = now < was - 0.005;
+        return (cut ? '<span class="' + cls + '-was">' + fmt(was) + '</span>' : '') + fmt(now) +
+          (x.resell ? '<span class="' + cls + '-off">Resell licence</span>' : cut ? '<span class="' + cls + '-off">' + pct + '% off</span>' : '');
+      }
+      function crossSellRowHtml(x) {
+        var priceHtml = offerPriceHtml(x, 'co-cross');
         return '<div class="co-cross-row' + (x.anchor && !x.resell && x.deal < x.list - 0.005 ? ' is-anchor' : '') + '" data-slug="' + esc(x.id) + '">' +
           '<span class="co-cross-thumb" style="background-image:url(\'' + x.image + '\')"></span>' +
           '<div class="co-cross-info"><div class="co-cross-title">' + esc(x.title) + '</div>' +
@@ -7947,7 +7956,9 @@
                 if (isAdded) addedCount++;
                 var stdLine = cart.filter(function (x) { return x.id === slug; })[0];
                 var basePrice = stdLine ? stdLine.price : p.priceNum;
-                deltaTotal += useRobux ? resellRobuxOf(p, basePrice) : (resellPriceOf(p) - basePrice);
+                deltaTotal += useRobux ? resellRobuxOf(p, basePrice)
+                  : Math.round(resellPriceOf(p) * window.__saleLineKeep({ id: slug + '--resell', licence: 'resell', price: resellPriceOf(p) }) * 100) / 100 -
+                    Math.round(basePrice * window.__saleLineKeep({ id: slug, licence: 'standard', price: basePrice }) * 100) / 100;
               });
               var allAdded = addedCount === resellSlugs.length;
               var n = resellSlugs.length;
@@ -7978,31 +7989,12 @@
 
           var rows = addPicks.map(function (x) {
             if (allResell) {
-              var rp = cat.filter(function (c) { return c.id === x.id; })[0];
-              if (!rp) return '';
+              if (!catForCartItem(x.id)) return '';
               var added = cart.some(function (c) { return c.id === x.id + '--resell'; });
-              var rpUsd = resellPriceOf(rp);
-              var rpDisp = useRobux ? (rp.resellRobuxPrice > 0 ? rp.resellRobuxPrice : Math.round(rpUsd * rate)) : rpUsd;
-              var priceHtml = fmtMoney(rpDisp) + '<span class="co-offer-off">Resell licence</span>';
-              return offerRow(x.id, x.image, x.title, priceHtml, added);
+              return offerRow(x.id, x.image, x.title, offerPriceHtml(x, 'co-offer'), added);
             }
             var added2 = cart.some(function (c) { return c.id === x.id || c.id === x.id + '--crosssell'; });
-            var priceHtml2;
-            var opct = dealPctOf(x);
-            if (useRobux) {
-              var orb = catalogRobuxPrice(x.id, 'standard');
-              if (orb == null) orb = Math.round(x.list * rate);
-              var odeal = x.deal < x.list - 0.005 ? Math.round(orb * (1 - opct / 100)) : orb;
-              priceHtml2 = odeal < orb
-                ? '<span class="co-offer-was">R$ ' + Math.round(orb).toLocaleString('en-US') + '</span>R$ ' + odeal.toLocaleString('en-US') + '<span class="co-offer-off">' + opct + '% off</span>'
-                : 'R$ ' + Math.round(orb).toLocaleString('en-US');
-            } else if (x.deal < x.list - 0.005) {
-              priceHtml2 = '<span class="co-offer-was">' + fiatMoney(x.list) + '</span>' + fiatMoney(x.deal) +
-                '<span class="co-offer-off">' + opct + '% off</span>';
-            } else {
-              priceHtml2 = fiatMoney(x.deal);
-            }
-            return offerRow(x.id, x.image, x.title, priceHtml2, added2, x.anchor && x.deal < x.list - 0.005);
+            return offerRow(x.id, x.image, x.title, offerPriceHtml(x, 'co-offer'), added2, x.anchor && x.deal < x.list - 0.005);
           }).join('');
           listEl.innerHTML = rows || (resellEl && !resellEl.hidden ? '' : '<p class="co-offer-empty">You’re all set. Nothing to add here.</p>');
 
