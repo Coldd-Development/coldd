@@ -574,19 +574,18 @@ a.tc-title:hover{text-decoration:underline}
         <div class="ac-tabpanel" data-actabpanel="seller" hidden>
           <div class="dash-card glass">
             <div class="dash-card-head"><h2>Your resell licences</h2></div>
-            <p class="auth-hint" style="margin:0 0 12px;">Products you're licensed to resell in your own store.</p>
             <div id="acSellerLicenses" class="dash-rows"></div>
           </div>
           <div class="dash-card glass">
             <div class="dash-card-head"><h2>Seller information</h2></div>
-            <p class="auth-hint" style="margin:0 0 16px;">We use this to make sure our products are being sold legitimately and in compliance with the resell licence. Keep it up to date.</p>
+            <div id="acSellerRules"></div>
             <form id="acSellerForm">
               <div class="rs-field">
                 <label for="acSellerEmail">Email <span class="rs-req-tag">Required</span></label>
                 <input maxlength="200" id="acSellerEmail" type="email" class="rs-input" autocomplete="email" placeholder="you@example.com" />
               </div>
               <div class="rs-field">
-                <label for="acSellerDiscord">Discord <span class="rs-opt">(optional)</span></label>
+                <label for="acSellerDiscord">Discord username <span class="rs-opt">(optional)</span></label>
                 <input maxlength="100" id="acSellerDiscord" type="text" class="rs-input" autocomplete="off" placeholder="Your Discord username" />
               </div>
               <div class="rs-field">
@@ -596,7 +595,7 @@ a.tc-title:hover{text-decoration:underline}
               </div>
               <div class="rs-field">
                 <label for="acSellerNotes">Anything else we should know? <span class="rs-opt">(optional)</span></label>
-                <textarea maxlength="5000" id="acSellerNotes" placeholder="Your store name, other names you or your store go by or anything else you think we should know"></textarea>
+                <textarea maxlength="2000" id="acSellerNotes" placeholder="Your store name, other names you or your store go by or anything else you think we should know"></textarea>
               </div>
               <p class="rs-msg" id="acSellerMsg"></p>
               <button class="btn btn-primary rs-submit" type="submit" id="acSellerSave" style="width:auto;"><span class="btn-label">Save seller profile</span></button>
@@ -831,7 +830,7 @@ a.tc-title:hover{text-decoration:underline}
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261224lib"></script>
   <script src="/site-gate.js?v=20261216gate"></script>
-  <script src="/catalog.js?v=20261224sumup" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261225resell" data-then="/app.js?v=20261026-credit"></script>
   <script>
     (function () {
       try {

@@ -473,52 +473,10 @@
     </div>
   </div>
 
-  <div class="pay-overlay" id="resellerOverlay" hidden>
-    <div class="pay-modal glass reseller-modal" role="dialog" aria-modal="true" aria-labelledby="resellerTitle">
-      <h3 class="pay-title" id="resellerTitle">Provide seller information</h3>
-      <p class="pay-sub">We use this to make sure our products are being sold legitimately and in compliance with our resell licence.</p>
-      <form id="resellerForm">
-        <div class="rs-field">
-          <label for="resellerEmail">Email <span class="rs-req-tag">Required</span></label>
-          <input maxlength="200" id="resellerEmail" type="email" class="rs-input" required autocomplete="email" placeholder="you@example.com" />
-        </div>
-        <div class="rs-field">
-          <label for="resellerDiscord">Discord <span class="rs-opt">(optional)</span></label>
-          <input maxlength="100" id="resellerDiscord" type="text" class="rs-input" autocomplete="off" placeholder="Your Discord username" />
-        </div>
-        <div class="rs-field">
-          <label>Where will you be selling these? <span class="rs-req-tag">Required</span></label>
-          <div id="resellerLocations"></div>
-          <button type="button" class="btn btn-tinted rs-add-loc" id="resellerAddLoc">+ Add another location</button>
-        </div>
-        <div class="rs-field">
-          <label for="resellerNotes">Anything else we should know? <span class="rs-opt">(optional)</span></label>
-          <textarea maxlength="5000" id="resellerNotes" placeholder="Your store name, other names you or your store go by or anything else you think we should know"></textarea>
-        </div>
-        <p class="rs-msg" id="resellerMsg"></p>
-        <button class="btn btn-primary rs-submit" type="submit" id="resellerSubmit">Submit</button>
-        <p class="rs-required">This information is required before you're allowed to sell coldd products.</p>
-      </form>
-    </div>
-  </div>
-
-  <div class="pay-overlay" id="resellerDoneOverlay" hidden>
-    <div class="pay-modal glass reseller-modal" role="dialog" aria-modal="true" aria-labelledby="resellerDoneTitle">
-      <h3 class="pay-title" id="resellerDoneTitle">You're set up as a reseller</h3>
-      <p class="pay-sub"><strong>Read the <a href="/resell-license" target="_blank" rel="noopener">Resell Licence Terms</a> carefully.</strong> If you break them we may revoke your licence - and a revoked licence is not refunded.</p>
-      <div class="rs-done-links">
-        <a class="rs-done-link" href="https://discord.gg/coldd" target="_blank" rel="noopener"><span>Support &amp; licence questions</span><span class="rs-done-sub">Ask in our Discord</span></a>
-        <a class="rs-done-link" href="mailto:support@coldd.dev"><span>Email us</span><span class="rs-done-sub">support@coldd.dev</span></a>
-        <a class="rs-done-link" href="/shop?cat=resell"><span>Buy more resell licences</span><span class="rs-done-sub">Browse the resell catalogue</span></a>
-      </div>
-      <button class="btn btn-primary" type="button" id="resellerDoneClose" style="width:100%;">Done</button>
-    </div>
-  </div>
-
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261224lib"></script>
   <script src="/site-gate.js?v=20261216gate"></script>
-  <script src="/catalog.js?v=20261224sumup" data-then="/app.js?v=20261026-credit"></script>
+  <script src="/catalog.js?v=20261225resell" data-then="/app.js?v=20261026-credit"></script>
   <script>
     (function () {
       try {
