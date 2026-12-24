@@ -12,6 +12,12 @@
 // sha256(API key) in hex. Secret: PAYHIP_API_KEY. Money arrives in cents;
 // `date` is Unix seconds. Payhip retries hourly for 3 hours on anything but 200,
 // so a bad signature gets 401 and anything we choose to skip still gets 200.
+//
+// Mailing list: Payhip asks every buyer for email consent at checkout (Payhip
+// Marketing > Mailing Lists > Email consent settings: "Always ask", with the exact
+// text in PAYHIP_CONSENT_TEXT). A buyer who ticked the box joins marketing_optins
+// with source 'payhip'. If that Payhip setting or its text is ever changed, change
+// it here too.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
@@ -38,6 +44,25 @@ async function usdPerUnit(cur: string) {
   const rate = Number((await r.json())?.rates?.USD);
   if (!(rate > 0)) throw new Error(`No ${cur}/USD rate`);
   return rate;
+}
+const PAYHIP_CONSENT_TEXT = "Email me deals and drops from coldd (optional)";
+const CONSENT_ASKED_SINCE = Date.parse("2026-12-24T08:15:00Z");
+
+async function recordPayhipOptIn(admin: Obj, p: Obj, soldAt: string) {
+  if (p.unconsented_from_emails !== false || p.is_gift) return "no consent";
+  if (!(Date.parse(soldAt) >= CONSENT_ASKED_SINCE)) return "before the box was shown to everyone";
+  const email = String(p.email || "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "no email";
+  const { data: had, error } = await admin.from("marketing_optins").select("unsubscribed_at").eq("email", email).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (had && !had.unsubscribed_at) return "already on the list";
+  // Payhip can send an old order again: that never undoes a later unsubscribe.
+  if (had && Date.parse(had.unsubscribed_at) >= Date.parse(soldAt)) return "unsubscribed since";
+  const up = await admin.from("marketing_optins").upsert({
+    email, source: "payhip", consent_text: PAYHIP_CONSENT_TEXT, subscribed_at: soldAt, unsubscribed_at: null,
+  });
+  if (up.error) throw new Error(up.error.message);
+  return "added";
 }
 const cents = (v: unknown) => (Number(v) || 0) / 100;
 const unix = (v: unknown) => (Number(v) > 0 ? new Date(Number(v) * 1000).toISOString() : null);
@@ -96,6 +121,10 @@ Deno.serve(async (req) => {
   };
   const up = await admin.from("platform_sales").upsert(row, { onConflict: "platform,external_id" });
   if (up.error) return json({ ok: false, error: up.error.message }, 500); // non-200 makes Payhip retry
+  if (type === "paid") {
+    await recordPayhipOptIn(admin, p, row.sold_at)
+      .catch((e) => console.error("[payhip-webhook] opt-in not saved:", (e as Error).message));
+  }
   // New sales just saved: send their phone alerts now (the database trigger and the
   // sale-alerts cron job are the backups).
   await flushSaleAlerts(admin).catch(() => null);
