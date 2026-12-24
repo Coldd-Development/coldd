@@ -36,6 +36,7 @@
     .pc-msg { font-size: 15px; line-height: 1.5; color: var(--fg); margin: 0 0 16px; }
     .pc-actions { display: flex; flex-direction: column; gap: 10px; }
     .pc-actions .btn { width: 100%; justify-content: center; min-height: 48px; }
+    .pc-actions a.auth-oauth { text-decoration: none; }
     .pc-note { font-size: 13.5px; line-height: 1.5; color: var(--fg-2); margin: 18px 0 0; }
     .pc-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
     .pc-note a:hover { color: var(--fg); }
@@ -137,6 +138,7 @@
             <button class="btn btn-primary" type="button" id="pcDownload" hidden>Download</button>
             <button class="auth-oauth" type="button" id="pcDiscord" hidden><svg viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> <span>Continue with Discord</span></button>
             <button class="auth-oauth" type="button" id="pcRoblox" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"/></svg> <span>Continue with Roblox</span></button>
+            <a class="auth-oauth" id="pcSupport" href="https://discord.gg/coldd" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> <span>Contact us for support</span></a>
           </div>
           <p class="pc-note" id="pcTerms" hidden>By signing in you agree to our <a href="/terms-of-service/">Terms</a> and <a href="/privacy-policy/">Privacy Policy</a>.</p>
           <p class="pc-note" id="pcHelp" hidden>Not working? Make sure you’re signed in with the account you bought it with, or <a href="https://discord.gg/coldd" target="_blank" rel="noopener">message us on Discord</a>.</p>
@@ -313,7 +315,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/supabase-init.js?v=20261224pp"></script>
+  <script src="/supabase-init.js?v=20261224pc"></script>
   <script src="/site-gate.js?v=20261216gate"></script>
   <script src="/catalog.js?v=20261224ref" data-then="/app.js?v=20261026-credit"></script>
   <script>
@@ -378,9 +380,10 @@
         $('pcDownload').hidden = !o.download;
         $('pcDownload').textContent = o.download || 'Download';
         [['pcDiscord', 'discord'], ['pcRoblox', 'roblox']].forEach(function (b) {
-          $(b[0]).hidden = !(o.signin || (on && (on === b[1] || o.other)));
+          $(b[0]).hidden = !!o.issue || !(o.signin || (on && (on === b[1] || o.other)));
           $(b[0]).querySelector('span').textContent = on === b[1] ? 'Change to a different ' + NAMES[b[1]] + ' account' : 'Continue with ' + NAMES[b[1]];
         });
+        $('pcSupport').hidden = !o.issue;
         $('pcTerms').hidden = !o.signin;
         $('pcHelp').hidden = !o.help;
       }
@@ -404,7 +407,7 @@
           show({ msg: 'This ' + NAMES[account.platform] + ' account hasn\u2019t bought this product.', other: true, help: true });
           return;
         }
-        show({ msg: (j && j.error) || 'Something went wrong. Please try again.', download: code === 'no_listing' ? '' : 'Try again', help: true });
+        show({ msg: (j && j.error) || 'Something went wrong. Please try again.', download: code === 'no_listing' ? '' : 'Try again', issue: true });
       }
 
       function load() {
@@ -450,8 +453,8 @@
       $('pcDiscord').addEventListener('click', function () { signIn('discord'); });
       $('pcRoblox').addEventListener('click', function () { signIn('roblox'); });
 
-      if (!slug) { show({ msg: 'This link isn\u2019t complete. Use the link Parcel sent you.', help: true }); return; }
-      if (!sb || !auth) { show({ msg: 'The page didn\u2019t load fully. Please refresh.', help: true }); return; }
+      if (!slug) { show({ msg: 'This link isn\u2019t complete. Use the link Parcel sent you.', issue: true }); return; }
+      if (!sb || !auth) { show({ msg: 'The page didn\u2019t load fully. Please refresh.', issue: true }); return; }
       window.addEventListener('pageshow', function (e) { if (e.persisted) load(); });
       load();
     })();
