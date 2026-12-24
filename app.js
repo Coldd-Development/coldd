@@ -140,6 +140,22 @@
     })();
 
     (function () {
+      var gifts = null;
+      window.__coldGiftOrders = function () {
+        if (gifts) return gifts;
+        if (!window.coldSupabase) return Promise.resolve([]);
+        gifts = window.coldSupabase.auth.getSession().then(function (res) {
+          if (!(res && res.data && res.data.session)) { gifts = null; return []; }
+          return window.coldSupabase.rpc('my_gift_orders').then(function (r) {
+            if (r.error || !Array.isArray(r.data)) { gifts = null; return []; }
+            return r.data.map(function (o) { return Object.assign({}, o, { purchased_by_user_id: 'gift' }); });
+          });
+        }).catch(function () { gifts = null; return []; });
+        return gifts;
+      };
+    })();
+
+    (function () {
       var cache = null, pending = null;
       function load() {
         if (cache) return Promise.resolve(cache);
@@ -148,14 +164,16 @@
         pending = window.coldSupabase.auth.getSession().then(function (res) {
           var session = res && res.data && res.data.session;
           if (!session) { cache = {}; return cache; }
-          return window.coldSupabase
-            .from('orders')
-            .select('status, order_items(product_slug, licence)')
-            .eq('user_id', session.user.id)
-            .eq('status', 'paid')
-            .then(function (r) {
+          return Promise.all([
+            window.coldSupabase
+              .from('orders')
+              .select('status, order_items(product_slug, licence)')
+              .eq('user_id', session.user.id)
+              .eq('status', 'paid'),
+            window.__coldGiftOrders()
+          ]).then(function (rs) {
               var owned = {};
-              ((r && r.data) || []).forEach(function (o) {
+              ((rs[0] && rs[0].data) || []).concat(rs[1].filter(function (o) { return o.status === 'paid'; })).forEach(function (o) {
                 (o.order_items || []).forEach(function (i) {
                   owned[i.product_slug + (i.licence === 'resell' ? '--resell' : '')] = true;
                 });
@@ -2740,9 +2758,12 @@
       window.__loadOwnedAddons = function (force) {
         if (ownedAddonsP && !force) return ownedAddonsP;
         if (!window.coldSupabase) return Promise.resolve({});
-        ownedAddonsP = window.coldSupabase.from('order_addons').select('id, addon_id, orders!inner(status)').eq('orders.status', 'paid')
-          .then(function (r) {
-            var m = {};
+        ownedAddonsP = Promise.all([
+          window.coldSupabase.from('order_addons').select('id, addon_id, orders!inner(status)').eq('orders.status', 'paid'),
+          window.__coldGiftOrders()
+        ]).then(function (rs) {
+            var r = rs[0], m = {};
+            rs[1].forEach(function (o) { if (o.status === 'paid') (o.order_addons || []).forEach(function (a) { if (a.addon_id) m[a.addon_id] = a.id; }); });
             ((r && !r.error && r.data) || []).forEach(function (row) { if (row.addon_id) m[row.addon_id] = row.id; });
             return m;
           }, function () { return {}; });
@@ -5328,9 +5349,11 @@
         Promise.all([
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('user_id', userId).order('created_at', { ascending: false }),
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('purchased_by_user_id', userId).order('created_at', { ascending: false }),
+          window.__coldGiftOrders(),
         ]).then(function (results) {
           if (run !== realDataRun) return;
-          var orders = ((results[0] && results[0].data) || []).filter(function (o) { return o.status === 'paid'; });
+          var orders = ((results[0] && results[0].data) || []).concat(results[2] || []).filter(function (o) { return o.status === 'paid'; })
+            .sort(function (a, b) { return a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0; });
           var sentGiftOrders = ((results[1] && results[1].data) || []).filter(function (o) { return o.status === 'paid'; });
           var addonOrderIds = orders.concat(sentGiftOrders).map(function (o) { return o.id; });
           var addonsLoad = addonOrderIds.length
@@ -5897,11 +5920,12 @@
               ['wishlist', 'wishlist_items', '*', 'user_id'],
               ['notifications', 'notifications', '*', 'user_id']
             ];
+            var gifts = window.__coldGiftOrders().then(function (rows) { return { key: 'gifts_received', data: rows.map(function (o) { var c = Object.assign({}, o); delete c.purchased_by_user_id; return c; }), failed: false }; });
             return Promise.all(sources.map(function (src) {
               return window.coldSupabase.from(src[1]).select(src[2]).eq(src[3], uid).then(function (r) {
                 return { key: src[0], data: r.error ? null : (r.data || []), failed: !!r.error };
               }, function () { return { key: src[0], data: null, failed: true }; });
-            })).then(function (parts) {
+            }).concat(gifts)).then(function (parts) {
               var out = {
                 exported_at: new Date().toISOString(),
                 account: {
@@ -6489,8 +6513,8 @@
       var cartSnapshotTimer = null;
       function cartSessionId() {
         try {
-          var sid = sessionStorage.getItem('coldd_session_id');
-          if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('coldd_session_id', sid); }
+          var sid = sessionStorage.getItem('coldd_cart_id');
+          if (!sid) { sid = 'c' + Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('coldd_cart_id', sid); }
           return sid;
         } catch (e) { return null; }
       }
@@ -6499,13 +6523,14 @@
         if (!window.coldConsent || !window.coldConsent.allows('analytics')) return;
         clearTimeout(cartSnapshotTimer);
         cartSnapshotTimer = setTimeout(function () {
+          if (!window.coldConsent.allows('analytics')) return;
           var sid = cartSessionId(); if (!sid) return;
-          var items = cart.map(function (i) { return { title: i.title, image: i.image, qty: i.qty, price: i.price }; });
+          var items = cart.map(function (i) { return { id: i.id, tag: i.tag, licence: i.licence, qty: i.qty }; });
           window.coldAuth.invokeFn('save-cart-snapshot', { sessionId: sid, items: items, valueUsd: subtotal() }).catch(function () {});
         }, 1500);
       }
       function deleteCartSnapshot() {
-        var sid = null; try { sid = sessionStorage.getItem('coldd_session_id'); } catch (e) {}
+        var sid = null; try { sid = sessionStorage.getItem('coldd_cart_id'); } catch (e) {}
         if (!sid || !window.coldAuth) return;
         window.coldAuth.invokeFn('delete-cart-snapshot', { sessionId: sid }).catch(function () {});
       }

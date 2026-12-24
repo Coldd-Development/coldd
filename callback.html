@@ -96,31 +96,6 @@
                     identity.full_name || identity.name || meta.full_name || meta.name || 'Discord User';
         var avatar = identity.avatar_url || meta.avatar_url || '';
 
-        var providerToken = session.provider_token || '';
-        var guilds = [];
-        var memberInfo = null;
-
-        if (providerToken) {
-          try {
-            var guildsRes = await fetch('https://discord.com/api/users/@me/guilds', {
-              headers: { Authorization: 'Bearer ' + providerToken }
-            });
-            if (guildsRes.ok) guilds = await guildsRes.json();
-            else console.warn('[coldd] guild list fetch failed:', guildsRes.status);
-          } catch (e) { console.warn('[coldd] guild list fetch error:', e); }
-
-          var targetGuild = window.coldAuth.targetGuildId;
-          if (targetGuild) {
-            try {
-              var memberRes = await fetch('https://discord.com/api/users/@me/guilds/' + targetGuild + '/member', {
-                headers: { Authorization: 'Bearer ' + providerToken }
-              });
-              if (memberRes.ok) memberInfo = await memberRes.json();
-              else console.warn('[coldd] guild member fetch failed:', memberRes.status);
-            } catch (e) { console.warn('[coldd] guild member fetch error:', e); }
-          }
-        }
-
         var finalName = name;
         try {
           var existingDiscord = await window.coldSupabase.from('profiles').select('username').eq('id', user.id).maybeSingle();
@@ -130,7 +105,7 @@
           if (saveDiscord && saveDiscord.error && saveDiscord.error.code !== '23505') console.warn('[coldd] profile save failed:', saveDiscord.error.message);
         } catch (e) { console.warn('[coldd] profile enrichment failed, continuing signed in:', e); }
 
-        window.coldAuth.saveProfile({ id: user.id, provider: 'discord', discordId: discordId, name: finalName, email: email, avatar: avatar, guilds: guilds, memberInfo: memberInfo });
+        window.coldAuth.saveProfile({ id: user.id, provider: 'discord', discordId: discordId, name: finalName, email: email, avatar: avatar });
         try { localStorage.setItem('coldd_auth', 'in'); } catch (e) {}
 
         msg.textContent = 'Signed in as ' + finalName + '. Redirecting…';

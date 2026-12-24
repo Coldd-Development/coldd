@@ -245,10 +245,13 @@
     window.addEventListener('coldd:consent', send);
   })();
 
+  function optionalOk() { return !!(window.coldConsent && window.coldConsent.allows('analytics')); }
   var INTEREST_KEY = 'coldd_interest';
+  var interestMem = null;
   var INTEREST_STOP = { the: 1, and: 1, pack: 1, kit: 1, set: 1, bundle: 1, asset: 1, assets: 1, system: 1, template: 1, roblox: 1, for: 1, with: 1, map: 1, combat: 1, vfx: 0 };
   function interestRead() {
-    try { var o = JSON.parse(sessionStorage.getItem(INTEREST_KEY) || 'null'); if (o && o.cats && o.terms) return o; } catch (e) {}
+    if (interestMem) return interestMem;
+    try { var o = optionalOk() ? JSON.parse(sessionStorage.getItem(INTEREST_KEY) || 'null') : null; if (o && o.cats && o.terms) return o; } catch (e) {}
     return { cats: {}, terms: {} };
   }
   function interestTokens(text) {
@@ -261,7 +264,8 @@
         if (cat) o.cats[cat] = (o.cats[cat] || 0) + w;
         interestTokens(title).forEach(function (t) { o.terms[t] = (o.terms[t] || 0) + w; });
         if (id) { o.seen = o.seen || {}; o.seen[id] = 1; }
-        sessionStorage.setItem(INTEREST_KEY, JSON.stringify(o));
+        interestMem = o;
+        if (optionalOk()) sessionStorage.setItem(INTEREST_KEY, JSON.stringify(o));
       } catch (e) {}
     },
     get: function () { return interestRead(); },
@@ -272,6 +276,7 @@
   };
 
   window.__queueClick = function (meta) {
+    if (!optionalOk()) return;
     try { sessionStorage.setItem('coldd_pending_click', JSON.stringify(meta)); } catch (e) {}
   };
   window.coldTrack = function (type, meta) {
@@ -294,6 +299,23 @@
       }
     } catch (e) {}
   };
+  function syncOptionalStorage() {
+    try {
+      if (optionalOk()) {
+        if (interestMem) sessionStorage.setItem(INTEREST_KEY, JSON.stringify(interestMem));
+        return;
+      }
+      if (!window.coldConsent || !window.coldConsent.decided()) return;
+      interestMem = null;
+      var sid = sessionStorage.getItem('coldd_cart_id');
+      if (sid && window.coldSupabase) window.coldSupabase.functions.invoke('delete-cart-snapshot', { body: { sessionId: sid } }).catch(function () {});
+      ['coldd_session_id', 'coldd_cart_id', INTEREST_KEY, 'coldd_pending_click'].forEach(function (k) { sessionStorage.removeItem(k); });
+      localStorage.removeItem('coldd_visitor_id');
+    } catch (e) {}
+  }
+  syncOptionalStorage();
+  window.addEventListener('coldd:consent', syncOptionalStorage);
+
   try {
     var pendingClick = sessionStorage.getItem('coldd_pending_click');
     if (pendingClick) {

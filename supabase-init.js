@@ -194,6 +194,28 @@
   }
   checkIsAdmin.cached = isAdminCached;
 
+  var CONSENT_KEY = 'coldd_cookie_consent';
+  var CONSENT_VERSION = 4;
+  function readConsent() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
+      if (!raw || raw.version !== CONSENT_VERSION) return null;
+      if (!(Date.now() - Date.parse(raw.ts) < 365 * 864e5)) return null;
+      return raw;
+    } catch (e) { return null; }
+  }
+
+  var linkMem = {};
+  function linkAllowed() { var c = readConsent(); return !!(c && c.analytics); }
+  function linkGet(k) {
+    if (linkMem[k] != null) return linkMem[k];
+    try { return linkAllowed() ? localStorage.getItem(k) : null; } catch (e) { return null; }
+  }
+  function linkSet(k, v) {
+    linkMem[k] = String(v);
+    if (linkAllowed()) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  }
+
   var REF_KEY = 'coldd_ref_code';
   var REF_SLUG_KEY = 'coldd_ref_slug';
   (function captureReferralClick() {
@@ -204,14 +226,14 @@
       if (!code) return;
       var slugMatch = /^\/product\/([^/?#]+)/.exec(location.pathname);
       if (!slugMatch) return;
-      localStorage.setItem(REF_KEY, code);
-      localStorage.setItem(REF_SLUG_KEY, decodeURIComponent(slugMatch[1]));
+      linkSet(REF_KEY, code);
+      linkSet(REF_SLUG_KEY, decodeURIComponent(slugMatch[1]));
     } catch (e) {}
   })();
   function getReferralAttribution() {
     try {
-      var code = localStorage.getItem(REF_KEY);
-      var slug = localStorage.getItem(REF_SLUG_KEY);
+      var code = linkGet(REF_KEY);
+      var slug = linkGet(REF_SLUG_KEY);
       if (!code || !slug) return null;
       return { code: code, slug: slug };
     } catch (e) { return null; }
@@ -227,15 +249,15 @@
       if (!m) return;
       var code = decodeURIComponent(m[1]).trim().toLowerCase().slice(0, 60);
       if (!code) return;
-      localStorage.setItem(CAMPAIGN_KEY, code);
-      localStorage.setItem(CAMPAIGN_AT_KEY, String(Date.now()));
+      linkSet(CAMPAIGN_KEY, code);
+      linkSet(CAMPAIGN_AT_KEY, Date.now());
       invokeFn('track-campaign-click', { code: code, path: location.pathname }).catch(function () {});
     } catch (e) {}
   })();
   function getCampaignCode() {
     try {
-      var code = localStorage.getItem(CAMPAIGN_KEY);
-      var at = Number(localStorage.getItem(CAMPAIGN_AT_KEY)) || 0;
+      var code = linkGet(CAMPAIGN_KEY);
+      var at = Number(linkGet(CAMPAIGN_AT_KEY)) || 0;
       if (!code || !at || Date.now() - at > CAMPAIGN_MS) return null;
       return code;
     } catch (e) { return null; }
@@ -245,11 +267,25 @@
       if (!user || !user.id || !user.created_at) return;
       if (Date.now() - new Date(user.created_at).getTime() > 864e5) return;
       var code = getCampaignCode();
-      if (!code || localStorage.getItem(CAMPAIGN_SIGNUP_KEY) === user.id) return;
-      localStorage.setItem(CAMPAIGN_SIGNUP_KEY, user.id);
+      if (!code || linkGet(CAMPAIGN_SIGNUP_KEY) === user.id) return;
+      linkSet(CAMPAIGN_SIGNUP_KEY, user.id);
       setTimeout(function () { invokeFn('track-campaign-click', { action: 'signup', code: code }).catch(function () {}); }, 0);
     } catch (e) {}
   }
+
+  function syncLinkStorage() {
+    if (!readConsent()) return;
+    var keys = [REF_KEY, REF_SLUG_KEY, CAMPAIGN_KEY, CAMPAIGN_AT_KEY, CAMPAIGN_SIGNUP_KEY];
+    var ok = linkAllowed();
+    keys.forEach(function (k) {
+      try {
+        if (!ok) localStorage.removeItem(k);
+        else if (linkMem[k] != null) localStorage.setItem(k, linkMem[k]);
+      } catch (e) {}
+    });
+  }
+  syncLinkStorage();
+  window.addEventListener('coldd:consent', syncLinkStorage);
 
   (function captureBundleToken() {
     try {
@@ -262,7 +298,13 @@
   })();
 
   function saveProfile(p) { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {} }
-  function getProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch (e) { return null; } }
+  function getProfile() {
+    try {
+      var p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if (p && ('guilds' in p || 'memberInfo' in p)) { delete p.guilds; delete p.memberInfo; saveProfile(p); }
+      return p;
+    } catch (e) { return null; }
+  }
   function clearProfile() { try { localStorage.removeItem(PROFILE_KEY); localStorage.removeItem(ADMIN_KEY); } catch (e) {} }
   function initials(name) {
     if (!name) return '?';
@@ -428,7 +470,7 @@
     signInDiscord: function () {
       return startOAuth({
         provider: 'discord',
-        options: { redirectTo: location.origin + '/callback.html', scopes: 'identify email guilds guilds.members.read' }
+        options: { redirectTo: location.origin + '/callback.html', scopes: 'identify email' }
       });
     },
     signInGoogle: function () {
@@ -590,17 +632,6 @@
     }).catch(function () {});
   })();
 
-  var CONSENT_KEY = 'coldd_cookie_consent';
-  var CONSENT_VERSION = 3;
-
-  function readConsent() {
-    try {
-      var raw = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
-      if (!raw || raw.version !== CONSENT_VERSION) return null;
-      return raw;
-    } catch (e) { return null; }
-  }
-
   function logConsent(rec) {
     try {
       var vid = localStorage.getItem('coldd_consent_vid');
@@ -655,7 +686,7 @@
         '<div class="cookie-bar-tx">' +
           '<h2 class="cookie-bar-h">Cookies</h2>' +
           '<p>We use essential cookies to keep you signed in and your cart intact. ' +
-          'We would also like optional analytics cookies to see which pages people use, what they search for and add to their cart, and to send cart reminder emails if you leave items behind while signed in. ' +
+          'With your OK, we also use optional ones to see how the site is used, suggest products, remember which link brought you here, and save your cart for reminder emails. ' +
           '<a href="/privacy-policy">Read our privacy policy</a>.</p>' +
         '</div>' +
         '<div class="cookie-bar-actions">' +
@@ -674,8 +705,8 @@
           '<label class="cookie-cat">' +
             '<input type="checkbox" class="cookie-cat-analytics"' + (analyticsChecked ? ' checked' : '') + ' />' +
             '<span class="cookie-cat-tx">' +
-              '<span class="cookie-cat-n">Analytics</span>' +
-              '<span class="cookie-cat-d">Tells us which pages get used, what people search for and add to their cart, and whether a cart was abandoned. Uses a random id stored in your browser, not linked to your account. If you are signed in, an abandoned cart is linked to your account and may trigger up to a few reminder emails. Not shared with anyone else. Off unless you turn it on.</span>' +
+              '<span class="cookie-cat-n">Analytics and suggestions</span>' +
+              '<span class="cookie-cat-d">Shows us which pages people use, what they search for and add to their cart, using a random ID that is not linked to your account. Suggests products based on what you view in this tab. Remembers the referral or promo link you opened, so the right person gets credit. Saves your cart, and if you are signed in and opted in to emails, may send up to three reminders. Off unless you turn it on.</span>' +
             '</span>' +
           '</label>' +
           '<button type="button" class="btn btn-primary cookie-save">Save preferences</button>' +
@@ -703,6 +734,42 @@
     requestAnimationFrame(function () { bar.classList.add('in'); });
   }
 
+  var POLICY_KEY = 'coldd_policy_seen';
+  var POLICY_VERSION = '2026-12-24';
+  var POLICY_FROM = Date.parse('2026-12-24T08:00:00Z');
+  function maybeShowPolicyNotice() {
+    try {
+      if (!readConsent() || document.getElementById('cookieBanner') || document.getElementById('policyNotice')) return;
+      if (localStorage.getItem(POLICY_KEY) === POLICY_VERSION) return;
+      if (/^\/(admin|signin|checkout|success|callback|lock|privacy-policy|terms-of-service)/.test(location.pathname)) return;
+      client.auth.getSession().then(function (res) {
+        var user = res && res.data && res.data.session && res.data.session.user;
+        if (!user || document.getElementById('policyNotice') || document.getElementById('cookieBanner')) return;
+        if (!(new Date(user.created_at).getTime() < POLICY_FROM)) return;
+        var bar = document.createElement('div');
+        bar.className = 'cookie-bar';
+        bar.id = 'policyNotice';
+        bar.setAttribute('role', 'region');
+        bar.setAttribute('aria-label', 'Policy update');
+        bar.innerHTML =
+          '<div class="cookie-bar-inner">' +
+            '<div class="cookie-bar-tx">' +
+              '<h2 class="cookie-bar-h">We updated our terms and privacy policy</h2>' +
+              '<p>Please read our <a href="/terms-of-service">Terms of Service</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>' +
+            '</div>' +
+            '<div class="cookie-bar-actions"><button type="button" class="btn btn-primary">OK</button></div>' +
+          '</div>';
+        bar.querySelector('button').addEventListener('click', function () {
+          try { localStorage.setItem(POLICY_KEY, POLICY_VERSION); } catch (e) {}
+          bar.classList.remove('in');
+          setTimeout(function () { bar.remove(); }, 220);
+        });
+        document.body.appendChild(bar);
+        requestAnimationFrame(function () { bar.classList.add('in'); });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   function maybeShowConsentBanner() {
     if (readConsent()) return;
     var p = location.pathname;
@@ -712,4 +779,6 @@
 
   document.addEventListener('DOMContentLoaded', applyProfile);
   document.addEventListener('DOMContentLoaded', maybeShowConsentBanner);
+  document.addEventListener('DOMContentLoaded', maybeShowPolicyNotice);
+  window.addEventListener('coldd:consent', function () { setTimeout(maybeShowPolicyNotice, 400); });
 })();
