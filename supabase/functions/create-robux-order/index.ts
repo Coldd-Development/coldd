@@ -25,8 +25,7 @@ import { leasePassForOrder } from "../_shared/roblox_pool.ts";
 import { resolveCampaignCode } from "../_shared/campaign.ts";
 import { resolveProductReferral } from "../_shared/referrals.ts";
 import {
-  type PricedLine, priceItems, resolveCoupon, spendTierDiscountRobux, clampCombinedDiscount,
-  clampCombinedDiscountRobux, robuxLegalHeadroom, activeSaleEvent, saleEventDiscount, stackDiscounts,
+  type PricedLine, priceItems, resolveCoupon, activeSaleEvent, saleEventDiscount, applyDealsToRobux, robuxTotals,
 } from "../_shared/coupon.ts";
 import { isSiteInMaintenance } from "../_shared/maintenance.ts";
 import { priceAddons, insertOrderAddons } from "../_shared/addons.ts";
@@ -101,23 +100,7 @@ Deno.serve(async (req: Request) => {
       : { ok: true as const, lines: [] as PricedLine[], subtotal: 0 };
     let bundleTokenUsed: string | null = null;
     if (usdPriced.ok) {
-      const taken = new Set<PricedLine>();
-      for (const li of lines) {
-        if (li.licence === "resell" || li.disallowSales) continue;
-        const u = usdPriced.lines.find((x) => x.slug === li.slug && x.licence === "standard" && !taken.has(x));
-        if (!u) continue;
-        taken.add(u);
-        if (!(u.dealPct > 0)) continue;
-        // Never below the product's own Robux floor (min_sale_robux /
-        // max_discount_pct) - the same floor the USD line already respected.
-        const discounted = Math.round(li.unitRobux * (1 - u.dealPct / 100));
-        const floored = Math.max(discounted, li.floorRobux);
-        if (floored < li.unitRobux) {
-          li.unitRobux = floored;
-          li.unitPriceUsd = u.unitPrice;
-          li.title = u.title;
-        }
-      }
+      applyDealsToRobux(lines, usdPriced.lines);
       bundleTokenUsed = usdPriced.bundleToken ?? null;
     }
     const totalRobux = lines.reduce((sum, li) => sum + li.unitRobux * li.qty, 0);
@@ -141,38 +124,19 @@ Deno.serve(async (req: Request) => {
     let finalTotalUsd = subtotalUsd;
     const marketingOptIn = !!body.marketingOptIn;
     {
-      // The coupon and the sale event are both defined in USD (scope,
-      // percentage, and floor-safety all live in USD terms), so they're
-      // resolved against a parallel USD pricing of the same cart, combined
-      // and floor-clamped there, then converted onto the real Robux total
-      // as the same proportion of the USD subtotal they take off - never a
-      // flat USD->Robux rate, since each product's admin-set robux_price
-      // has no fixed ratio to its USD price. The spend tier is then
-      // evaluated directly in Robux (see spendTierDiscountRobux), and the
-      // whole Robux reduction is re-clamped against the cart's Robux legal
-      // headroom so no product_legal floor is breached.
+      // The coupon is defined in USD, so it is resolved against the USD pricing
+      // of the same cart; robuxTotals turns it into Robux, takes the sale event
+      // off each line's own Robux price, then the spend tier, and holds the
+      // whole reduction to the cart's product_legal floors.
       const saleEvent = await activeSaleEvent(admin);
-      let usdReduction = 0;
-      if (usdPriced.ok && usdPriced.subtotal > 0) {
-        let couponUsd = 0;
-        if (body.couponCode) {
-          const couponResult = await resolveCoupon(admin, String(body.couponCode), usdPriced.lines);
-          if (couponResult.ok) { couponUsd = couponResult.discount; appliedCouponCode = couponResult.code; }
-        }
-        const saleUsd = saleEventDiscount(usdPriced.lines, saleEvent).discount;
-        if (saleUsd > 0) saleEventSlug = saleEvent!.slug;
-        usdReduction = clampCombinedDiscount(usdPriced.lines, stackDiscounts(usdPriced.subtotal, [saleUsd, couponUsd]));
+      let couponUsd = 0;
+      if (body.couponCode && usdPriced.ok && usdPriced.subtotal > 0) {
+        const couponResult = await resolveCoupon(admin, String(body.couponCode), usdPriced.lines, userData.user.id);
+        if (couponResult.ok) { couponUsd = couponResult.discount; appliedCouponCode = couponResult.code; }
       }
-
-      let robuxAfterUsdDiscounts = totalRobux;
-      if (usdReduction > 0 && usdPriced.ok && usdPriced.subtotal > 0) {
-        robuxAfterUsdDiscounts = Math.round(totalRobux * (1 - usdReduction / usdPriced.subtotal));
-      }
-
-      const headroomRobux = robuxLegalHeadroom(lines);
-      const tierResult = spendTierDiscountRobux(robuxAfterUsdDiscounts, headroomRobux);
-      const rawRobuxReduction = (totalRobux - robuxAfterUsdDiscounts) + tierResult.discountRobux;
-      finalTotalRobux = Math.max(0, totalRobux - clampCombinedDiscountRobux(lines, rawRobuxReduction));
+      const usdLines = usdPriced.ok ? usdPriced.lines : [];
+      if (saleEventDiscount(usdLines, saleEvent).discount > 0) saleEventSlug = saleEvent!.slug;
+      finalTotalRobux = robuxTotals(lines, usdLines, saleEvent, couponUsd).total;
 
       // discount_usd/total_usd on the order row are informational
       // (receipts/analytics) - derived from the real combined discount

@@ -3021,10 +3021,7 @@
         return money(subtotal() + addonsUsd());
       }
       function saleOffUsd() {
-        return window.__saleCartOff(cart, function (id) {
-          var base = String(id).replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
-          return (window.__CATALOG || []).filter(function (c) { return c.id === base; })[0] || null;
-        });
+        return cart.reduce(function (t, i) { return t + Math.round(i.price * (1 - window.__saleLineKeep(i)) * 100) / 100 * i.qty; }, 0);
       }
       function orderOffUsd() {
         var sub = subtotal(), sale = saleOffUsd(), d = sale, tier = null;
@@ -3038,13 +3035,12 @@
         return Math.min(d, sub);
       }
       function orderRobuxTotal() {
-        var rbxSub = 0, sub = subtotal(), saleUsd = saleOffUsd();
+        var after = 0;
         cart.forEach(function (i) {
           var rbx = catalogRobuxPrice(i.id, i.licence, window.__rbxPct(i));
           if (rbx == null) rbx = Math.round(i.price * ROBUX_PER_USD_FALLBACK);
-          rbxSub += rbx * i.qty;
+          after += Math.round(rbx * i.qty * window.__saleLineKeep(i));
         });
-        var after = saleUsd > 0 && sub > 0 ? Math.round(rbxSub * (1 - saleUsd / sub)) : rbxSub;
         var pct = 0, desc = SPEND_TIERS.slice().sort(function (a, b) { return b.minRobux - a.minRobux; });
         for (var k = 0; k < desc.length; k++) { if (after >= desc[k].minRobux) { pct = desc[k].pct; break; } }
         return Math.max(0, after - Math.round(after * (pct / 100))) + addonsRobux();
@@ -6636,6 +6632,37 @@
       }
 
       var appliedCoupon = null;
+      var orderQuotes = {}, quoteAsked = '', quoteOff = false, quoteTimer = null;
+      function dealToken() { try { return localStorage.getItem('coldd_bundle_token') || ''; } catch (e) { return ''; } }
+      function couponBody(extra) {
+        var body = { items: cartToItems() }, token = dealToken();
+        if (token) body.bundleToken = token;
+        for (var k in extra) body[k] = extra[k];
+        return body;
+      }
+      function quoteSig(code) { return couponSig() + '|' + dealToken() + '|' + (code || ''); }
+      function quoteNow() { return orderQuotes[quoteSig(appliedCoupon && appliedCoupon.code)] || null; }
+      function couponReply(res) {
+        if (res && res.data) return res.data;
+        var ctx = res && res.error && res.error.context;
+        return ctx && typeof ctx.json === 'function' ? ctx.json().catch(function () { return {}; }) : {};
+      }
+      function takeQuote(data, sig) { if (data && data.quote && data.quote.usd) orderQuotes[sig] = data.quote; }
+      function askQuote() {
+        if (quoteOff || appliedCoupon || !cart.length || !window.coldSupabase) return;
+        var sig = quoteSig();
+        if (sig === quoteAsked || orderQuotes[sig]) return;
+        quoteAsked = sig;
+        clearTimeout(quoteTimer);
+        quoteTimer = setTimeout(function () {
+          window.coldSupabase.functions.invoke('validate-coupon', { body: couponBody({ quote: true }) }).then(function (res) {
+            var data = res && res.data;
+            if (!data || !data.quote) { quoteOff = true; return; }
+            takeQuote(data, sig);
+            if (quoteNow()) { renderTotals(); renderTierBanner(); }
+          }, function () {});
+        }, 300);
+      }
       var SPEND_TIERS = [
         { minSubtotal: 200, minRobux: 50000, pct: 25 },
         { minSubtotal: 100, minRobux: 26000, pct: 20 },
@@ -6669,7 +6696,8 @@
         return Math.round(sub * (1 - keep) * 100) / 100;
       }
       function computeDiscount() {
-        var sub = subtotal();
+        var sub = subtotal(), quote = quoteNow();
+        if (quote) return Math.max(0, Math.round((sub - quote.usd.total) * 100) / 100);
         var sale = saleEventDiscountUsd();
         var parts = [sale, appliedCoupon ? appliedCoupon.discountUsd : 0];
         var tier = currentSpendTier(Math.round((sub - sale) * 100) / 100);
@@ -6678,7 +6706,8 @@
         return Math.min(stackDiscounts(sub, parts), sub);
       }
       function computeRobuxDiscount(rbxSub) {
-        var sub = subtotal();
+        var sub = subtotal(), quote = quoteNow();
+        if (quote && quote.robux) return { finalTotal: quote.robux.total, discount: rbxSub - quote.robux.total, tierPct: quote.robux.tierPct };
         var usdReduction = stackDiscounts(sub, [saleEventDiscountUsd(), appliedCoupon ? appliedCoupon.discountUsd : 0]);
         var afterUsd = rbxSub;
         if (usdReduction > 0 && sub > 0) {
@@ -6708,6 +6737,9 @@
         return pick;
       }
       function tierBase(useRobux) {
+        var quote = quoteNow();
+        if (quote && !useRobux) return quote.usd.afterSale;
+        if (quote && quote.robux) return quote.robux.afterUsd;
         var sub = subtotal(), sale = saleEventDiscountUsd();
         if (!useRobux) return Math.max(0, Math.round((sub - sale) * 100) / 100);
         var off = stackDiscounts(sub, [sale, appliedCoupon ? appliedCoupon.discountUsd : 0]);
@@ -6851,6 +6883,7 @@
       function creditApplies(cur){var on=document.getElementById('coUseCredit');return !!(on&&on.checked&&coCreditPlan[cur]&&coCreditPlan[cur].applied>0);}
       function robuxCreditPaysAll(){return creditApplies('robux')&&coCreditPlan.robux.due<=0;}
       function renderTotals() {
+        askQuote();
         var sub = subtotal();
         var disc = computeDiscount(sub);
         var total = Math.max(0, sub - disc);
@@ -6993,13 +7026,13 @@
         clearTimeout(couponRecheckTimer);
         couponRecheckTimer = setTimeout(function () {
           if (!appliedCoupon) return;
-          var code = appliedCoupon.code, asked = couponSig();
-          window.coldSupabase.functions.invoke('validate-coupon', { body: { code: code, items: cartToItems() } }).then(function (res) {
+          var code = appliedCoupon.code, asked = couponSig(), sig = quoteSig(code);
+          window.coldSupabase.functions.invoke('validate-coupon', { body: couponBody({ code: code }) }).then(couponReply).then(function (data) {
             if (!appliedCoupon || appliedCoupon.code !== code || asked !== couponSig()) return;
-            var data = res && res.data;
             couponCartSig = asked;
             if (data && data.ok) {
               appliedCoupon.discountUsd = data.discountUsd;
+              takeQuote(data, sig);
             } else {
               appliedCoupon = null;
               var cm = document.getElementById('coCouponMsg');
@@ -7210,16 +7243,18 @@
         var code = (couponInput && couponInput.value || '').trim().toUpperCase();
         if (!code || !cart.length || !window.coldSupabase) return;
         couponApplyBtn.disabled = true;
-        window.coldSupabase.functions.invoke('validate-coupon', { body: { code: code, items: cartToItems() } })
-          .then(function (res) {
+        var askedCart = couponSig(), askedDeal = quoteSig();
+        window.coldSupabase.functions.invoke('validate-coupon', { body: couponBody({ code: code }) })
+          .then(couponReply)
+          .then(function (data) {
             couponApplyBtn.disabled = false;
-            var data = res && res.data, error = res && res.error;
-            if (error || !data || !data.ok) {
+            if (!data || !data.ok) {
               appliedCoupon = null;
               if (couponMsg) { couponMsg.className = 'co-coupon-msg no'; couponMsg.textContent = (data && data.error) || 'That code is invalid or no longer active.'; }
             } else {
               appliedCoupon = { code: data.code, discountUsd: data.discountUsd };
-              couponCartSig = couponSig();
+              couponCartSig = askedCart;
+              takeQuote(data, askedDeal + data.code);
               if (couponMsg) { couponMsg.className = 'co-coupon-msg ok'; couponMsg.textContent = data.note ? ('Code "' + data.code + '" applied. ' + data.note) : ('Code "' + data.code + '" applied!'); }
             }
             renderTotals();

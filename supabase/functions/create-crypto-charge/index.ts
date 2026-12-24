@@ -265,7 +265,7 @@ Deno.serve(async (req: Request) => {
     let discount = 0;
     let appliedCouponCode: string | null = null;
     if (body.couponCode) {
-      const couponResult = await resolveCoupon(admin, String(body.couponCode), lines);
+      const couponResult = await resolveCoupon(admin, String(body.couponCode), lines, user?.id ?? null);
       if (couponResult.ok) {
         discount = couponResult.discount;
         appliedCouponCode = couponResult.code;

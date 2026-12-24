@@ -411,6 +411,76 @@ export function clampCombinedDiscount(lines: PricedLine[], totalRawDiscount: num
   return Math.round(Math.max(0, Math.min(totalRawDiscount, headroom, subtotal)) * 100) / 100;
 }
 
+// What a cart costs in dollars: the same sum every order function charges.
+export function usdTotals(lines: PricedLine[], sale: SaleEvent | null, couponUsd: number): { subtotal: number; afterSale: number; discount: number; total: number; tierPct: number } {
+  const subtotal = lines.reduce((sum, li) => sum + li.unitPrice * li.qty, 0);
+  const saleDisc = saleEventDiscount(lines, sale).discount;
+  const tier = spendTierDiscount(lines, saleDisc);
+  const discount = clampCombinedDiscount(lines, stackDiscounts(subtotal, [saleDisc, couponUsd, tier.discount]));
+  return {
+    subtotal: Math.round(subtotal * 100) / 100,
+    afterSale: Math.max(0, Math.round((subtotal - saleDisc) * 100) / 100),
+    discount,
+    total: Math.max(0, Math.round((subtotal - discount) * 100) / 100),
+    tierPct: tier.pct,
+  };
+}
+
+// Takes each line's deal (bundle, bundle token or checkout cross-sell) off its
+// Robux price, never below the product's own Robux floor. Both lists come from
+// the same cart items, so they line up one to one.
+export function applyDealsToRobux(lines: RobuxPricedLine[], usdLines: PricedLine[]): void {
+  lines.forEach((li, i) => {
+    const u = usdLines[i];
+    if (!u || u.slug !== li.slug || li.licence === "resell" || li.disallowSales || !(u.dealPct > 0)) return;
+    const floored = Math.max(Math.round(li.unitRobux * (1 - u.dealPct / 100)), li.floorRobux);
+    if (floored < li.unitRobux) {
+      li.unitRobux = floored;
+      li.unitPriceUsd = u.unitPrice;
+      li.title = u.title;
+    }
+  });
+}
+
+// What a cart costs in Robux. The sale comes off each product's own Robux price
+// (the price its page and cart line show), so the lines add up to the total.
+// Converting it with one percentage for the whole cart, as before 2026-12-24,
+// moved the total away from them, since Robux prices have no fixed ratio to USD.
+// The coupon is worked out in USD and taken off as the same share.
+export function robuxTotals(lines: RobuxPricedLine[], usdLines: PricedLine[], sale: SaleEvent | null, couponUsd: number): { subtotal: number; afterUsd: number; total: number; tierPct: number } {
+  const subtotal = lines.reduce((sum, li) => sum + li.unitRobux * li.qty, 0);
+  const usdSubtotal = usdLines.reduce((sum, li) => sum + li.unitPrice * li.qty, 0);
+  const afterSale = lines.reduce((sum, li, i) => {
+    const u = usdLines[i], full = li.unitRobux * li.qty;
+    if (!u || u.slug !== li.slug || li.disallowSales || !(u.unitPrice > 0)) return sum + full;
+    const off = saleEventUnitOff(u, sale);
+    return sum + (off > 0 ? Math.max(Math.round(full * (1 - off / u.unitPrice)), Math.min(full, li.floorRobux * li.qty)) : full);
+  }, 0);
+  let afterUsd = couponUsd > 0 && usdSubtotal > 0 ? Math.round(afterSale * (1 - Math.min(1, couponUsd / usdSubtotal))) : afterSale;
+  // Held at the USD floors too, for a product with a dollar minimum but no Robux one.
+  const wanted = stackDiscounts(usdSubtotal, [saleEventDiscount(usdLines, sale).discount, couponUsd]);
+  const allowed = clampCombinedDiscount(usdLines, wanted);
+  if (wanted > 0 && allowed < wanted) afterUsd = Math.round(subtotal - (subtotal - afterUsd) * (allowed / wanted));
+  const tier = spendTierDiscountRobux(afterUsd, robuxLegalHeadroom(lines));
+  const total = Math.max(0, subtotal - clampCombinedDiscountRobux(lines, subtotal - afterUsd + tier.discountRobux));
+  return { subtotal, afterUsd, total, tierPct: tier.pct };
+}
+
+// Unpaid orders that hold a use of this code and that the buyer may drop to use
+// the code again. A guest order has no account to compare, so it only counts for
+// a single-use code, which was sent to one person.
+export async function ownUnpaidHolds(admin: any, code: string, usageLimit: number | null, buyerId: string | null, cols: string): Promise<any[]> {
+  const single = Number(usageLimit) === 1;
+  if (!single && !buyerId) return [];
+  let q = admin.from("orders").select(cols).eq("status", "pending").eq("coupon_reserved", true).eq("coupon_code", code);
+  if (!single) q = q.or(`user_id.eq.${buyerId},purchased_by_user_id.eq.${buyerId}`);
+  const { data } = await q.limit(10);
+  return ((data ?? []) as any[]).filter((o) => {
+    const owner = o.purchased_by_user_id || o.user_id;
+    return owner ? owner === buyerId : single;
+  });
+}
+
 export type CouponResolution =
   | { ok: true; code: string; discount: number; scopedSubtotal: number; note?: string }
   | { ok: false; error: string };
@@ -430,7 +500,12 @@ export type CouponResolution =
 // absorb and says so in `note` - the code still does something, it just
 // doesn't pretend a product can go below a price it's contractually not
 // allowed to.
-export async function resolveCoupon(admin: any, rawCode: string, lines: PricedLine[]): Promise<CouponResolution> {
+//
+// An order takes its use of the code when it is created, before it is paid, so a
+// buyer who left a checkout unpaid would be told their own code is used up. It
+// still resolves for them: reserveOrderDeals closes that order when they place
+// the new one, once it has checked that no payment is on its way.
+export async function resolveCoupon(admin: any, rawCode: string, lines: PricedLine[], buyerId: string | null): Promise<CouponResolution> {
   const code = String(rawCode || "").trim().toUpperCase();
   if (!code) return { ok: false, error: "Enter a code." };
 
@@ -440,7 +515,8 @@ export async function resolveCoupon(admin: any, rawCode: string, lines: PricedLi
   if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
     return { ok: false, error: "That code has expired." };
   }
-  if (coupon.usage_limit != null && coupon.usage_count >= coupon.usage_limit) {
+  if (coupon.usage_limit != null && coupon.usage_count >= coupon.usage_limit
+    && !(await ownUnpaidHolds(admin, coupon.code, coupon.usage_limit, buyerId, "id, user_id, purchased_by_user_id")).length) {
     return { ok: false, error: "That code has reached its usage limit." };
   }
 
@@ -544,19 +620,27 @@ export function saleEventRate(li: PricedLine, pct: number): number {
   return Math.max(0, 1 - (1 - pct / 100) * was / li.baseUnitPrice);
 }
 
+function saleCovers(li: PricedLine, sale: SaleEvent): boolean {
+  if (sale.exclude && sale.exclude.indexOf(li.slug) >= 0) return false;
+  if (sale.scope === "platform") return li.platform === sale.platform;
+  if (sale.scope === "category") return li.platform === sale.platform && li.cat === sale.category;
+  return true;
+}
+
+// What the sale takes off one unit, in whole cents, so a cart costs exactly the
+// sum of the sale prices shown for its items. Must match app.js's __saleLineKeep.
+export function saleEventUnitOff(li: PricedLine, sale: SaleEvent | null): number {
+  if (!sale || sale.pct <= 0 || li.disallowSales || !saleCovers(li, sale)) return 0;
+  return Math.round((li.unitPrice * saleEventRate(li, sale.pct) + 1e-9) * 100) / 100;
+}
+
 // The sale event's dollar discount for this cart - the scoped % off,
 // capped by the legal headroom of just the lines the sale covers. Zero if
 // there's no sale or nothing in scope.
 export function saleEventDiscount(lines: PricedLine[], sale: SaleEvent | null): { discount: number; pct: number } {
   if (!sale || sale.pct <= 0) return { discount: 0, pct: 0 };
-  const inScope = (li: PricedLine) => {
-    if (sale.exclude && sale.exclude.indexOf(li.slug) >= 0) return false;
-    if (sale.scope === "platform") return li.platform === sale.platform;
-    if (sale.scope === "category") return li.platform === sale.platform && li.cat === sale.category;
-    return true;
-  };
-  const scoped = lines.filter(inScope);
+  const scoped = lines.filter((li) => saleCovers(li, sale));
   if (!scoped.length) return { discount: 0, pct: 0 };
-  const raw = scoped.filter((li) => !li.disallowSales).reduce((sum, li) => sum + li.unitPrice * li.qty * saleEventRate(li, sale.pct), 0);
+  const raw = scoped.reduce((sum, li) => sum + saleEventUnitOff(li, sale) * li.qty, 0);
   return { discount: Math.max(0, Math.round((Math.min(raw, legalHeadroom(scoped)) + 1e-9) * 100) / 100), pct: sale.pct };
 }

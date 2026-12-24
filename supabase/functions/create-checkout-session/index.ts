@@ -187,7 +187,7 @@ Deno.serve(async (req: Request) => {
     let discount = 0;
     let appliedCouponCode: string | null = null;
     if (body.couponCode) {
-      const couponResult = await resolveCoupon(admin, String(body.couponCode), lines);
+      const couponResult = await resolveCoupon(admin, String(body.couponCode), lines, user?.id ?? null);
       // A coupon that no longer resolves (expired/deactivated/limit hit
       // between validate-coupon and now) just quietly doesn't apply rather
       // than blocking checkout - the shopper already saw the discount

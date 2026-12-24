@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
     let discount = 0;
     let appliedCouponCode: string | null = null;
     if (body.couponCode) {
-      const couponResult = await resolveCoupon(admin, String(body.couponCode), lines);
+      const couponResult = await resolveCoupon(admin, String(body.couponCode), lines, user?.id ?? null);
       // Same call as the Stripe flow: a coupon that stopped resolving between
       // validation and here quietly doesn't apply rather than failing the
       // whole order after the shopper already saw it accepted.
