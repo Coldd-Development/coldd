@@ -210,13 +210,15 @@
     doge: 'Dogecoin', bch: 'Bitcoin Cash', xlm: 'Stellar', ada: 'Cardano', dot: 'Polkadot', algo: 'Algorand',
     near: 'NEAR', xmr: 'Monero', celo: 'Celo', zksync: 'zkSync Era', linea: 'Linea'
   };
+  var NET_SUFFIX = { arbitrum: ['arb'], arb: ['arbitrum'], optimism: ['op'], op: ['optimism'], matic: ['polygon'], polygon: ['matic'], avaxc: ['avax'], eth: ['erc20'], trx: ['trc20'] };
   function netName(code) { var n = String(code || '').toLowerCase(); return NETWORKS[n] || (n ? n.toUpperCase() : ''); }
   function ticker(coin) {
     var c = String(coin.coin || coin.code || '').toLowerCase();
     var m = c.match(/^(usdt|usdc|dai|pyusd|busd|fdusd|tusd)/);
     if (m) return m[1].toUpperCase();
     var net = String(coin.network || '').toLowerCase();
-    if (net && c.length > net.length + 1 && c.slice(-net.length) === net) return c.slice(0, -net.length).toUpperCase();
+    var ends = net ? [net].concat(NET_SUFFIX[net] || []) : [];
+    for (var i = 0; i < ends.length; i++) if (c.length > ends[i].length + 1 && c.slice(-ends[i].length) === ends[i]) return c.slice(0, -ends[i].length).toUpperCase();
     return c.toUpperCase();
   }
   function amountText(n) {
@@ -273,6 +275,11 @@
       return '<div class="cp-item"><span class="cp-item-title">' + esc(i.title) + (i.qty > 1 ? ' <span class="cp-item-qty">x' + i.qty + '</span>' : '') +
         (i.addon ? ' <span class="cp-item-qty">Add-on</span>' : '') + '</span><span class="cp-item-amt">' + usd(i.usd * (i.qty || 1)) + '</span></div>';
     }).join('');
+    var off = Math.round((o.items.reduce(function (s, i) { return s + i.usd * (i.qty || 1); }, 0) - o.totalUsd) * 100) / 100;
+    if ($('cpDiscLine')) {
+      $('cpDiscLine').hidden = !(off > 0);
+      $('cpDisc').textContent = '-' + usd(off);
+    }
     $('cpTotal').textContent = usd(o.totalUsd);
     var creditRow = $('cpCreditLine');
     creditRow.hidden = !(o.creditUsd > 0);
@@ -286,10 +293,12 @@
     $('cpPay').hidden = true;
     $('cpPick').hidden = false;
     say('');
+    if (S.pay) (S.coins || []).forEach(function (c) { if (c.code === S.pay.coin) S.openCoin = ticker(c); });
     if (S.coins) { renderCoins(); return; }
     $('cpCoins').innerHTML = '<p class="co-hint">Loading coins…</p>';
     call('coins').then(function (d) {
       S.coins = d.coins || [];
+      if (S.pay) S.coins.forEach(function (c) { if (c.code === S.pay.coin) S.openCoin = ticker(c); });
       renderCoins();
       var search = $('cpSearch');
       if (search && S.coins.length > 8) search.hidden = false;
@@ -299,26 +308,86 @@
     });
   }
 
+  function baseName(c) {
+    var m = String(c.name || '').match(/^(.+?)\s*\(([^()]*)\)\s*$/);
+    if (!m) return String(c.name || '');
+    var inside = m[2].toLowerCase(), net = String(c.network || '').toLowerCase();
+    return inside === net || inside === netName(net).toLowerCase() ? m[1] : String(c.name);
+  }
+  function coinGroups() {
+    var by = {}, list = [];
+    (S.coins || []).forEach(function (c) {
+      var t = ticker(c);
+      if (!by['$' + t]) { by['$' + t] = { ticker: t, coins: [] }; list.push(by['$' + t]); }
+      by['$' + t].coins.push(c);
+    });
+    list.forEach(function (g) {
+      var main = g.coins.filter(function (c) { return String(c.code).toLowerCase() === g.ticker.toLowerCase(); })[0] ||
+        g.coins.filter(function (c) { return String(c.network).toLowerCase() === 'eth'; })[0] || g.coins[0];
+      g.logo = main.logo;
+      g.name = g.coins.length > 1 ? String(main.name || '').replace(/\s*\([^()]*\)\s*$/, '') : baseName(main);
+    });
+    return list;
+  }
+  function isLow(c) { return c.minUsd != null && c.minUsd > (S.order ? S.order.dueUsd : 0); }
+  function coinLogo(src) {
+    return '<span class="co-pay-ic">' + (src ? '<img src="' + esc(src) + '" alt="" width="26" height="26" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</span>';
+  }
+  function coinRow(c, logo, name, sub, cls) {
+    var low = isLow(c), cur = S.pay && S.pay.coin === c.code;
+    return '<button type="button" class="co-pay-btn cp-coin' + (cls || '') + (low ? ' co-pay-disabled' : '') + (cur ? ' active' : '') + '" data-coin="' + esc(c.code) + '"' +
+      (low ? ' aria-disabled="true"' : '') + '>' + coinLogo(logo) +
+      '<span class="co-pay-tx"><span class="co-pay-name">' + esc(name) + '</span>' + (sub ? '<span class="co-pay-sub">' + esc(sub) + '</span>' : '') + '</span>' +
+      '<span class="co-pay-amt' + (!low && /^(usdc|usdt)?(sol|matic|polygon|pol)$/i.test(c.code) ? ' cp-low-fee">Lowest fees' : '">' + (low ? 'Min ' + usd(c.minUsd) : '')) + '</span></button>';
+  }
+
   function renderCoins() {
     var list = $('cpCoins');
     var q = (($('cpSearch') || {}).value || '').trim().toLowerCase();
-    var due = S.order ? S.order.dueUsd : 0;
-    var coins = (S.coins || []).filter(function (c) {
-      if (!q) return true;
-      return (c.name + ' ' + c.code + ' ' + netName(c.network) + ' ' + ticker(c)).toLowerCase().indexOf(q) !== -1;
-    });
     if (!(S.coins || []).length) { list.innerHTML = '<p class="co-hint">No coins are available right now. ' + supportLine() + '</p>'; return; }
-    if (!coins.length) { list.innerHTML = '<p class="co-hint">No coins match your search.</p>'; return; }
-    list.innerHTML = coins.map(function (c) {
-      var low = c.minUsd != null && c.minUsd > due;
-      var cur = S.pay && S.pay.coin === c.code;
-      return '<button type="button" class="co-pay-btn cp-coin' + (low ? ' co-pay-disabled' : '') + (cur ? ' active' : '') + '" data-coin="' + esc(c.code) + '"' +
-        (low ? ' aria-disabled="true"' : '') + '>' +
-        '<span class="co-pay-ic">' + (c.logo ? '<img src="' + esc(c.logo) + '" alt="" width="26" height="26" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</span>' +
-        '<span class="co-pay-tx"><span class="co-pay-name">' + esc(ticker(c)) + '</span><span class="co-pay-sub">' + esc(c.name) +
-        (c.network && String(c.name).toLowerCase().indexOf(netName(c.network).toLowerCase()) === -1 ? ' · ' + esc(netName(c.network)) : '') + '</span></span>' +
-        '<span class="co-pay-amt' + (!low && /^(usdc|usdt)?(sol|matic|polygon|pol)$/i.test(c.code) ? ' cp-low-fee">Lowest fees' : '">' + (low ? 'Min ' + usd(c.minUsd) : '')) + '</span></button>';
+    var groups = coinGroups().map(function (g) {
+      var whole = !q || (g.ticker + ' ' + g.name).toLowerCase().indexOf(q) !== -1;
+      g.shown = whole ? g.coins : g.coins.filter(function (c) {
+        return (c.name + ' ' + c.code + ' ' + netName(c.network)).toLowerCase().indexOf(q) !== -1;
+      });
+      g.byNet = !whole;
+      return g;
+    }).filter(function (g) { return g.shown.length; });
+    if (!groups.length) { list.innerHTML = '<p class="co-hint">No coins match your search.</p>'; return; }
+    list.innerHTML = groups.map(function (g, n) {
+      if (g.coins.length === 1) {
+        var c = g.coins[0], net = netName(c.network);
+        return coinRow(c, c.logo, g.ticker, g.name + (net && g.name.toLowerCase().indexOf(net.toLowerCase()) === -1 ? ' · ' + net : ''));
+      }
+      var open = q ? g.byNet || groups.length === 1 : S.openCoin === g.ticker;
+      var allLow = g.coins.every(isLow);
+      var cur = S.pay && g.coins.some(function (c) { return c.code === S.pay.coin; });
+      return '<div class="cp-group' + (open ? ' open' : '') + '">' +
+        '<button type="button" class="co-pay-btn cp-coin cp-coin-head' + (cur ? ' active' : '') + '" data-group="' + esc(g.ticker) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="cpNets' + n + '">' +
+        coinLogo(g.logo) + '<span class="co-pay-tx"><span class="co-pay-name">' + esc(g.ticker) + '</span><span class="co-pay-sub">' + esc(g.name) + '</span></span>' +
+        '<span class="co-pay-amt">' + (allLow ? 'Min ' + usd(Math.min.apply(null, g.coins.map(function (c) { return c.minUsd; }))) : g.coins.length + ' networks') + '</span></button>' +
+        '<div class="cp-nets" id="cpNets' + n + '" role="group" aria-label="Choose the network for ' + esc(g.ticker) + '"' + (open ? '' : ' hidden') + '>' +
+        '<p class="cp-nets-label">Choose the network</p>' +
+        g.shown.map(function (c) {
+          var label = netName(c.network) || c.name;
+          var twin = g.coins.some(function (o) { return o !== c && (netName(o.network) || o.name) === label; });
+          return coinRow(c, c.logo, label, twin ? c.name : '', ' cp-net-opt');
+        }).join('') + '</div></div>';
     }).join('');
+  }
+  function toggleGroup(head) {
+    var box = head.closest('.cp-group'), open = !box.classList.contains('open');
+    Array.prototype.forEach.call($('cpCoins').querySelectorAll('.cp-group'), function (g) {
+      var on = open && g === box;
+      g.classList.toggle('open', on);
+      g.querySelector('.cp-coin-head').setAttribute('aria-expanded', on ? 'true' : 'false');
+      g.querySelector('.cp-nets').hidden = !on;
+    });
+    S.openCoin = open ? head.getAttribute('data-group') : '';
+    if (!open) return;
+    var list = $('cpCoins'), lr = list.getBoundingClientRect(), br = box.getBoundingClientRect();
+    if (br.top < lr.top || br.height > lr.height) list.scrollTop += br.top - lr.top;
+    else if (br.bottom > lr.bottom) list.scrollTop += br.bottom - lr.bottom;
   }
 
   function pickCoin(code, btn, renew) {
@@ -468,9 +537,11 @@
   root.addEventListener('click', function (e) {
     var coin = e.target.closest('.cp-coin');
     if (coin) {
+      if (coin.hasAttribute('data-group')) { toggleGroup(coin); return; }
       if (coin.classList.contains('co-pay-disabled')) {
         var c = (S.coins || []).filter(function (x) { return x.code === coin.getAttribute('data-coin'); })[0];
-        if (c) say(esc(ticker(c)) + ' needs an order of at least ' + usd(c.minUsd) + '. Pick another coin.', 'err');
+        var multi = coin.classList.contains('cp-net-opt');
+        if (c) say(esc(ticker(c)) + (multi ? ' on ' + esc(netName(c.network) || c.name) : '') + ' needs an order of at least ' + usd(c.minUsd) + '. Pick another ' + (multi ? 'network or coin.' : 'coin.'), 'err');
         return;
       }
       pickCoin(coin.getAttribute('data-coin'), coin, false);

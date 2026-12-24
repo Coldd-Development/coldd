@@ -87,9 +87,20 @@
     .cp-page .cp-coins { gap: 0; padding: 0; max-height: 470px; border-top: 1px solid var(--hairline); }
     .cp-page .cp-coins .cp-coin { grid-template-columns: 28px 1fr auto 12px; gap: 13px; margin: 0; padding: 12px 6px; min-height: 0; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; box-shadow: none; }
     @media (hover: hover) and (pointer: fine) { .cp-page .cp-coins .cp-coin:hover { background: rgba(255,255,255,0.035); } }
+    .cp-page .cp-coins > * { flex: 0 0 auto; }
+    .cp-page .cp-coins .cp-group .cp-coin { width: 100%; }
+    .cp-page .cp-coins .cp-coin.cp-coin-head::after { transform: translateY(-2px) rotate(135deg); transition: transform .18s var(--ease); }
+    .cp-page .cp-coins .cp-group.open .cp-coin.cp-coin-head::after { transform: translateY(2px) rotate(-45deg); }
+    .cp-page .cp-nets { padding: 10px 0 4px 41px; border-bottom: 1px solid var(--hairline); background: rgba(255,255,255,0.02); }
+    .cp-page .cp-nets[hidden] { display: none; }
+    [data-theme="light"] .cp-page .cp-nets { background: rgba(0,0,0,0.025); }
+    .cp-page .cp-nets-label { margin: 0 0 2px; padding: 0 6px; font-size: 12px; font-weight: 500; color: var(--fg-3); }
+    .cp-page .cp-coins .cp-net-opt { padding: 10px 6px; }
+    .cp-page .cp-coins .cp-net-opt:last-child { border-bottom: 0; }
+    @media (prefers-reduced-motion: reduce) { .cp-page .cp-coins .cp-coin.cp-coin-head::after { transition: none; } }
     .cp-page .cp-coins .cp-coin::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--fg-3); border-top: 1.5px solid var(--fg-3); transform: rotate(45deg); justify-self: start; }
     .cp-page .cp-coins .co-pay-name { font-size: 14px; color: var(--fg); }
-    .cp-page .cp-coins .co-pay-sub { font-size: 12px; color: var(--fg-3); }
+    .cp-page .cp-coins .co-pay-sub { display: block; font-size: 12px; color: var(--fg-3); }
     .cp-page .cp-coins .co-pay-amt { font-size: 12px; font-weight: 500; color: var(--fg-3); }
     .cp-page .cp-coins .co-pay-amt.cp-low-fee { color: var(--price); font-weight: 600; }
 
@@ -259,6 +270,7 @@
           <p class="cp-order-no" id="cpOrderNo"></p>
           <div class="cp-items" id="cpItems"></div>
           <div class="co-totals">
+            <div class="co-line co-disc" id="cpDiscLine" hidden><span>Discounts</span><span id="cpDisc">-$0.00</span></div>
             <div class="co-line" id="cpTotalLine" hidden><span>Order total</span><span id="cpTotal">$0.00</span></div>
             <div class="co-line co-disc" id="cpCreditLine" hidden><span>Store credit</span><span id="cpCredit">-$0.00</span></div>
             <div class="co-line co-grand"><span>To pay</span><span id="cpDue">$0.00</span></div>
@@ -461,6 +473,6 @@
       } catch (e) {}
     })();
   </script>
-  <script src="/crypto-pay.js?v=20261221flw"></script>
+  <script src="/crypto-pay.js?v=20261224coins"></script>
 </body>
 </html>
