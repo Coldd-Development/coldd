@@ -4323,6 +4323,7 @@
               if (!code) return;
               var link = location.origin + '/product/' + encodeURIComponent(cur.id) + '?ref=' + encodeURIComponent(code);
               if (navigator.clipboard) navigator.clipboard.writeText(link).catch(function () {});
+              if (window.__coldToast) window.__coldToast('Referral link copied', 'Buyers must accept optional cookies and sign in', 7000);
               var t = pdReferCopy.textContent; pdReferCopy.textContent = 'Copied!';
               setTimeout(function () { pdReferCopy.textContent = t; }, 1400);
             }).catch(function () {});
