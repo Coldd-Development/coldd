@@ -34,8 +34,8 @@
 // Action "parcel" ({ slug, check? }) is the page behind coldd.dev/parcel/<slug>: Parcel buyers have
 // no order here, so Parcel is asked whether the signed-in Discord or Roblox account owns
 // the listing (_shared/parcel_licence.ts, secret PARCEL_API_KEY). check: true only answers
-// yes or no, so the page shows its download button to owners alone; the click asks again,
-// adds the product to the buyer's Library (_shared/licence_import.ts) and records the download.
+// yes or no (and whether the Terms box is still needed), so the page shows its download button to
+// owners alone; the click asks again, refuses without the box (body.termsAccepted), adds the product to the buyer's Library (_shared/licence_import.ts) and records the download.
 // Downloading it later from the Library asks Parcel again too.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -43,7 +43,7 @@ import { cdnSignatureOk, cdnTrackedUrl, isCdnPath } from "../_shared/cdn.ts";
 import { downloadName, signPrivateDownload } from "../_shared/download.ts";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
 import { clientIp, clientNet, tooMany } from "../_shared/rate_limit.ts";
-import { importedStillValid, importLicence } from "../_shared/licence_import.ts";
+import { importedStillValid, importLicence, importTerms } from "../_shared/licence_import.ts";
 import { PARCEL_SLUG_RE, parcelAccount, parcelGift, parcelLicence } from "../_shared/parcel_licence.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -133,13 +133,15 @@ async function parcelDownload(req: Request, admin: any, userClient: any, body: a
   if (verdict === "unavailable") return json({ ok: false, code: "unavailable", account, error: "Parcel isn't answering right now. Please try again in a minute." }, 503);
   if (verdict === "no_listing") return json({ ok: false, code: "no_listing", account, error: "This product can't be downloaded here. Message us on Discord and we'll help." }, 404);
   if (verdict !== "owned") return json({ ok: false, code: "not_owned", account, error: "This account hasn't bought this product." }, 403);
-  if (body.check === true) return json({ ok: true, owned: true, account });
 
   const { data: product, error } = await admin.from("products").select("id, storage_path, title").eq("slug", slug).maybeSingle();
   if (error) return json({ ok: false, code: "unavailable", error: "Could not get your file. Please try again." }, 500);
   if (!product?.storage_path) return json({ ok: false, code: "no_listing", error: "This product can't be downloaded here. Message us on Discord and we'll help." }, 404);
+  const terms = await importTerms(admin, user.id, "parcel", product.id, body);
+  if (body.check === true) return json({ ok: true, owned: true, account, terms: !terms.ok });
+  if (!terms.ok) return json({ ok: false, code: "terms", account, error: "Refresh the page and agree to the Terms of Service to download." }, 403);
   const filename = downloadName(product.storage_path, product.title);
-  const orderId = await importLicence(admin, user.id, "parcel", `${me.platform}:${me.id}`, product.id);
+  const orderId = await importLicence(admin, user.id, "parcel", `${me.platform}:${me.id}`, product.id, terms);
   const url = orderId
     ? await trackedDownload(admin, product.storage_path, filename, { orderId, slug, userId: user.id, via: "account", ip: clientIp(req) }, 60)
     : await signPrivateDownload(admin, product.storage_path, filename, 60);

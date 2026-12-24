@@ -5,16 +5,38 @@
 // 20261224e. Callers must already have proven that the marketplace account is the buyer's.
 
 import { parcelStillHeld } from "./parcel_licence.ts";
+import { termsAcceptance } from "./terms.ts";
 
 export type ImportPlatform = "parcel" | "builtbybit" | "creatorstore" | "payhip" | "clearlydev";
 
+export type ImportTerms = { ok: boolean; accepted: { at: string; terms: string } | null };
+
+// Buyers agree to our Terms before a licence is added here (Terms 1.6(d)), once per product. Every
+// import goes through this. BuiltByBit is left out: its own terms cover those sales.
+// deno-lint-ignore no-explicit-any
+export async function importTerms(admin: any, userId: string, platform: ImportPlatform, productId: string, body: { termsAccepted?: unknown }): Promise<ImportTerms> {
+  if (platform === "builtbybit") return { ok: true, accepted: null };
+  const { data } = await admin.from("order_items").select("id, orders!inner(id)")
+    .eq("product_id", productId).eq("orders.user_id", userId).eq("orders.status", "paid").eq("orders.is_test", false)
+    .not("orders.terms_accepted", "is", null).limit(1);
+  if (data?.length) return { ok: true, accepted: null };
+  const now = termsAcceptance({ termsAccepted: body.termsAccepted });
+  return { ok: !!now, accepted: now && { at: now.at, terms: now.terms } };
+}
+
 // Returns the order that holds the licence, or null. Never throws: the buyer still gets the file.
 // deno-lint-ignore no-explicit-any
-export async function importLicence(admin: any, userId: string, platform: ImportPlatform, account: string, productId: string): Promise<string | null> {
+export async function importLicence(admin: any, userId: string, platform: ImportPlatform, account: string, productId: string, terms: ImportTerms): Promise<string | null> {
+  if (!terms.ok) return null;
   try {
     const { data, error } = await admin.rpc("import_licence", { p_user: userId, p_platform: platform, p_account: account, p_product: productId });
     if (error) console.error("[licence-import] not added to the Library:", platform, error.message);
-    return error ? null : (data ?? null);
+    if (error || !data) return null;
+    if (terms.accepted) {
+      const { error: saveErr } = await admin.from("orders").update({ terms_accepted: terms.accepted }).eq("id", data).not("imported_from", "is", null);
+      if (saveErr) console.error("[licence-import] Terms acceptance not saved:", saveErr.message);
+    }
+    return data;
   } catch (err) {
     console.error("[licence-import] not added to the Library:", platform, err);
     return null;

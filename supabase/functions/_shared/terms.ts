@@ -1,5 +1,5 @@
 // The "Last updated" dates of the published legal pages. Bump them whenever
-// terms-of-service/ or resell-license/ change, then redeploy the four order
+// terms-of-service/ or resell-license/ change, then redeploy get-download-url and the four order
 // functions: the version is saved with each order as proof of what the buyer
 // agreed to at checkout.
 export const TERMS_VERSION = "2026-12-24";
