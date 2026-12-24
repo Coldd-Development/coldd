@@ -158,7 +158,7 @@ export function resetParcelListings(): void { listed = null; }
 //
 // The code is worked out from the account's own id, so the coupons row is also the record
 // that it was given. Never delete these rows, even once used or expired. 0 switches it off.
-export const PARCEL_GIFT_PCT = 0;
+export const PARCEL_GIFT_PCT = 10;
 const GIFT_DAYS = 14;
 
 async function giftCode(who: string): Promise<string> {
