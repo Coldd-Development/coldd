@@ -149,7 +149,7 @@ async function finalizeHistory(admin: ReturnType<typeof createClient>) {
         .in("path", [`/product/${slug}`, `/product/${slug}/`]).gte("created_at", row.started_at).lte("created_at", nowIso);
       views = count || 0;
       const { data: items } = await admin.from("order_items").select("qty, unit_price_usd, licence, orders!inner(status, created_at)")
-        .eq("product_id", row.product_id).eq("orders.status", "paid").gte("orders.created_at", row.started_at).lte("orders.created_at", nowIso);
+        .eq("product_id", row.product_id).eq("orders.status", "paid").is("orders.imported_from", null).gte("orders.created_at", row.started_at).lte("orders.created_at", nowIso);
       for (const it of items ?? []) {
         // deno-lint-ignore no-explicit-any
         const r = it as any;

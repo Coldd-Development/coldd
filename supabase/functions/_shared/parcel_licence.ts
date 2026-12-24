@@ -120,7 +120,9 @@ async function listingIds(slug: string, f: Fetch): Promise<string[] | null> {
   return listed ? listed.map.get(slug) ?? null : null;
 }
 
-export async function parcelLicence(slug: string, account: ParcelAccount, f: Fetch = fetch): Promise<ParcelVerdict> {
+type ParcelId = Pick<ParcelAccount, "platform" | "id">;
+
+export async function parcelLicence(slug: string, account: ParcelId, f: Fetch = fetch): Promise<ParcelVerdict> {
   const products = await listingIds(slug, f);
   if (products === null) return "unavailable";
   if (!products.length) return "no_listing";
@@ -134,6 +136,19 @@ export async function parcelLicence(slug: string, account: ParcelAccount, f: Fet
   }));
   if (answers.some((a) => a === true)) return "owned";
   return answers.some((a) => a === null) ? "unavailable" : "not_owned";
+}
+
+// For a product already in someone's Library: false only when Parcel clearly says that none
+// of these accounts holds the licence any more (refunded, revoked or transferred). An error,
+// a 404 or a listing that no longer uses our link says nothing, so it is not a false.
+export async function parcelStillHeld(slug: string, accounts: ParcelId[], f: Fetch = fetch): Promise<boolean> {
+  const products = await listingIds(slug, f);
+  if (!products?.length || !accounts.length) return true;
+  const answers = await Promise.all(accounts.flatMap((a) => products.map(async (pid) => {
+    const r = await parcelGet(`/whitelist/check/${a.platform}/${encodeURIComponent(a.id)}?product_id=${encodeURIComponent(pid)}`, f);
+    return !(r.status === 200 && r.body?.data?.owns_license === false);
+  })));
+  return answers.some(Boolean);
 }
 
 export function resetParcelListings(): void { listed = null; }

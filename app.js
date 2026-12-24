@@ -5116,7 +5116,7 @@
         var seen = [];
         orders.forEach(function (o) {
           if (o.status !== 'paid') return;
-          var gift = o.source === 'granted' || !!o.purchased_by_user_id;
+          var gift = (o.source === 'granted' && !o.imported_from) || !!o.purchased_by_user_id;
           (o.order_items || []).forEach(function (i) {
             var existing = bySlug[i.product_slug];
             if (!existing) seen.push(i.product_slug);
@@ -5346,7 +5346,7 @@
       }
       function loadRealData(userId) {
         var run = ++realDataRun;
-        var ORDER_COLS = 'id, created_at, status, source, purchased_by_user_id, currency, subtotal_usd, discount_usd, store_credit_applied, credit_currency, total_usd, total_robux, payment_method, payment_provider, order_items(product_slug, title, qty, licence, products(image))';
+        var ORDER_COLS = 'id, created_at, status, source, imported_from, purchased_by_user_id, currency, subtotal_usd, discount_usd, store_credit_applied, credit_currency, total_usd, total_robux, payment_method, payment_provider, order_items(product_slug, title, qty, licence, products(image))';
         Promise.all([
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('user_id', userId).order('created_at', { ascending: false }),
           window.coldSupabase.from('orders').select(ORDER_COLS).eq('purchased_by_user_id', userId).order('created_at', { ascending: false }),
@@ -5368,8 +5368,9 @@
             orders.concat(sentGiftOrders).forEach(function (o) { o.addons = addonsByOrder[o.id] || []; });
             var ownOrderIds = {}; orders.forEach(function (o) { ownOrderIds[o.id] = true; });
             DASH_ADDONS = addonRows.filter(function (a) { return ownOrderIds[a.order_id]; });
-            renderOverview(orders);
-            renderPurchases(orders, sentGiftOrders);
+            var placed = orders.filter(function (o) { return !o.imported_from; });
+            renderOverview(placed);
+            renderPurchases(placed, sentGiftOrders);
             renderOwnedAndDownloads(orders);
           });
           var hasResell = orders.some(function (o) {

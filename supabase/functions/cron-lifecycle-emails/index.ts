@@ -610,7 +610,7 @@ async function runRepeatBuyer(admin: any, config: Config | undefined, supabaseUr
   if (!config || !config.enabled) return { sent: 0, skipped: 0 };
   const cutoff = new Date(Date.now() - config.delay_hours * 3_600_000).toISOString();
   const { data: orders } = await admin.from("orders")
-    .select("user_id, paid_at").eq("status", "paid").not("user_id", "is", null)
+    .select("user_id, paid_at").eq("status", "paid").not("paid_at", "is", null).not("user_id", "is", null)
     .order("paid_at", { ascending: false }).limit(MAX_PER_AUTOMATION * 6);
   // deno-lint-ignore no-explicit-any
   const byUser = new Map<string, any[]>();
@@ -677,7 +677,7 @@ async function runWinback(admin: any, config: Config | undefined, supabaseUrl: s
   if (!config || !config.enabled) return { sent: 0, skipped: 0 };
   const cutoff = new Date(Date.now() - config.delay_hours * 3_600_000).toISOString();
   const { data: orders } = await admin.from("orders")
-    .select("user_id, paid_at").eq("status", "paid").not("user_id", "is", null)
+    .select("user_id, paid_at").eq("status", "paid").not("paid_at", "is", null).not("user_id", "is", null)
     .order("paid_at", { ascending: false }).limit(MAX_PER_AUTOMATION * 8);
   const lastByUser = new Map<string, string>();
   for (const o of orders || []) { if (!lastByUser.has(o.user_id)) lastByUser.set(o.user_id, o.paid_at); }

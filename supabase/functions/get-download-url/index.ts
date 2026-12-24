@@ -34,13 +34,16 @@
 // Action "parcel" ({ slug, check? }) is the page behind coldd.dev/parcel/<slug>: Parcel buyers have
 // no order here, so Parcel is asked whether the signed-in Discord or Roblox account owns
 // the listing (_shared/parcel_licence.ts, secret PARCEL_API_KEY). check: true only answers
-// yes or no, so the page shows its download button to owners alone; the click asks again.
+// yes or no, so the page shows its download button to owners alone; the click asks again,
+// adds the product to the buyer's Library (_shared/licence_import.ts) and records the download.
+// Downloading it later from the Library asks Parcel again too.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cdnSignatureOk, cdnTrackedUrl, isCdnPath } from "../_shared/cdn.ts";
 import { downloadName, signPrivateDownload } from "../_shared/download.ts";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
 import { clientIp, clientNet, tooMany } from "../_shared/rate_limit.ts";
+import { importedStillValid, importLicence } from "../_shared/licence_import.ts";
 import { PARCEL_SLUG_RE, parcelAccount, parcelGift, parcelLicence } from "../_shared/parcel_licence.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -62,23 +65,25 @@ function json(body: unknown, status = 200) {
   });
 }
 
+const ENDED = { ok: false, code: "LICENCE_ENDED", error: "This licence has ended on Parcel." };
+
 type Start = { orderId?: string; slug?: string; addonId?: string; userId?: string | null; via: "account" | "guest"; ip: string };
 
 // deno-lint-ignore no-explicit-any
-async function trackedDownload(admin: any, storagePath: string, name: string, s: Start): Promise<string | null> {
+async function trackedDownload(admin: any, storagePath: string, name: string, s: Start, ttl = SIGNED_URL_TTL_SECONDS): Promise<string | null> {
   try {
     if (isCdnPath(storagePath)) {
       const { data: logId, error } = await admin.rpc("download_log_start", {
         p_order: s.orderId ?? null, p_slug: s.slug ?? null, p_addon: s.addonId ?? null, p_user: s.userId ?? null,
         p_path: storagePath, p_file: name, p_via: s.via, p_ip: s.ip,
       });
-      if (logId) return await cdnTrackedUrl(storagePath, name, String(logId), SIGNED_URL_TTL_SECONDS);
+      if (logId) return await cdnTrackedUrl(storagePath, name, String(logId), ttl);
       console.error("[get-download-url] download not recorded:", error?.message ?? "no order found");
     }
   } catch (err) {
     console.error("[get-download-url] download not recorded:", err);
   }
-  return await signPrivateDownload(admin, storagePath, name, SIGNED_URL_TTL_SECONDS);
+  return await signPrivateDownload(admin, storagePath, name, ttl);
 }
 
 // deno-lint-ignore no-explicit-any
@@ -130,13 +135,16 @@ async function parcelDownload(req: Request, admin: any, userClient: any, body: a
   if (verdict !== "owned") return json({ ok: false, code: "not_owned", account, error: "This account hasn't bought this product." }, 403);
   if (body.check === true) return json({ ok: true, owned: true, account });
 
-  const { data: product, error } = await admin.from("products").select("storage_path, title").eq("slug", slug).maybeSingle();
+  const { data: product, error } = await admin.from("products").select("id, storage_path, title").eq("slug", slug).maybeSingle();
   if (error) return json({ ok: false, code: "unavailable", error: "Could not get your file. Please try again." }, 500);
   if (!product?.storage_path) return json({ ok: false, code: "no_listing", error: "This product can't be downloaded here. Message us on Discord and we'll help." }, 404);
   const filename = downloadName(product.storage_path, product.title);
-  const url = await signPrivateDownload(admin, product.storage_path, filename, 60);
+  const orderId = await importLicence(admin, user.id, "parcel", `${me.platform}:${me.id}`, product.id);
+  const url = orderId
+    ? await trackedDownload(admin, product.storage_path, filename, { orderId, slug, userId: user.id, via: "account", ip: clientIp(req) }, 60)
+    : await signPrivateDownload(admin, product.storage_path, filename, 60);
   if (!url) return json({ ok: false, code: "unavailable", account, error: "Could not get your file. Please try again." }, 500);
-  return json({ ok: true, url, filename, account, gift: await parcelGift(admin, me, user, rbx) });
+  return json({ ok: true, url, filename, account, inLibrary: !!orderId, gift: await parcelGift(admin, me, user, rbx) });
 }
 
 Deno.serve(async (req: Request) => {
@@ -212,7 +220,7 @@ Deno.serve(async (req: Request) => {
       // (see _shared/order_access.ts)
       const q = admin
         .from("orders")
-        .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test, order_items(product_slug)");
+        .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test, imported_from, import_ref, platform_sales(buyer_ref), order_items(product_slug)");
       const { data: order, error: orderErr } = await (
         sessionId ? q.eq("stripe_checkout_session_id", sessionId) : q.eq("id", orderId)
       ).maybeSingle();
@@ -223,6 +231,7 @@ Deno.serve(async (req: Request) => {
 
       owned = (order!.order_items || []).some((i: { product_slug: string }) => i.product_slug === slug);
       if (!owned) return json({ ok: false, error: "That product isn't on this order." }, 403);
+      if (order!.imported_from && !(await importedStillValid(admin, order!, slug))) return json(ENDED, 403);
       start.orderId = order!.id;
       start.via = verdict.via === "account" ? "account" : "guest";
     } else {
@@ -239,14 +248,21 @@ Deno.serve(async (req: Request) => {
       const staff = await callerIsStaff();
       let ownQ = admin
         .from("order_items")
-        .select("id, orders!inner(user_id, status, is_test)")
+        .select("id, orders!inner(id, user_id, status, is_test, imported_from, import_ref, platform_sales(buyer_ref))")
         .eq("product_slug", slug)
         .eq("orders.user_id", userData.user.id)
         .eq("orders.status", "paid");
       if (!staff) ownQ = ownQ.eq("orders.is_test", false);
-      const { data: rows, error: ownedErr } = await ownQ.limit(1);
+      const { data: rows, error: ownedErr } = await ownQ.limit(50);
       if (ownedErr) return json({ ok: false, error: "Could not verify ownership." }, 500);
-      owned = !!rows && rows.length > 0;
+      // deno-lint-ignore no-explicit-any
+      const held = (rows ?? []).map((r: any) => Array.isArray(r.orders) ? r.orders[0] : r.orders);
+      // deno-lint-ignore no-explicit-any
+      owned = held.some((o: any) => !o.imported_from);
+      if (!owned && held.length) {
+        for (const o of held) if (await importedStillValid(admin, o, slug)) owned = true;
+        if (!owned) return json(ENDED, 403);
+      }
       start.userId = userData.user.id;
     }
     if (!owned) return json({ ok: false, error: "You don't own this product." }, 403);

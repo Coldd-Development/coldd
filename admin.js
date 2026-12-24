@@ -675,7 +675,7 @@
     // supabase/roblox_group_sync_teardown.sql, which deleted the ones that
     // had already accumulated). Belt-and-suspenders: keeps this list real
     // even if that function is ever re-invoked without being re-enabled here.
-    return window.coldSupabase.from('orders').select('*, order_items(*)').not('source', 'in', '("parcel","robux")').order('created_at', { ascending: false }).limit(20000).then(function (res) {
+    return window.coldSupabase.from('orders').select('*, order_items(*)').not('source', 'in', '("parcel","robux")').is('imported_from', null).order('created_at', { ascending: false }).limit(20000).then(function (res) {
       if (res.error) { console.error('[admin] failed to load orders:', res.error.message); if (!readAgain('orders', refreshOrders)) { ORDERS_LOADED = true; renderAll(); } return; }
       READ_TRIES.orders = 0;
       var rows = res.data || [];
