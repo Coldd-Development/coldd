@@ -149,8 +149,8 @@ const GATE_ADMIN_ASSETS = ['admin.js', 'admin-agency.js', 'admin-finances.js', '
 
 // ErrorDocument: missing URLs got the hosting panel's default page instead of 404.html.
 // /<code> (when no such file or folder exists) and /go/<code>: short campaign links,
-// answered by the ?link= branch below.
-const GATE_HTACCESS = "ErrorDocument 404 /404.html\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteRule ^go/([A-Za-z0-9-]{1,60})/?$ /gate.php?link=\$1 [L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^([A-Za-z0-9-]{1,60})/?$ /gate.php?link=\$1 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
+// answered by the ?link= branch below. /parcel/<slug>: the download page for Parcel buyers.
+const GATE_HTACCESS = "ErrorDocument 404 /404.html\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^gate-probe-check$ /gate.php?probe=2 [L]\nRewriteRule ^go/([A-Za-z0-9-]{1,60})/?$ /gate.php?link=\$1 [L]\nRewriteRule ^parcel/[A-Za-z0-9-]{1,120}/?$ /gate.php [L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^([A-Za-z0-9-]{1,60})/?$ /gate.php?link=\$1 [L]\nRewriteCond %{REQUEST_URI} /$\nRewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}index.html -f\nRewriteRule ^ /gate.php [L]\n</IfModule>\n";
 
 // Page files are owner-only while closed, so the web server cannot hand them out by
 // their .html name; gate.php runs as the owner and still reads them.
@@ -379,6 +379,10 @@ if (isset($_GET['link'])) {
 $uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
 $path = rawurldecode((string)parse_url($uri, PHP_URL_PATH));
 $root = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__));
+// /parcel/<slug> is one page for every product: it is served as /parcel/, with the
+// product's name and picture filled in by gate_serve_parcel().
+$parcel = '';
+if (preg_match('#^/parcel/([a-z0-9][a-z0-9-]{0,119})/?$#iD', $path, $pm)) { $parcel = strtolower($pm[1]); $path = '/parcel/'; }
 $file = ($root && substr($path, -1) === '/') ? realpath($root . $path . 'index.html') : false;
 // The rules below match on $path, so it must name the very folder of the file served:
 // "/signin/../shop/" would otherwise pass as a sign-in page and serve the shop.
@@ -397,6 +401,27 @@ function gate_serve(string $file, bool $private): void {
     header('Last-Modified: ' . gmdate('D, d M Y H:i:s', (int)filemtime($file)) . ' GMT');
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
     readfile($file);
+    exit;
+}
+
+// The name and picture come from the product's own pre-built page (already escaped there);
+// without one the page keeps its plain wording.
+function gate_serve_parcel(string $root, string $file, string $slug, bool $private): void {
+    header('Content-Type: text/html; charset=utf-8');
+    header($private ? 'Cache-Control: private, no-store' : 'Cache-Control: no-cache');
+    header('X-Robots-Tag: noindex');
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
+    $html = (string)@file_get_contents($file);
+    $shell = $root . '/product/' . $slug . '/index.html';
+    $src = is_file($shell) ? (string)@file_get_contents($shell, false, null, 0, 60000) : '';
+    if (preg_match('#<meta property="og:title" content="([^"<>]{1,200})"#', $src, $m)) {
+        $html = str_replace('Your coldd purchase', (string)preg_replace('/ - coldd$/', '', $m[1]), $html);
+    }
+    if (preg_match('#<meta property="og:image" content="https://cdn\.coldd\.dev/media/([^"<>?\s]{1,400})"#', $src, $m)) {
+        $html = str_replace(['content="https://coldd.dev/banner.jpg"', 'src="/banner.jpg"'],
+            ['content="https://cdn.coldd.dev/media/' . $m[1] . '"', 'src="/thumb.php/640/media/' . $m[1] . '.webp"'], $html);
+    }
+    echo $html;
     exit;
 }
 
@@ -459,6 +484,7 @@ register_shutdown_function(function () use ($root, $mode): void {
     flock($h, LOCK_UN);
     fclose($h);
 });
+if ($parcel !== '' && ($mode !== 'maintenance' || gate_pass_ok())) gate_serve_parcel((string)$root, $file, $parcel, $mode === 'maintenance');
 if ($mode !== 'maintenance') gate_serve($file, false);
 if (gate_pass_ok()) gate_serve($file, true);
 

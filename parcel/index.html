@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('coldd_theme');if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light');}catch(e){}try{if(localStorage.getItem('coldd_auth')==='in')document.documentElement.classList.add('auth-in');}catch(e){}</script>
+  <script>try{var _gp=location.pathname.replace(/\/+$/,'')||'/';if(localStorage.getItem('coldd_site_mode')==='maintenance'&&!/^\/(signin|signup|forgot|reset|callback|roblox-callback|admin)(\/|$)/.test(_gp)){var _gd=document.documentElement;_gd.style.visibility='hidden';window.__coldGateHold=setTimeout(function(){try{_gd.style.visibility=''}catch(e){}},10000);}}catch(e){}</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Your coldd purchase</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <meta name="description" content="Download the coldd product you bought on Parcel." />
+  <meta name="robots" content="noindex" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="coldd Development" />
+  <meta property="og:title" content="Your coldd purchase" />
+  <meta property="og:description" content="Download the coldd product you bought on Parcel." />
+  <meta property="og:image" content="https://coldd.dev/banner.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#15161b" />
+
+
+  <link rel="stylesheet" href="/styles.css?v=20261221flw" />
+  <style id="parcelCss">
+    .pc-page { padding: 118px 20px 96px; display: flex; justify-content: center; }
+    .pc-card { width: 100%; max-width: 460px; background: var(--bg-2); border-radius: var(--r); overflow: hidden; }
+    .pc-card::before { display: none; }
+    .pc-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: rgba(255,255,255,0.04); }
+    .pc-body { padding: 26px 28px 28px; }
+    .pc-body h1 { font-size: 23px; line-height: 1.22; font-weight: 700; letter-spacing: -0.025em; margin: 0 0 20px; overflow-wrap: anywhere; }
+    .pc-msg { font-size: 14.5px; line-height: 1.5; color: var(--fg); margin: 0 0 16px; }
+    .pc-msg:empty, .pc-body [hidden] { display: none !important; }
+    .pc-actions { display: flex; flex-direction: column; gap: 10px; }
+    .pc-actions .btn { width: 100%; justify-content: center; min-height: 48px; }
+    .pc-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 18px 0 0; font-size: 13.5px; }
+    .pc-links a, .pc-links button, .pc-legal a { color: var(--fg-2); text-decoration: underline; text-underline-offset: 3px; }
+    .pc-links button { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    .pc-links a:hover, .pc-links button:hover, .pc-legal a:hover { color: var(--fg); }
+    .pc-legal { font-size: 12.5px; line-height: 1.5; color: var(--fg-3); margin: 18px 0 0; }
+    @media (max-width: 520px) { .pc-page { padding: 92px 16px 72px; } .pc-body { padding: 22px 20px 24px; } }
+  </style>
+</head>
+<body>
+  <div class="backdrop"></div>
+  <div class="scrim"></div>
+
+  <div class="announce" id="announce">
+    <div class="announce-inner">
+      <p class="announce-msg"><a class="announce-link" href="/shop" data-arrow="1">Shop the sale</a></p>
+    </div>
+    <button class="announce-x" id="announceX" type="button" aria-label="Dismiss announcement"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a class="brand" href="/" aria-label="coldd home">
+        <img class="logo" src="/logo.png" alt="coldd" />
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <span class="nav-set">
+          <a href="/">Home</a><a href="/shop" id="shopLink">Shop</a><a href="/about" id="aboutLink">About Us</a>
+        </span>
+        <span class="nav-search-wrap">
+          <button class="nav-search" id="searchBtn" type="button" aria-label="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+          <input maxlength="120" class="nav-search-input" id="searchInput" type="text" placeholder="Start your search" aria-label="Search" />
+        </span>
+      </nav>
+      <div class="nav-cta">
+        <div class="nav-notif" id="notifWrap" hidden>
+          <button class="nav-account" id="notifBtn" type="button" aria-label="Notifications">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 4.5 1.2 6.6 2.1 7.7.5.6.1 1.3-.6 1.3H4.5c-.7 0-1.1-.7-.6-1.3C4.8 14.6 6 12.5 6 8"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="notif-badge" id="notifBadge" hidden>0</span>
+          </button>
+          <div class="notif-panel" id="notifPanel" hidden>
+            <div class="notif-panel-head"><h3>Notifications</h3><button type="button" class="notif-mark-all" id="notifMarkAll">Mark all read</button></div>
+            <div class="notif-list" id="notifList"></div>
+          </div>
+        </div>
+        <button class="nav-account" id="accountBtn" type="button" aria-label="Account / sign in">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+        </button>
+
+        <a class="nav-shop-mobile" href="/shop">Shop</a>
+
+        <a class="btn btn-primary" href="https://discord.gg/coldd" target="_blank" rel="noopener">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>
+          <span class="txt">Join</span>
+        </a>
+        <button class="menu-btn" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="nav-mega" id="navMega" aria-hidden="true">
+    <div class="nav-mega-inner glass">
+      <div class="nav-mega-main">
+        <div class="nav-mega-tabs" role="tablist" aria-label="Shop platform">
+          <button class="nmt-tab active" type="button" data-platform="roblox" role="tab" aria-selected="true">Roblox</button>
+        </div>
+        <div class="nav-mega-cats" data-platform-panel="roblox">
+          <a href="/shop/game-templates/">Game Templates</a>
+          <a href="/shop/maps/">Maps</a>
+          <a href="/shop/scripts-ui/">Scripts &amp; UI</a>
+          <a href="/shop/graphics/">Graphics</a>
+          <a href="/shop/buildings/">Buildings</a>
+          <a href="/shop/assets/">Assets</a>
+          <a href="/shop/uniforms-gear/">Uniforms &amp; Gear</a>
+          <a href="/shop/boats/">Boats</a>
+          <a href="/shop/weapons/">Weapons</a>
+          <a href="/shop/vehicles/">Vehicles</a>
+          <a href="/shop/animations-vfx/">Animations &amp; VFX</a>
+        </div>
+      </div>
+      <a class="nav-mega-feature" href="/shop?sort=newest" id="navMegaFeature" data-href-roblox="/shop?sort=newest" data-img-roblox="/new-release.jpg">
+        <span class="nmf-img" style="background-image:url('/new-release.jpg')"></span>
+        <span class="nmf-tag">New</span>
+        <span class="nmf-title">New Releases</span>
+        <span class="nmf-go has-arrow">Browse all</span>
+      </a>
+    </div>
+  </div>
+
+    <main class="page">
+    <div class="pc-page">
+      <section class="glass pc-card" id="pcCard">
+        <img class="pc-img" id="pcImg" src="/banner.jpg" alt="" width="460" height="259" />
+        <div class="pc-body">
+          <h1 id="pcTitle">Your coldd purchase</h1>
+          <p class="pc-msg" id="pcMsg" role="status" aria-live="polite"></p>
+          <div class="pc-actions">
+            <button class="btn btn-primary" type="button" id="pcDownload" hidden>Download</button>
+            <button class="auth-oauth" type="button" id="pcDiscord" hidden><svg viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> <span>Continue with Discord</span></button>
+            <button class="auth-oauth" type="button" id="pcRoblox" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"/></svg> <span>Continue with Roblox</span></button>
+          </div>
+          <div class="pc-links" id="pcLinks" hidden>
+            <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Get help on Discord</a>
+            <button type="button" id="pcSwitch" hidden>Use another account</button>
+          </div>
+          <p class="pc-legal">We check your Discord or Roblox ID with Parcel to confirm you bought this. By continuing you agree to our <a href="/terms-of-service/">Terms</a> and <a href="/privacy-policy/">Privacy Policy</a>.</p>
+          <noscript><p class="pc-msg">Turn on JavaScript and reload the page to download your file.</p></noscript>
+        </div>
+      </section>
+    </div>
+  </main>
+
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/" aria-label="coldd home"><img class="logo" src="/logo.png" alt="coldd" /></a>
+        </div>
+
+        <div class="foot-col">
+          <h3>Explore</h3>
+          <a href="/">Home</a>
+          <a href="/shop">Products</a>
+          <a href="/faq">FAQ</a>
+        </div>
+
+        <div class="foot-col">
+          <h3>Our Assets</h3>
+          <a href="/shop">All products</a>
+          <a href="/shop/game-templates/">Game Templates</a>
+          <a href="/shop/maps/">Maps</a>
+          <a href="/shop/scripts-ui/">Scripts &amp; UI</a>
+          <a href="/shop/graphics/">Graphics</a>
+          <a href="/shop/buildings/">Buildings</a>
+          <a href="/shop/assets/">Assets</a>
+          <a href="/shop/uniforms-gear/">Uniforms &amp; Gear</a>
+          <a href="/shop/boats/">Boats</a>
+          <a href="/shop/vehicles/">Vehicles</a>
+          <a href="/shop/weapons/">Weapons</a>
+          <a href="/shop/animations-vfx/">Animations &amp; VFX</a>
+        </div>
+
+        <div class="foot-col">
+          <h3>Account</h3>
+          <a href="/signin">Sign in</a>
+          <a href="/signup">Create Account</a>
+          <a href="/dashboard">Dashboard</a>
+        </div>
+
+        <div class="foot-col">
+          <h3>Contact</h3>
+          <a href="/contact">Contact Form</a>
+          <a href="mailto:support@coldd.dev">support@coldd.dev</a>
+          <a href="https://discord.gg/coldd" target="_blank" rel="noopener">Discord</a>
+        </div>
+
+        <div class="foot-col">
+          <h3>Legal</h3>
+          <a href="/privacy-policy">Privacy Policy</a>
+          <a href="/terms-of-service">Terms of Service</a>
+          <a href="/refund-policy">Refund Policy</a>
+          <a href="/resell-license">Resell Licence Terms</a>
+        </div>
+      </div>
+
+      <div class="foot-bottom">
+        <span class="muted">© 2026 coldd Development · Not affiliated with Roblox Corporation · ABN: 34 127 589 633</span>
+        <div class="foot-social">
+          <a href="https://discord.gg/coldd" target="_blank" rel="noopener" aria-label="coldd on Discord"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg></a>
+          <a href="https://x.com/ColddDev" target="_blank" rel="noopener" aria-label="coldd on X"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+          <a href="https://www.youtube.com/@ColddDev" target="_blank" rel="noopener" aria-label="coldd on YouTube"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
+          <a href="https://www.tiktok.com/@coldd.dev" target="_blank" rel="noopener" aria-label="coldd on TikTok"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="tc" id="topControls">
+  <div class="cur-switch" id="curSwitch" role="group" aria-label="Currency">
+    <button type="button" class="cur-opt" id="curFiat" aria-haspopup="listbox" aria-expanded="false">USD <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="cur-opt cur-opt-robux" id="curRobux"><svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><g transform="translate(0,-20)"><path d="M15.6,25.1c0.9,0.5,1.4,1.5,1.4,2.5v4.8c0,1-0.5,2-1.4,2.5l-4.1,2.4c-0.9,0.5-2,0.5-2.9,0l-4.1-2.4c-1-0.5-1.5-1.5-1.5-2.5v-4.8c0-1,0.6-2,1.4-2.5l4.1-2.4c0.9-0.5,2-0.5,2.9,0L15.6,25.1z M9,23.6L5,26c-0.6,0.3-1,1-1,1.6v4.7C4,33,4.4,33.7,5,34l4,2.4c0.6,0.3,1.3,0.3,1.9,0L15,34c0.6-0.3,1-1,1-1.7v-4.7c0-0.6-0.4-1.3-1-1.6l-4-2.4C10.4,23.3,9.6,23.3,9,23.6L9,23.6z M11,24.8l3,1.7c0.6,0.4,1,1.1,1,1.8v3.3c0,0.8-0.4,1.4-1,1.8l-3,1.8c-0.6,0.4-1.4,0.4-2.1,0L6,33.5c-0.6-0.4-1-1.1-1-1.8v-3.4c0-0.7,0.4-1.4,1-1.8l3-1.7C9.6,24.5,10.4,24.5,11,24.8L11,24.8z M8,32h4v-4H8V32z"/></g></svg> Robux</button>
+    <div class="cur-menu" id="curMenu" hidden role="listbox" aria-label="Choose currency">
+      <input maxlength="120" class="cur-search" id="curSearch" type="text" placeholder="Search currency…" aria-label="Search currency" />
+      <div class="cur-list" id="curList"></div>
+    </div>
+  </div>
+  <button class="cart-fab" id="cartFab" type="button" aria-label="View your cart">
+    <span class="cart-fab-sep"></span>
+    <span class="cart-fab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span class="cart-fab-count" id="cartCount">0</span></span>
+    <span class="cart-fab-total" id="cartFabTotal">$0</span>
+  </button>
+  <script>(function(){try{var k=localStorage.getItem('coldd_cart_v1')||'[]',c=JSON.parse(k)||[],f=document.getElementById('cartFab');if(!f||!c.length)return;f.classList.add('has-items');document.getElementById('cartCount').textContent=c.length>99?'99+':c.length;var p=JSON.parse(localStorage.getItem('coldd_cart_pill_v1')||'null');if(p&&p.k===k&&p.m===(localStorage.getItem('coldd_currency')||''))document.getElementById('cartFabTotal').textContent=String(p.t||'');}catch(e){}})();</script>
+  </div>
+
+
+
+  <div class="cart-overlay" id="cartOverlay" hidden></div>
+  <aside class="cart-drawer" id="cartDrawer" aria-hidden="true" aria-label="Shopping cart">
+    <div class="cart-head">
+      <div class="cart-head-titles">
+        <h3>Your Cart</h3>
+        <span class="cart-head-count" id="cartHeadCount">0 items</span>
+      </div>
+      <button class="cart-x" id="cartClose" type="button" aria-label="Close cart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="cart-body" id="cartItems"></div>
+    <p class="cart-empty" id="cartEmpty">Your cart is empty.</p>
+    <div class="cd-tier" id="cdTierBanner" hidden></div>
+    <div class="cart-foot">
+      <div class="cart-sub"><span>Subtotal</span><span id="cartSubtotal">$0</span></div>
+      <button class="btn btn-primary cart-checkout" id="cartCheckout" type="button">Checkout</button>
+    </div>
+  </aside>
+
+
+  <div class="auth-overlay" id="authOverlay" hidden>
+    <div class="auth-modal" id="authModal">
+      <div class="auth-card glass auth-view" id="av-signin">
+        <button class="pm-x auth-x" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <h2>Welcome back</h2>
+        <p class="auth-sub">Sign in to your coldd account.</p>
+        <div class="auth-social">
+          <button class="auth-oauth" type="button" data-provider="Google"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg> Continue with Google</button>
+          <button class="auth-oauth" type="button" data-provider="Discord"><svg viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> Continue with Discord</button>
+          <button class="auth-oauth" type="button" data-provider="Roblox"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"/></svg> Continue with Roblox</button>
+        </div>
+        <div class="auth-divider"><span>or sign in with email</span></div>
+        <form class="auth-form" id="form-signin" novalidate>
+          <div class="auth-field" data-for="email"><label for="m-si-email">Email</label>
+            <input maxlength="254" id="m-si-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" /><span class="auth-err"></span></div>
+          <div class="auth-field" data-for="password"><label for="m-si-pass">Password</label>
+            <div class="auth-input-wrap"><input maxlength="128" id="m-si-pass" name="password" type="password" autocomplete="current-password" placeholder="••••••••" /><button class="auth-pw-toggle" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="auth-err"></span></div>
+          <div class="auth-row"><a href="#" data-auth-view="forgot">Forgot password?</a></div>
+          <button class="btn btn-primary auth-submit" type="submit">Sign in</button>
+          <div class="auth-msg"></div>
+        </form>
+        <p class="auth-alt">New to coldd? <a href="#" data-auth-view="signup">Create an account</a></p>
+      </div>
+      <div class="auth-card glass auth-view" id="av-signup" hidden>
+        <button class="pm-x auth-x" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <h2>Create your account</h2>
+        <p class="auth-sub">Join coldd to buy, download, and manage your assets.</p>
+        <div class="auth-social">
+          <button class="auth-oauth" type="button" data-provider="Google"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg> Continue with Google</button>
+          <button class="auth-oauth" type="button" data-provider="Discord"><svg viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg> Continue with Discord</button>
+          <button class="auth-oauth" type="button" data-provider="Roblox"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"/></svg> Continue with Roblox</button>
+        </div>
+        <div class="auth-divider"><span>or sign up with email</span></div>
+        <form class="auth-form" id="form-signup" novalidate>
+          <div class="auth-field" data-for="email"><label for="m-su-email">Email</label>
+            <input maxlength="254" id="m-su-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" /><span class="auth-err"></span></div>
+          <div class="auth-field" data-for="password"><label for="m-su-pass">Password</label>
+            <div class="auth-input-wrap"><input maxlength="128" id="m-su-pass" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" /><button class="auth-pw-toggle" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="auth-err"></span></div>
+          <div class="auth-field" data-for="confirm"><label for="m-su-conf">Confirm password</label>
+            <div class="auth-input-wrap"><input maxlength="128" id="m-su-conf" name="confirm" type="password" autocomplete="new-password" placeholder="••••••••" /><button class="auth-pw-toggle" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="auth-err"></span></div>
+          <label class="auth-check"><input type="checkbox" name="tos" /> <span>I agree to the <a href="/terms-of-service">Terms of Service</a> and <a href="/privacy-policy">Privacy Policy</a>.</span></label>
+          <span class="auth-err" data-for="tos"></span>
+          <button class="btn btn-primary auth-submit" type="submit">Create account</button>
+          <div class="auth-msg"></div>
+        </form>
+        <p class="auth-alt">Already have an account? <a href="#" data-auth-view="signin">Sign in</a></p>
+      </div>
+      <div class="auth-card glass auth-view" id="av-forgot" hidden>
+        <button class="pm-x auth-x" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <h2>Reset your password</h2>
+        <p class="auth-sub">Enter your email and we'll send a link to reset it.</p>
+        <form class="auth-form" id="form-forgot" novalidate>
+          <div class="auth-field" data-for="email"><label for="m-fo-email">Email</label>
+            <input maxlength="254" id="m-fo-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" /><span class="auth-err"></span></div>
+          <button class="btn btn-primary auth-submit" type="submit">Send reset link</button>
+          <div class="auth-msg"></div>
+        </form>
+        <p class="auth-alt"><a href="#" data-auth-view="signin" class="lnk-back">Back to sign in</a></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="/supabase-init.js?v=20261224pp"></script>
+  <script src="/site-gate.js?v=20261216gate"></script>
+  <script src="/catalog.js?v=20261224ref" data-then="/app.js?v=20261026-credit"></script>
+  <script>
+    (function () {
+      try {
+        var cart = JSON.parse(localStorage.getItem('coldd_cart_v1') || '[]') || [];
+        var count = cart.length;
+        var countEl = document.getElementById('cartCount');
+        if (countEl) countEl.textContent = count > 99 ? '99+' : count;
+        var fab = document.getElementById('cartFab');
+        if (fab) fab.classList.toggle('has-items', count > 0);
+        var totalEl = document.getElementById('cartFabTotal');
+        if (totalEl && window.__money) {
+          var robux = window.__currencyMode && window.__currencyMode() === 'robux';
+          var subtotal = 0, rbx = 0, rbxKnown = true;
+          cart.forEach(function (i) {
+            subtotal += Number(i.price) || 0;
+            if (i.rbx == null) rbxKnown = false; else rbx += Number(i.rbx) || 0;
+            (i.addons || []).forEach(function (a) { subtotal += Number(a.usd) || 0; rbx += a.robux != null ? Number(a.robux) : Math.round((Number(a.usd) || 0) * 80); });
+          });
+          var pill = JSON.parse(localStorage.getItem('coldd_cart_pill_v1') || 'null'); totalEl.textContent = pill && pill.k === (localStorage.getItem('coldd_cart_v1') || '[]') && pill.m === (localStorage.getItem('coldd_currency') || '') ? String(pill.t || '') : (!robux ? window.__money(subtotal) : (rbxKnown ? 'R$ ' + Math.round(rbx).toLocaleString('en-US') : ''));
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var m = /^\/parcel\/([a-z0-9][a-z0-9-]{0,119})\/?$/i.exec(location.pathname);
+      var slug = m ? m[1].toLowerCase() : '';
+      var here = '/parcel/' + slug;
+      var LINK_KEY = 'coldd_parcel_link';
+      var auth = window.coldAuth, sb = window.coldSupabase;
+      var signedIn = false, busy = false, has = {};
+      var img = $('pcImg');
+      img.addEventListener('error', function () { if (!/banner\.jpg$/.test(img.src)) img.src = '/banner.jpg'; });
+
+      function show(o) {
+        $('pcMsg').textContent = o.msg || '';
+        $('pcDownload').hidden = !o.download;
+        $('pcDiscord').hidden = !o.discord;
+        $('pcRoblox').hidden = !o.roblox;
+        $('pcDiscord').querySelector('span').textContent = signedIn ? 'Connect Discord' : 'Continue with Discord';
+        $('pcRoblox').querySelector('span').textContent = signedIn ? 'Connect Roblox' : 'Continue with Roblox';
+        $('pcLinks').hidden = !o.help;
+        $('pcSwitch').hidden = !(o.help && signedIn);
+      }
+      function setBusy(on, text) {
+        busy = on;
+        ['pcDownload', 'pcDiscord', 'pcRoblox'].forEach(function (id) { $(id).disabled = on; });
+        $('pcDownload').textContent = on && text ? text : 'Download';
+      }
+      function askSignIn(msg) { show({ msg: msg || 'Sign in with the account you bought it with.', discord: true, roblox: true, help: !!msg }); }
+
+      function onAnswer(j) {
+        has = (j && j.has) || {};
+        var code = (j && j.code) || '';
+        if (code === 'signin') { signedIn = false; askSignIn(); return; }
+        if (code === 'connect') { show({ msg: 'Connect the Discord or Roblox account you bought it with.', discord: true, roblox: true, help: true }); return; }
+        if (code === 'not_owned') {
+          var both = has.discord && has.roblox;
+          show({
+            msg: both ? 'Your Discord and Roblox accounts haven\u2019t bought this on Parcel.'
+              : 'Your ' + (has.discord ? 'Discord' : 'Roblox') + ' account hasn\u2019t bought this on Parcel. Bought it with another one?',
+            discord: !has.discord, roblox: !has.roblox, download: both, help: true
+          });
+          return;
+        }
+        show({ msg: (j && j.error) || 'Something went wrong. Please try again.', download: code !== 'no_listing', help: true });
+      }
+
+      function getFile() {
+        if (busy) return;
+        setBusy(true, 'Checking your purchase\u2026');
+        $('pcMsg').textContent = '';
+        sb.functions.invoke('get-download-url', { body: { action: 'parcel', slug: slug } }).then(function (res) {
+          if (!res.error) return res.data;
+          var ctx = res.error.context;
+          return ctx && typeof ctx.json === 'function' ? ctx.json().catch(function () { return null; }) : null;
+        }).catch(function () { return null; }).then(function (j) {
+          setBusy(false);
+          if (!j || !j.ok || !j.url) { onAnswer(j); return; }
+          if (window.__coldDownload) window.__coldDownload(j.url, j.filename);
+          else location.href = j.url;
+          show({ msg: 'Your download has started.', download: true, help: true });
+          $('pcDownload').textContent = 'Download again';
+        });
+      }
+
+      function remember(kind) {
+        try { sessionStorage.setItem('coldd_auth_return', JSON.stringify({ path: here, ts: Date.now() })); } catch (e) {}
+        try { sessionStorage.setItem(LINK_KEY, signedIn ? kind : ''); } catch (e) {}
+      }
+      $('pcDownload').addEventListener('click', getFile);
+      $('pcDiscord').addEventListener('click', function () {
+        if (busy) return;
+        remember('discord');
+        setBusy(true);
+        var failed = function (r) { setBusy(false); if (r && r.error) $('pcMsg').textContent = 'Discord sign-in didn\u2019t open. Please try again.'; };
+        if (!signedIn) { Promise.resolve(auth.signInDiscord()).then(failed); return; }
+        sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: location.origin + '/callback.html' } }).then(failed, function () { failed({ error: true }); });
+      });
+      $('pcRoblox').addEventListener('click', function () {
+        if (busy) return;
+        remember('roblox');
+        setBusy(true);
+        auth.signInRoblox(here);
+      });
+      $('pcSwitch').addEventListener('click', function () {
+        sb.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () {
+          if (auth.clearProfile) auth.clearProfile();
+          signedIn = false;
+          askSignIn();
+        });
+      });
+      window.addEventListener('pageshow', function (e) { if (e.persisted) setBusy(false); });
+
+      if (!slug) { show({ msg: 'This link isn\u2019t complete. Use the link Parcel sent you.', help: true }); return; }
+      if (!sb || !auth) { show({ msg: 'The page didn\u2019t load fully. Please refresh.', help: true }); return; }
+      sb.auth.getSession().then(function (r) {
+        var user = r && r.data && r.data.session && r.data.session.user;
+        signedIn = !!user;
+        if (!user) { askSignIn(); return; }
+        var tried = '';
+        try { tried = sessionStorage.getItem(LINK_KEY) || ''; sessionStorage.removeItem(LINK_KEY); } catch (e) {}
+        var linked = (user.identities || []).some(function (i) { return i.provider === 'discord'; });
+        if (tried === 'discord' && !linked) {
+          show({ msg: 'That Discord account already has its own coldd account. Choose \u201cUse another account\u201d, then continue with Discord.', download: true, help: true });
+          return;
+        }
+        show({ download: true });
+      }).catch(function () { askSignIn(); });
+    })();
+  </script>
+</body>
+</html>
