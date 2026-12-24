@@ -206,6 +206,15 @@
       }, 0);
       return Math.round((raw + 1e-9) * 100) / 100;
     };
+    window.__saleLineKeep = function (i) {
+      var price = Number(i && i.price) || 0;
+      if (!(price > 0) || i.addonOnly) return 1;
+      var off = window.__saleCartOff([{ id: i.id, licence: i.licence, price: price, qty: 1 }], function (id) {
+        var base = String(id).replace(/--resell$/, '').replace(/--bundle$/, '').replace(/--crosssell$/, '');
+        return (window.__CATALOG || []).filter(function (c) { return c.id === base; })[0] || null;
+      });
+      return off > 0 ? Math.max(0, 1 - off / price) : 1;
+    };
     window.__saleView = function (p) {
       var s = window.__saleEvent && window.__saleEvent();
       if (!s || !p || !(p.priceNum > 0) || !window.__saleCovers || !window.__saleCovers(p, s)) return null;
@@ -2968,23 +2977,28 @@
       function itemUnitMoney(item) {
         if ((Number(item.price) || 0) <= 0) return 'Free';
         var robuxMode = window.__currencyMode && window.__currencyMode() === 'robux';
+        var keep = window.__saleLineKeep(item);
         if (robuxMode) {
           var rbx = catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item));
-          if (rbx != null) return 'R$ ' + Math.round(rbx).toLocaleString('en-US');
+          if (rbx != null) return 'R$ ' + Math.round(rbx * keep).toLocaleString('en-US');
         }
-        if (window.__robuxOff && window.__robuxOff(item.id) && window.__fiat) return window.__fiat(item.price);
-        return money(item.price);
+        var usd = Math.round(item.price * keep * 100) / 100;
+        if (window.__robuxOff && window.__robuxOff(item.id) && window.__fiat) return window.__fiat(usd);
+        return money(usd);
       }
       function itemWasMoney(item) {
-        if (!item.was || (Number(item.price) || 0) <= 0) return '';
+        var keep = window.__saleLineKeep(item);
+        if ((!item.was && !(keep < 1)) || (Number(item.price) || 0) <= 0) return '';
         var robuxMode = window.__currencyMode && window.__currencyMode() === 'robux';
+        var rbxNow = robuxMode ? catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item)) : null;
         var txt;
-        if (robuxMode) {
-          var rbxNow = catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item)), rbxWas = window.__rbxWas(item.id, item.licence) || catalogRobuxPrice(item.id, item.licence);
-          if (rbxNow == null || rbxWas == null || rbxWas <= rbxNow) return '';
+        if (robuxMode && (rbxNow != null || !(keep < 1))) {
+          var rbxWas = item.was ? window.__rbxWas(item.id, item.licence) || catalogRobuxPrice(item.id, item.licence) : rbxNow;
+          if (rbxNow == null || rbxWas == null || rbxWas <= Math.round(rbxNow * keep)) return '';
           txt = 'R$ ' + Math.round(rbxWas).toLocaleString('en-US');
         } else {
-          txt = window.__robuxOff && window.__robuxOff(item.id) && window.__fiat ? window.__fiat(item.was) : money(item.was);
+          var was = item.was || item.price;
+          txt = window.__robuxOff && window.__robuxOff(item.id) && window.__fiat ? window.__fiat(was) : money(was);
         }
         return ' <s class="ci-was">' + txt + '</s>';
       }
@@ -6564,11 +6578,12 @@
         return null;
       }
       function lineMoney(item) {
+        var keep = window.__saleLineKeep(item);
         if (robuxView() && !(window.__robuxOff && window.__robuxOff(item.id))) {
           var rbx = catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item));
-          if (rbx != null) return 'R$ ' + Math.round(rbx * item.qty).toLocaleString('en-US');
+          if (rbx != null) return 'R$ ' + Math.round(rbx * item.qty * keep).toLocaleString('en-US');
         }
-        return fiatMoney(item.price * item.qty);
+        return fiatMoney(Math.round(item.price * item.qty * keep * 100) / 100);
       }
       function lineSaving(item) {
         if (!item.was || item.addonOnly) return 0;
@@ -6580,10 +6595,15 @@
       }
       function lineWasMoney(item) {
         var s = lineSaving(item);
-        if (!(s > 0)) return '';
-        var txt = robuxView() && !(window.__robuxOff && window.__robuxOff(item.id))
-          ? 'R$ ' + Math.round((window.__rbxWas(item.id, item.licence) || catalogRobuxPrice(item.id, item.licence)) * item.qty).toLocaleString('en-US')
-          : fiatMoney(item.was * item.qty);
+        if (!(s > 0) && !(window.__saleLineKeep(item) < 1)) return '';
+        var rbx = null;
+        if (robuxView() && !(window.__robuxOff && window.__robuxOff(item.id))) {
+          rbx = s > 0 ? window.__rbxWas(item.id, item.licence) || catalogRobuxPrice(item.id, item.licence)
+            : catalogRobuxPrice(item.id, item.licence, window.__rbxPct(item));
+        }
+        var txt = rbx != null
+          ? 'R$ ' + Math.round(rbx * item.qty).toLocaleString('en-US')
+          : fiatMoney((s > 0 ? item.was : item.price) * item.qty);
         return '<s class="co-item-was">' + txt + '</s>';
       }
       function robuxSubtotalRaw() {
