@@ -735,8 +735,8 @@
   }
 
   var POLICY_KEY = 'coldd_policy_seen';
-  var POLICY_VERSION = '2026-12-24b';
-  var POLICY_FROM = Date.parse('2026-12-24T10:18:00Z');
+  var POLICY_VERSION = '2026-12-25';
+  var POLICY_FROM = Date.parse('2026-12-25T06:35:00Z');
   function maybeShowPolicyNotice() {
     try {
       if (!readConsent() || document.getElementById('cookieBanner') || document.getElementById('policyNotice')) return;

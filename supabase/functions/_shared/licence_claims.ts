@@ -3,21 +3,24 @@
 // Bringing purchases from other marketplaces into a coldd.dev Library (called by claim-account).
 // Who a buyer is has to be proven first:
 //   Creator Store        the Roblox account linked to this coldd account
+//   Parcel               the same, or the Discord account linked to it
 //   Payhip, ClearlyDev   the email address used there, with a code sent to it (or this coldd
 //                        account's own address, once proven)
 //   BuiltByBit           signing in with BuiltByBit (_shared/bbb_licence.ts)
-// The matching itself is SQL: licence_sales() and import_licences(), migration 20261225b.
+// The matching itself is SQL: licence_sales() and import_licences(), migrations 20261225b and c.
 //
 //   "licences"             what each proven account bought and what is already in the Library
 //   "licences-code"        { email }           emails a 6-digit code
 //   "licences-confirm"     { email, code }     proves the address
 //   "licences-add"         { termsAccepted }   adds everything found. One agreement to the Terms
 //                                              covers all of them but BuiltByBit, now and later
+//   "licences-remove"      { account }         forgets a confirmed address or BuiltByBit account.
+//                                              Products already added stay
 //   "licences-bbb-start"   {}                  the BuiltByBit sign-in address
 //   "licences-bbb-finish"  { code, state }     proves the account and adds its licences
 //   "licences-test"        { platform, who }   owner only: what that buyer would get. Saves nothing
 
-import { bbbAuthorizeUrl, bbbConfigured, bbbLicensedProducts, bbbLicensedResources, bbbMember } from "./bbb_licence.ts";
+import { bbbAuthorizeUrl, bbbConfigured, bbbLicences, bbbLicensedProducts, bbbMember, licenceActive } from "./bbb_licence.ts";
 import { drainEmailQueue, queueEmail } from "./email_delivery.ts";
 import { codeEmailHtml } from "./email_design.ts";
 import { clientNet, tooMany } from "./rate_limit.ts";
@@ -69,27 +72,32 @@ async function ownEmail(admin: any, user: Obj): Promise<string> {
 
 // deno-lint-ignore no-explicit-any
 async function overview(admin: any, user: Obj): Promise<Answer> {
-  const [accounts, roblox, found, consent] = await Promise.all([
-    admin.from("licence_accounts").select("platform, name").eq("user_id", user.id),
+  const [accounts, roblox, found, consent, me] = await Promise.all([
+    admin.from("licence_accounts").select("platform, account, name").eq("user_id", user.id).order("proven_at"),
     admin.from("roblox_accounts").select("roblox_username").eq("user_id", user.id).maybeSingle(),
     admin.rpc("licences_for_user", { p_user: user.id }),
-    admin.from("licence_consents").select("accepted").eq("user_id", user.id).maybeSingle(),
+    admin.from("licence_consents").select("user_id").eq("user_id", user.id).maybeSingle(),
+    admin.from("profiles").select("role").eq("id", user.id).maybeSingle(),
   ]);
   if (accounts.error || roblox.error || found.error || consent.error) {
     console.error("[licence-claims] not read:", (accounts.error || roblox.error || found.error || consent.error).message);
     return fail("Could not load your purchases. Please try again.", 500);
   }
+  const discord = (user.identities ?? []).find((i: Obj) => i.provider === "discord")?.identity_data;
+  const mine = (accounts.data ?? []) as Obj[];
+  const own = cleanEmail(user.email);
   return [{
     ok: true,
     terms: !consent.data,
+    roblox: roblox.data ? roblox.data.roblox_username || "Roblox" : null,
+    discord: discord ? discord.custom_claims?.global_name || discord.full_name || discord.name || "Discord" : null,
+    // Both email marketplaces share one confirmed address.
+    emails: [...new Set(mine.filter((a) => a.account.startsWith("email:")).map((a) => a.account.slice(6)))],
+    ownEmail: emailOk(own) ? own : null,
     bbbReady: bbbConfigured(),
-    accounts: [
-      ...(roblox.data ? [{ platform: "creatorstore", name: roblox.data.roblox_username }] : []),
-      ...(accounts.data ?? []).map((a: Obj) => ({ platform: a.platform, name: a.name })),
-    ],
-    products: (found.data ?? []).map((r: Obj) => ({
-      platform: r.platform, account: r.account_name, slug: r.slug, title: r.title, image: r.image, boughtAt: r.sold_at, inLibrary: r.in_library,
-    })),
+    bbb: mine.filter((a) => a.platform === "builtbybit").map((a) => ({ account: a.account, name: a.name || a.account.split(":")[1] })),
+    owner: me.data?.role === "owner",
+    products: (found.data ?? []).map((r: Obj) => ({ platform: r.platform, slug: r.slug, title: r.title, image: r.image, inLibrary: r.in_library })),
   }];
 }
 
@@ -97,7 +105,7 @@ async function overview(admin: any, user: Obj): Promise<Answer> {
 async function sendCode(req: Request, admin: any, user: Obj, email: string): Promise<Answer> {
   if (!emailOk(email)) return fail("Enter the email address you used there.");
   if (await ownEmail(admin, user) === email) {
-    return await saveEmail(admin, user.id, email) ? [{ ok: true, proven: true }] : fail("Could not save that address. Please try again.", 500);
+    return await saveEmail(admin, user.id, email) ? await addProven(admin, user, true) : fail("Could not save that address. Please try again.", 500);
   }
   const { data: last } = await admin.from("licence_email_codes").select("sent_at").eq("user_id", user.id).eq("email", email).maybeSingle();
   if (last && Date.now() - new Date(last.sent_at).getTime() < RESEND_SECONDS * 1000) return fail("We just sent a code. Wait a moment before asking for another.", 429);
@@ -139,6 +147,15 @@ async function sendCode(req: Request, admin: any, user: Obj, email: string): Pro
   return [{ ok: true, sent: true }];
 }
 
+// After an account is proven. Someone who agreed to the Terms before gets the products at once.
+// deno-lint-ignore no-explicit-any
+async function addProven(admin: any, user: Obj, proven = false): Promise<Answer> {
+  const { data: added, error } = await admin.rpc("add_licences_for_user", { p_user: user.id });
+  if (error) console.error("[licence-claims] not added:", error.message);
+  const [now, status] = await overview(admin, user);
+  return [{ ...now, proven: proven || undefined, added: Number(added) || 0 }, status];
+}
+
 const CODE_ERRORS: Record<string, string> = {
   expired: "That code has expired. Send a new one.",
   tries: "Too many tries. Send a new code.",
@@ -153,6 +170,14 @@ async function confirmCode(req: Request, admin: any, user: Obj, email: string, t
   if (error) return fail("Could not check that code. Please try again.", 500);
   if (verdict !== "ok") return fail(CODE_ERRORS[verdict] || CODE_ERRORS.expired);
   if (!(await saveEmail(admin, user.id, email))) return fail("Could not save that address. Please try again.", 500);
+  return await addProven(admin, user);
+}
+
+// deno-lint-ignore no-explicit-any
+async function removeAccount(admin: any, user: Obj, account: string): Promise<Answer> {
+  if (!/^(email|builtbybit):\S+$/.test(account)) return fail("Unknown account.");
+  const { error } = await admin.from("licence_accounts").delete().eq("user_id", user.id).eq("account", account.toLowerCase());
+  if (error) return fail("Could not remove that account. Please try again.", 500);
   return await overview(admin, user);
 }
 
@@ -192,7 +217,7 @@ async function bbbFinish(admin: any, user: Obj, body: Obj): Promise<Answer> {
     return fail("Could not add your products. Please try again.", 500);
   }
   const [out, status] = await overview(admin, user);
-  return [{ ...out, account: member.name, added: (rows ?? []).filter((r: Obj) => r.added).length }, status];
+  return [{ ...out, member: member.name, added: (rows ?? []).filter((r: Obj) => r.added).length }, status];
 }
 
 // deno-lint-ignore no-explicit-any
@@ -219,11 +244,21 @@ async function testAs(admin: any, body: Obj): Promise<Answer> {
   if (!account) return fail("No buyer found by that name.", 404);
   const { data, error } = await admin.rpc("licence_sales", { p_platform: platform, p_account: account });
   if (error) return fail("Could not look that buyer up.", 500);
-  const products = (data ?? []).map((r: Obj) => ({ id: r.product_id, slug: r.slug, title: r.title, boughtAt: r.sold_at }));
+  const products = (data ?? []).map((r: Obj) => ({ id: r.product_id, platform, slug: r.slug, title: r.title, image: r.image, inLibrary: false }));
   if (platform !== "builtbybit") return [{ ok: true, products }];
   const id = account.split(":")[1];
-  const [listings, live] = [await bbbLicensedResources(admin, id), await bbbLicensedProducts(admin, id)];
-  return [{ ok: true, products, live: live && { listings: listings?.length ?? null, products: live, missing: products.filter((p: Obj) => !live.includes(p.id)).map((p: Obj) => p.title), extra: live.filter((x) => !products.some((p: Obj) => p.id === x)).length } }];
+  const all = await bbbLicences(admin, id);
+  if (!all) return [{ ok: true, products, live: null }];
+  const { data: matched } = await admin.rpc("licence_bbb_products", { p_resources: all.filter((l) => licenceActive(l)).map((l) => Number(l.content_id)) });
+  const live = [...new Set((matched ?? []).map((r: Obj) => String(r.product_id)))];
+  return [{
+    ok: true, products,
+    live: {
+      products: live,
+      missing: products.filter((p: Obj) => !live.includes(p.id)).map((p: Obj) => p.slug),
+      licences: all.map((l) => ({ type: l.content_type, listing: l.content_id, permanent: l.permanent, active: l.active, start: l.start_date, end: l.end_date })),
+    },
+  }];
 }
 
 // user is null only for a scheduled-job call to "licences-test".
@@ -242,6 +277,7 @@ export async function licenceClaims(req: Request, admin: any, user: Obj | null, 
   if (action === "licences-code") return await sendCode(req, admin, user, cleanEmail(body.email));
   if (action === "licences-confirm") return await confirmCode(req, admin, user, cleanEmail(body.email), String(body.code || "").replace(/\s/g, ""));
   if (action === "licences-add") return await addAll(admin, user, body);
+  if (action === "licences-remove") return await removeAccount(admin, user, String(body.account || ""));
   if (action === "licences-bbb-start") {
     const url = await bbbAuthorizeUrl(user.id);
     return url ? [{ ok: true, url }] : fail("BuiltByBit sign-in isn't available yet.", 503, { code: "BBB_NOT_CONFIGURED" });

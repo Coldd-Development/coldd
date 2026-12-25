@@ -4862,7 +4862,7 @@
         if (!dash.querySelector('#panel-' + name)) name = 'owned';
         panels.forEach(function (p) { p.hidden = (p.id !== 'panel-' + name); });
         dash.querySelectorAll('.tc-tabs a').forEach(function (a) {
-          var on = a.getAttribute('data-panel') === name;
+          var on = a.getAttribute('data-panel') === (name === 'import' ? 'owned' : name);
           a.classList.toggle('on', on);
           if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
         });
@@ -4879,6 +4879,7 @@
         if (name === 'account' && typeof window.__initSellerProfile === 'function') window.__initSellerProfile();
         if (window.__resellRequired) window.__resellRequired(name);
         if (name === 'referrals' && typeof refreshReferrals === 'function') refreshReferrals();
+        if (name === 'import' && window.__importPanel) window.__importPanel();
       }
       dash.addEventListener('click', function (e) {
         var a = e.target.closest('[data-panel]');
@@ -5298,7 +5299,7 @@
             var existing = bySlug[i.product_slug];
             if (!existing) seen.push(i.product_slug);
             if (!existing || (i.licence === 'resell' && existing.licence !== 'resell')) {
-              bySlug[i.product_slug] = { product_slug: i.product_slug, title: i.title, licence: i.licence, products: i.products, orderId: o.id, gift: gift };
+              bySlug[i.product_slug] = { product_slug: i.product_slug, title: i.title, licence: i.licence, products: i.products, orderId: o.imported_from ? null : o.id, gift: gift, from: o.imported_from };
             }
           });
         });
@@ -5327,6 +5328,7 @@
         return btn;
       }
 
+      var MARKETS = { creatorstore: 'Creator Store', parcel: 'Parcel', builtbybit: 'BuiltByBit', payhip: 'Payhip', clearlydev: 'ClearlyDev' };
       var OWNED_ITEMS = [];
       var DASH_ADDONS = [];
       var OWNED_SORT = 'recent';
@@ -5371,7 +5373,7 @@
         grid.innerHTML = '';
         if (!OWNED_ITEMS.length) {
           grid.innerHTML = '<div class="dash-empty-cta"><p>You don\'t own any products yet.</p>' +
-            '<a class="btn btn-primary" href="/shop">Browse products</a></div>';
+            '<div class="im-ctas"><a class="btn btn-primary" href="/shop">Browse products</a><a class="btn btn-ghost" href="?panel=import" data-panel="import">Import purchases</a></div></div>';
           return;
         }
         if (!owned.length) { grid.innerHTML = '<p class="dash-empty-note">No products match "' + esc(q) + '".</p>'; return; }
@@ -5385,7 +5387,7 @@
           card.className = 'tc-card glass';
           card.setAttribute('data-slug', slug);
           card.innerHTML = '<span class="tc-cover" style="background-image:url(\'' + img + '\')">' +
-            (item.licence === 'resell' ? '<span class="tc-badge info">Resell licence</span>' : item.gift ? '<span class="tc-badge">Gift</span>' : '') + '</span>' +
+            (item.licence === 'resell' ? '<span class="tc-badge info">Resell licence</span>' : item.gift ? '<span class="tc-badge">Gift</span>' : MARKETS[item.from] ? '<span class="im-chip" role="img" aria-label="From ' + MARKETS[item.from] + '" title="' + MARKETS[item.from] + '"><img src="/mp-logos/' + item.from + '.png" alt="" width="18" height="18" /></span>' : '') + '</span>' +
             '<div class="tc-body"><div class="tc-title"></div>' + (file ? '<div class="tc-sub">' + file + '</div>' : '') +
             '<div class="tc-act"><button class="tc-btn icon tc-more" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">' + window.msym('more_horiz', 20) + '</button>' +
             '<div class="tc-menu" role="menu" hidden>' +
@@ -5562,12 +5564,16 @@
           var session = res && res.data ? res.data.session : null;
           if (!session) {
             (window.coldAuth ? window.coldAuth.signOut() : Promise.resolve()).then(function () {
-              try { sessionStorage.setItem('coldd_bounce', String(Date.now())); } catch (e) {}
+              try {
+                sessionStorage.setItem('coldd_bounce', String(Date.now()));
+                if (new URLSearchParams(location.search).get('panel') === 'import') sessionStorage.setItem('coldd_auth_return', JSON.stringify({ path: '/dashboard?panel=import', ts: Date.now() }));
+              } catch (e) {}
               location.href = '/signin';
             });
             return;
           }
           loadRealData(session.user.id);
+          window.__coldReloadLibrary = function () { loadRealData(session.user.id); };
           joinGuestOrders(session.user.id);
           loadNotificationPrefs(session.user.id);
           var acEmailEl = document.getElementById('ac-email');

@@ -4,6 +4,7 @@
 // Official API only (https://builtbybit.gitbook.io/api):
 //   GET /v2/resources/creator/licenses?buyer_ids=<member>  every licence one buyer holds from us.
 //     A permanent licence counts while `active`; a timed one between start_date and end_date.
+//     The docs call these booleans, but the API sends permanent as 1 and active as true.
 //   OAuth: account/external/authorize -> /oauth2/token -> /v2/members/self, then the token is
 //     revoked: we only need to know who they are.
 // Secrets: BUILTBYBIT_API_TOKEN (the sync's token), BBB_OAUTH_CLIENT_ID, BBB_OAUTH_CLIENT_SECRET,
@@ -14,34 +15,46 @@ const AUTHORIZE = "https://builtbybit.com/account/external/authorize";
 const STATE_SECONDS = 15 * 60;
 const RECHECK_MS = 6 * 3600 * 1000;
 const PER_PAGE = 100;
+const MAX_WAIT_MS = 20000;
 
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
 
 export function licenceActive(l: Obj, now = Date.now()): boolean {
   if (l.content_type !== "resource") return false;
-  if (l.permanent === true) return l.active === true;
+  if (Number(l.permanent) === 1) return Number(l.active) === 1;
   const start = Number(l.start_date) || 0, end = Number(l.end_date) || 0;
   return start * 1000 <= now && end * 1000 > now;
 }
 
-// The listings a member holds a live licence for, or null when BuiltByBit cannot say right now.
+// Every licence a member holds from us, or null when BuiltByBit cannot say right now.
+// It allows only a request every few seconds (429 with the wait in Retry-After), and the sales
+// sync shares the token, so short waits are sat out here.
 // deno-lint-ignore no-explicit-any
-export async function bbbLicensedResources(admin: any, memberId: string, f: typeof fetch = fetch): Promise<number[] | null> {
+export async function bbbLicences(admin: any, memberId: string, f: typeof fetch = fetch): Promise<Obj[] | null> {
   const token = Deno.env.get("BUILTBYBIT_API_TOKEN") || "";
   if (!token || !/^\d{1,18}$/.test(memberId)) return null;
   try {
-    // The sales sync shares this token: a wait BuiltByBit asked for applies here too.
     const { data: st } = await admin.from("bbb2_state").select("cooldown_until").maybeSingle();
-    if (st?.cooldown_until && new Date(st.cooldown_until).getTime() > Date.now()) return null;
-    const held = new Set<number>();
-    for (let page = 1; page <= 5; page++) {
+    let patience = MAX_WAIT_MS;
+    const pause = async (ms: number) => {
+      if (ms > patience) return false;
+      patience -= ms;
+      await new Promise((r) => setTimeout(r, ms));
+      return true;
+    };
+    const cooling = st?.cooldown_until ? new Date(st.cooldown_until).getTime() - Date.now() : 0;
+    if (cooling > 0 && !(await pause(cooling + 100))) return null;
+    const all: Obj[] = [];
+    for (let page = 1; page <= 5;) {
       const res = await f(`${API}/v2/resources/creator/licenses?buyer_ids=${memberId}&per_page=${PER_PAGE}&page=${page}`, {
         headers: { Authorization: `Private ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(10000),
       });
       if (res.status === 429) {
         const wait = Math.min(Math.max(Number(res.headers.get("retry-after")) || 30000, 1000), 600000);
         await admin.from("bbb2_state").update({ cooldown_until: new Date(Date.now() + wait).toISOString() }).eq("id", true);
+        if (await pause(wait + 100 + Math.floor(Math.random() * 400))) continue;
+        console.error("[bbb-licence] BuiltByBit asked for a wait of", wait);
         return null;
       }
       const body = await res.json().catch(() => null);
@@ -50,8 +63,8 @@ export async function bbbLicensedResources(admin: any, memberId: string, f: type
         console.error("[bbb-licence] licences not read:", res.status);
         return null;
       }
-      for (const l of list as Obj[]) if (String(l.buyer_id) === memberId && licenceActive(l)) held.add(Number(l.content_id));
-      if (page >= (Number(body.data.stats?.max_page) || 1)) return [...held];
+      all.push(...(list as Obj[]).filter((l) => String(l.buyer_id) === memberId));
+      if (page++ >= (Number(body.data.stats?.max_page) || 1)) return all;
     }
     console.error("[bbb-licence] more licences than expected for one buyer");
     return null;
@@ -59,6 +72,13 @@ export async function bbbLicensedResources(admin: any, memberId: string, f: type
     console.error("[bbb-licence] licences not read:", (err as Error).message);
     return null;
   }
+}
+
+// The listings they hold a live licence for.
+// deno-lint-ignore no-explicit-any
+export async function bbbLicensedResources(admin: any, memberId: string, f: typeof fetch = fetch): Promise<number[] | null> {
+  const all = await bbbLicences(admin, memberId, f);
+  return all && [...new Set(all.filter((l) => licenceActive(l)).map((l) => Number(l.content_id)))];
 }
 
 // The same as products on sale here.

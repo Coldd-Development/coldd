@@ -101,6 +101,11 @@
 
         msg.textContent = 'Signed in as ' + signinData.robloxUsername + '. Redirecting…';
         var signedInDest = returnTo || '/dashboard';
+        try {
+          var after = JSON.parse(sessionStorage.getItem('coldd_auth_return') || 'null');
+          sessionStorage.removeItem('coldd_auth_return');
+          if (!returnTo && after && typeof after.path === 'string' && /^\/(?![\/\\])\S*$/.test(after.path) && Date.now() - (Number(after.ts) || 0) < 3600000) signedInDest = after.path;
+        } catch (e) {}
         setTimeout(function () { location.href = signedInDest; }, 700);
       } catch (err) {
         console.error('[coldd] roblox callback error:', err);
