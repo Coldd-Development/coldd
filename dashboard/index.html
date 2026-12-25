@@ -9,7 +9,11 @@
         var raw = localStorage.getItem('sb-ekinmytmudjwfaqaqswp-auth-token');
         var parsed = raw && JSON.parse(raw);
         if (!parsed || (!parsed.refresh_token && (!parsed.expires_at || parsed.expires_at * 1000 < Date.now()))) {
-          try { localStorage.setItem('coldd_auth', 'out'); sessionStorage.setItem('coldd_bounce', String(Date.now())); } catch (e) {}
+          try {
+            localStorage.setItem('coldd_auth', 'out');
+            sessionStorage.setItem('coldd_bounce', String(Date.now()));
+            if (new URLSearchParams(location.search).get('panel') === 'import') sessionStorage.setItem('coldd_auth_return', JSON.stringify({ path: '/dashboard?panel=import', ts: Date.now() }));
+          } catch (e) {}
           location.replace('/signin');
         }
       } catch (e) { try { localStorage.setItem('coldd_auth', 'out'); } catch (e2) {} try { sessionStorage.setItem('coldd_bounce', String(Date.now())); } catch (e3) {} location.replace('/signin'); }
