@@ -284,6 +284,85 @@ a.tc-title:hover{text-decoration:underline}
   .tc-o-item .tc-o-btns{margin-top:10px}
 }
   </style>
+  <style id="importCss">
+.im-open{min-height:44px;padding:10px 18px;font-size:14px;flex:none}
+.im-lgs{display:flex;gap:6px;flex:none}
+.im-lg{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.im-lg img{width:24px;height:24px;object-fit:contain;display:block}
+[data-theme="light"] .im-lg{background:#2a2d35;box-shadow:none}
+img[src$="/payhip.png"]{clip-path:inset(7% round 20%)}
+[data-theme="light"] .im-terms input:not(:checked){background:#fff}
+.tc-badge.im-from{gap:6px;padding:4px 10px 4px 6px}
+.tc-badge.im-from img{width:16px;height:16px;object-fit:contain;display:block}
+.im-chip{position:absolute;left:10px;top:10px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(10,12,18,.85);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.im-chip img{width:18px;height:18px;object-fit:contain;display:block}
+.im-ctas{display:flex;gap:10px;flex-wrap:wrap}
+.im-ok,.im-no{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ok);white-space:nowrap}
+.im-no{color:var(--warn)}
+[data-theme="light"] .im-ok{color:#1d7f3c}
+.im-link{padding:0;border:0;background:none;color:var(--fg-2);font:inherit;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.im-link:hover{color:var(--fg)}
+.im-link:disabled{opacity:.6;cursor:default;text-decoration:none}
+.im-page{display:grid;grid-template-columns:360px minmax(0,1fr);gap:32px;align-items:start}
+.im-left,.im-right{min-width:0}
+.im-right{padding-top:32px}
+.im-back{display:flex;align-items:center;gap:8px;width:fit-content;height:22px;margin-bottom:10px;color:var(--fg-2);font-size:14px;font-weight:600;text-decoration:none}
+.im-back:hover{color:var(--fg)}
+.im-page h1{display:flex;align-items:center;min-height:44px;margin:0 0 16px;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.im-page h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
+.im-acc{padding:4px 20px}
+.im-grp{padding:20px 0;border-top:1px solid var(--hairline)}
+.im-grp:first-child{border-top:0}
+.im-gh{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.im-gh b{min-width:0;font-size:15px;font-weight:600;line-height:1.35}
+.im-grp .tc-btn,.im-test .tc-btn{width:100%;min-height:44px;font-size:14px}
+.im-linked{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px;color:var(--fg-2)}
+.im-linked+.tc-btn{margin-top:12px}
+.im-who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.im-x{display:grid;place-items:center;flex:none;width:32px;height:32px;margin-right:-8px;border:0;border-radius:50%;background:none;color:var(--fg-3);cursor:pointer}
+.im-x:hover{background:rgba(255,255,255,.08);color:var(--fg)}
+[data-theme="light"] .im-x:hover{background:rgba(0,0,0,.06)}
+.im-miss{display:inline-block;margin-top:16px}
+.im-test{display:flex;flex-direction:column;gap:14px;margin-top:24px;padding:20px}
+.im-testing{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding:12px 16px;border-radius:14px;background:rgba(125,184,255,.12);font-size:14px;font-weight:600}
+.im-testing span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.im-testing .im-link{flex:none}
+.im-found{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin-bottom:16px}
+.im-page .tc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.im-page .im-terms{margin:-4px 0 18px}
+.im-terms .co-check{font-size:14px}
+.im-terms .co-check a{text-decoration:underline;text-underline-offset:2px}
+.im-err{margin:4px 0 0 28px;font-size:13px;font-weight:600;color:var(--accent)}
+.im-err[hidden]{display:none}
+.im-empty{display:flex;flex-direction:column;align-items:center;gap:18px;padding:56px 24px;text-align:center}
+.im-sk .tc-cover,.im-sk i{animation:imPulse 1.4s ease-in-out infinite}
+.im-sk i{display:block;height:16px;width:70%;border-radius:8px;background:rgba(255,255,255,.08)}
+.im-acc.im-sk i{height:44px;width:100%;border-radius:22px}
+[data-theme="light"] .im-sk i,[data-theme="light"] .im-sk .tc-cover{background:rgba(0,0,0,.08)}
+@keyframes imPulse{50%{opacity:.45}}
+.im-modal .rf-mhead{align-items:center}
+.im-modal .auth-field{margin-bottom:16px}
+.im-modal .auth-field>label{overflow-wrap:anywhere}
+.im-code{letter-spacing:6px;font-weight:700}
+.im-acts{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+@media (max-width:1080px){.im-page{grid-template-columns:300px minmax(0,1fr);gap:24px}.im-page .tc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .im-page{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .im-page>div{display:contents}
+  .im-page>div>*{order:5}
+  .im-page .im-back{order:0}.im-page h1{order:1;font-size:22px;margin-bottom:12px}
+  .im-page .im-acc{order:2;margin-bottom:20px}
+  .im-page .im-miss{order:6;margin:20px 0 0;align-self:flex-start}.im-page .im-test{order:7}
+  .im-page.has-found .im-acc{order:6;margin:26px 0 0}
+  .im-page.has-found .im-miss{order:7}.im-page.has-found .im-test{order:8}
+}
+@media (max-width:640px){
+  .im-open{flex:1}
+  .im-chip{left:8px;top:8px;width:26px;height:26px}.im-chip img{width:16px;height:16px}
+  .im-page .tc-grid{gap:12px}
+}
+@media (prefers-reduced-motion:reduce){.im-sk .tc-cover,.im-sk i{animation:none}}
+  </style>
 </head>
 <body class="dash-body">
   <div class="backdrop"></div>
@@ -400,7 +479,7 @@ a.tc-title:hover{text-decoration:underline}
       </div>
       <section class="dash-panel" id="panel-owned">
         <h1 class="sr-only">Library</h1>
-        <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashOwnedSearch" placeholder="Search your products" aria-label="Search your products" autocomplete="off" /></label><div class="tc-seg" id="dashOwnedSort"><button type="button" class="on" data-sort="recent">Recent</button><button type="button" data-sort="az">A to Z</button></div></div>
+        <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashOwnedSearch" placeholder="Search your products" aria-label="Search your products" autocomplete="off" /></label><div class="tc-seg" id="dashOwnedSort"><button type="button" class="on" data-sort="recent">Recent</button><button type="button" data-sort="az">A to Z</button></div><a class="tc-btn im-open" href="?panel=import" data-panel="import"><svg viewBox="0 -960 960 960" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M520-400h80v-120h120v-80H600v-120h-80v120H400v80h120v120ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-560h80v560h560v80H160Zm160-720v480-480Z"/></svg><span>Import purchases</span></a></div>
         <div class="tc-grid" id="dashOwnedGrid"><p class="dash-empty-note">Loading…</p></div>
         <div class="dash-card glass" id="dashSetDealCard" hidden>
           <div class="dash-card-head"><h2 id="dashSetDealTitle">Complete your collection</h2></div>
@@ -413,6 +492,7 @@ a.tc-title:hover{text-decoration:underline}
           <div class="product-grid dash-rec-grid" id="dashRecommended"></div>
         </div>
       </section>
+      <section class="dash-panel" id="panel-import" hidden></section>
       <section class="dash-panel" id="panel-purchases" hidden>
         <h1 class="sr-only">Orders</h1>
         <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashPurchSearch" placeholder="Search orders" aria-label="Search orders" autocomplete="off" /></label><div class="tc-seg" id="dashPurchSeg"><button type="button" class="on" data-f="all">All</button><button type="button" data-f="paid">Paid</button><button type="button" data-f="gift">Gifts</button></div></div>
@@ -830,6 +910,7 @@ a.tc-title:hover{text-decoration:underline}
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261224lib"></script>
   <script src="/site-gate.js?v=20261216gate"></script>
+  <script src="/library-import.js?v=20261225imp"></script>
   <script src="/catalog.js?v=20261225resell" data-then="/app.js?v=20261026-credit"></script>
   <script>
     (function () {

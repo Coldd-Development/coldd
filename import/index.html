@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Import purchases | coldd</title>
+  <meta name="description" content="Add products you bought on other marketplaces to your coldd account." />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="coldd" />
+  <meta property="og:url" content="https://coldd.dev/import/" />
+  <meta property="og:title" content="Import purchases" />
+  <meta property="og:description" content="Add products you bought on other marketplaces to your coldd account." />
+  <meta property="og:image" content="https://coldd.dev/banner.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#e2362f" />
+  <style>html{background:#111217;color:#f4f6f9;font-family:system-ui,sans-serif}a{color:inherit}</style>
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search);
+        if (q.get('code') || q.get('error')) sessionStorage.setItem('coldd_bbb_return', JSON.stringify({ code: q.get('code') || '', state: q.get('state') || '', ts: Date.now() }));
+      } catch (e) {}
+      location.replace('/dashboard?panel=import');
+    })();
+  </script>
+</head>
+<body><noscript><a href="/dashboard?panel=import">Import purchases</a></noscript></body>
+</html>
