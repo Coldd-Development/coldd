@@ -36,14 +36,14 @@
 // the listing (_shared/parcel_licence.ts, secret PARCEL_API_KEY). check: true only answers
 // yes or no (and whether the Terms box is still needed), so the page shows its download button to
 // owners alone; the click asks again, refuses without the box (body.termsAccepted), adds the product to the buyer's Library (_shared/licence_import.ts) and records the download.
-// Downloading it later from the Library asks Parcel again too.
+// Downloading it later from the Library asks Parcel again too, and BuiltByBit for its licences; the other marketplaces go by the refunds on our records.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cdnSignatureOk, cdnTrackedUrl, isCdnPath } from "../_shared/cdn.ts";
 import { downloadName, signPrivateDownload } from "../_shared/download.ts";
 import { verifyOrderAccess } from "../_shared/order_access.ts";
 import { clientIp, clientNet, tooMany } from "../_shared/rate_limit.ts";
-import { importedStillValid, importLicence, importTerms } from "../_shared/licence_import.ts";
+import { importedStillValid, importLicence, importTerms, licenceEnded } from "../_shared/licence_import.ts";
 import { PARCEL_SLUG_RE, parcelAccount, parcelGift, parcelLicence } from "../_shared/parcel_licence.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -64,8 +64,6 @@ function json(body: unknown, status = 200) {
     headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
 }
-
-const ENDED = { ok: false, code: "LICENCE_ENDED", error: "This licence has ended on Parcel." };
 
 type Start = { orderId?: string; slug?: string; addonId?: string; userId?: string | null; via: "account" | "guest"; ip: string };
 
@@ -222,7 +220,7 @@ Deno.serve(async (req: Request) => {
       // (see _shared/order_access.ts)
       const q = admin
         .from("orders")
-        .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test, imported_from, import_ref, platform_sales(buyer_ref), order_items(product_slug)");
+        .select("id, status, user_id, purchased_by_user_id, paid_at, created_at, claim_token_hash, is_test, imported_from, import_ref, platform_sales(buyer_ref, status), order_items(product_slug)");
       const { data: order, error: orderErr } = await (
         sessionId ? q.eq("stripe_checkout_session_id", sessionId) : q.eq("id", orderId)
       ).maybeSingle();
@@ -233,7 +231,7 @@ Deno.serve(async (req: Request) => {
 
       owned = (order!.order_items || []).some((i: { product_slug: string }) => i.product_slug === slug);
       if (!owned) return json({ ok: false, error: "That product isn't on this order." }, 403);
-      if (order!.imported_from && !(await importedStillValid(admin, order!, slug))) return json(ENDED, 403);
+      if (order!.imported_from && !(await importedStillValid(admin, order!, slug))) return json(licenceEnded(order!.imported_from), 403);
       start.orderId = order!.id;
       start.via = verdict.via === "account" ? "account" : "guest";
     } else {
@@ -250,7 +248,7 @@ Deno.serve(async (req: Request) => {
       const staff = await callerIsStaff();
       let ownQ = admin
         .from("order_items")
-        .select("id, orders!inner(id, user_id, status, is_test, imported_from, import_ref, platform_sales(buyer_ref))")
+        .select("id, orders!inner(id, user_id, status, is_test, imported_from, import_ref, platform_sales(buyer_ref, status))")
         .eq("product_slug", slug)
         .eq("orders.user_id", userData.user.id)
         .eq("orders.status", "paid");
@@ -263,7 +261,7 @@ Deno.serve(async (req: Request) => {
       owned = held.some((o: any) => !o.imported_from);
       if (!owned && held.length) {
         for (const o of held) if (await importedStillValid(admin, o, slug)) owned = true;
-        if (!owned) return json(ENDED, 403);
+        if (!owned) return json(licenceEnded(held[0].imported_from), 403);
       }
       start.userId = userData.user.id;
     }

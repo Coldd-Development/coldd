@@ -17,11 +17,17 @@ import { codeEmailHtml } from "../_shared/email_design.ts";
 //                                          -> sets the email + password and
 //                                             marks the account claimed
 //
+// Also the backend of importing purchases from other marketplaces: actions "licences",
+// "licences-code", "licences-confirm", "licences-add", "licences-bbb-start", "licences-bbb-finish"
+// and the owner's "licences-test", for every signed-in account (_shared/licence_claims.ts).
+//
 // Reuses the email_otps table (keyed by the target email) and the same
 // SMTP path as email-otp.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clientNet } from "../_shared/rate_limit.ts";
+import { licenceClaims } from "../_shared/licence_claims.ts";
+import { isCronCall } from "../_shared/cron.ts";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
@@ -96,6 +102,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || "");
+    if (action === "licences-test" && await isCronCall(req)) return json(...await licenceClaims(req, admin, null, action, body));
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     });
@@ -103,14 +113,13 @@ Deno.serve(async (req: Request) => {
     if (userErr || !userData?.user) return json({ ok: false, error: "Please sign in." }, 401);
     const user = userData.user;
 
+    if (action === "licences" || action.startsWith("licences-")) return json(...await licenceClaims(req, admin, user, action, body));
+
     // Eligibility: only accounts without a real, deliverable email.
     if (user.email && !PLACEHOLDER_RE.test(user.email)) {
       return json({ ok: false, error: "This account already has an email. Use Account -> Security to change it." }, 400);
     }
 
-    const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const body = await req.json().catch(() => ({}));
-    const action = String(body.action || "");
     const email = String(body.email || "").trim().toLowerCase();
 
     if (!validEmail(email)) return json({ ok: false, error: "Enter a valid email address." }, 400);

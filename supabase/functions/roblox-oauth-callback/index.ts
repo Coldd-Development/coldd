@@ -13,6 +13,7 @@
 // remove an existing link.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { addLicencesInBackground } from "../_shared/licence_import.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -137,6 +138,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, error: "Could not save your Roblox link." }, 500);
     }
 
+    addLicencesInBackground(admin, userData.user.id);
     return json({ ok: true, linked: true, robloxUsername });
   } catch (err) {
     console.error("[roblox-oauth-callback] error:", err);

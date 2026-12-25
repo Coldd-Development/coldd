@@ -20,6 +20,7 @@
 // Body: { code, redirectUri }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { addLicencesInBackground } from "../_shared/licence_import.ts";
 
 const ALLOWED_ORIGIN = "https://coldd.dev";
 
@@ -169,6 +170,7 @@ Deno.serve(async (req: Request) => {
       linked_at: new Date().toISOString(),
     });
     if (linkErr) console.warn("[roblox-signin] roblox_accounts upsert failed:", linkErr.message);
+    else addLicencesInBackground(admin, userId);
 
     const { data: linkData, error: genErr } = await admin.auth.admin.generateLink({ type: "magiclink", email });
     const otp = linkData?.properties?.email_otp;
