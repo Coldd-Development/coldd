@@ -44,6 +44,37 @@ async function passFetch(url: string, init: RequestInit = {}): Promise<Response>
   return res;
 }
 
+// The Open Cloud key on the other calls that take it since December 2026 (Creator Store
+// money, the shirt's price, the group audit log). Null means "use the cookie": there is no
+// key, Roblox answered anything but 2xx, or it did not answer. A refused key (missing
+// permission, expired) is left alone for ten minutes per area, so a run does not pay for a
+// second refusal. These calls are marked experimental by Roblox, so the cookie path stays.
+export type RobloxKeyArea = "creator-store" | "shirt-price" | "audit-log";
+const KEY_OFF_MS = 10 * 60 * 1000;
+const keyOffUntil = new Map<RobloxKeyArea, number>();
+
+export function skipRobloxKey(area: RobloxKeyArea, why: string): void {
+  keyOffUntil.set(area, Date.now() + KEY_OFF_MS);
+  console.warn(`[roblox] ${area}: ${why}, using the cookie`);
+}
+
+export async function robloxKeyFetch(area: RobloxKeyArea, url: string, init: RequestInit = {}): Promise<Response | null> {
+  const key = apiKey();
+  if (!key || Date.now() < (keyOffUntil.get(area) ?? 0)) return null;
+  const headers = new Headers(init.headers);
+  headers.set("x-api-key", key);
+  try {
+    const res = await fetch(url, { ...init, headers });
+    if (res.ok) return res;
+    await res.body?.cancel();
+    if (res.status === 401 || res.status === 403) skipRobloxKey(area, `ROBLOX_API_KEY refused (HTTP ${res.status})`);
+    else console.warn(`[roblox] ${area}: HTTP ${res.status} with the key, using the cookie`);
+  } catch (err) {
+    console.warn(`[roblox] ${area}: no answer with the key, using the cookie:`, err instanceof Error ? err.name : "error");
+  }
+  return null;
+}
+
 export type GamePassConfig = {
   gamePassId: number;
   name: string;

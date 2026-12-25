@@ -10,12 +10,14 @@
 //   cron: creator-store-sync, every 5 minutes, POST {"action":"sync"} with x-cron-secret
 //
 // Auth: the shared x-cron-secret (CRON_SECRET), or a signed-in admin.
+// Sales and payouts are read with ROBLOX_API_KEY first (permission creator-store.payout:read)
+// and with the cookie below whenever the key does not work (sellerReader).
 // Secret: ROBLOX_CREATOR_COOKIE = the .ROBLOSECURITY of the account that owns
 // the Creator Store items. It is used only for read-only requests (the
 // sales list and the payouts below), never logged, never returned. Signing that session out
 // on Roblox kills it immediately; the admin then shows "cookie expired".
 //
-// Payouts once an hour with the same cookie (read-only): Roblox's seller payouts, balance and
+// Payouts once an hour the same way (read-only): Roblox's seller payouts, balance and
 // totals (marketplace-fiat-service/v1/seller/payouts, /balance, /payouts-total). See syncPayouts.
 // {"action":"payouts"} runs just that step.
 //
@@ -26,7 +28,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronCall } from "../_shared/cron.ts";
-import { notifyRobloxCookieBroken, robloxFetch, robloxSession } from "../_shared/roblox.ts";
+import { notifyRobloxCookieBroken, robloxFetch, robloxKeyFetch, robloxSession, skipRobloxKey, type RobloxSession } from "../_shared/roblox.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { buildMatcher, savePlatformReviews, sweepUnmatched, type PlatformReview } from "../_shared/platform_reviews.ts";
 import { readAll } from "../_shared/read_all.ts";
@@ -103,11 +105,46 @@ function money(m: Obj | undefined) {
   return Number.isFinite(v) ? { amount: Math.round(v * 10000) / 10000, currency: String(m?.currencyCode || "USD").toUpperCase() } : null;
 }
 
+const SELLER_GET = () => ({ headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+
+// The key reads the money of the account that made it. It is only trusted when its newest
+// sales are ones already stored, so a key from another account (an empty or different list)
+// can never look like "no new sales".
+async function keyIsSeller(admin: Obj): Promise<boolean> {
+  const res = await robloxKeyFetch("creator-store", `${API}?pageInfo.pageSize=${PAGE_SIZE}&pageInfo.previous=false&purchasePriceFilter=PURCHASE_PRICE_FILTER_ALL`, SELLER_GET());
+  if (!res) return false;
+  const d = await res.json().catch(() => null) as Obj | null;
+  const list: Obj[] = Array.isArray(d?.sellerPayments) ? d!.sellerPayments : [];
+  const ids = list.map(toRow).filter(isPaid).map((r) => (r as Obj).external_id);
+  if (ids.length) {
+    const { data: have } = await admin.from("platform_sales").select("external_id").eq("platform", "creatorstore").in("external_id", ids).limit(1);
+    if ((have || []).length) return true;
+  }
+  skipRobloxKey("creator-store", "the key's sales are not the stored ones");
+  return false;
+}
+
+// Reads one seller page: the key when it is trusted, else the cookie.
+type SellerReader = { used: Set<"key" | "cookie">; get: (url: string) => Promise<Response> };
+function sellerReader(sess: RobloxSession | null, keyOk: boolean): SellerReader {
+  const used = new Set<"key" | "cookie">();
+  return {
+    used,
+    async get(url) {
+      const res = keyOk ? await robloxKeyFetch("creator-store", url, SELLER_GET()) : null;
+      if (res) { used.add("key"); return res; }
+      if (!sess) throw new Error("The API key did not work and ROBLOX_CREATOR_COOKIE is not set");
+      used.add("cookie");
+      return await robloxFetch(sess, url, SELLER_GET());
+    },
+  };
+}
+
 // The seller's payouts (Creator Hub > Payouts), newest first, plus the balance and all-time totals.
-async function readPayouts(sess: Parameters<typeof robloxFetch>[0], deadline: number) {
+async function readPayouts(reader: SellerReader, deadline: number) {
   const base = "https://apis.roblox.com/marketplace-fiat-service/v1/seller/";
   const get = async (path: string) => {
-    const res = await robloxFetch(sess, base + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+    const res = await reader.get(base + path);
     if (res.status === 401 || res.status === 403) throw new Error(`Roblox rejected the cookie (${res.status})`);
     if (!res.ok) throw new Error(`Roblox returned ${res.status} for ${path.split("?")[0]}`);
     return await res.json() as Obj;
@@ -146,12 +183,12 @@ const sydneyDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: 
 // first sale). Checked 2026-12-08: the 1 Dec payout was within 1.2% of those days' sales; one day
 // earlier (Pacific dates read as Sydney dates) it was 5% off.
 // The balance and totals go to platform_sync_state 'creatorstore-payouts'.info for the admin.
-async function syncPayouts(admin: Obj, sess: Parameters<typeof robloxFetch>[0], deadline: number): Promise<Obj> {
+async function syncPayouts(admin: Obj, reader: SellerReader, deadline: number): Promise<Obj> {
   const started = new Date().toISOString();
   const { error: timerErr } = await admin.from("platform_sync_state").upsert({ platform: "creatorstore-payouts", last_run_at: started, updated_at: started });
   if (timerErr) return { error: "payout timer: " + timerErr.message };
   try {
-    const r = await readPayouts(sess, deadline);
+    const r = await readPayouts(reader, deadline);
     const paid = r.payouts.filter((p) => /SUCCEEDED|COMPLETED|PAID/i.test(p.status)).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
     const { data: first } = await admin.from("platform_sales").select("sold_at").eq("platform", "creatorstore").order("sold_at").limit(1).maybeSingle();
     let from: string | null = first?.sold_at ? sydneyDay(first.sold_at) : null;
@@ -191,14 +228,14 @@ async function syncPayouts(admin: Obj, sess: Parameters<typeof robloxFetch>[0], 
 // Read-only check of Roblox's sales ledger against platform_sales for one window
 // ({"action":"audit","from":ISO,"to":ISO}): counts and nets on both sides, payments that share a
 // row key, and sales only one side has. Nothing is written.
-async function auditSales(admin: Obj, sess: Parameters<typeof robloxFetch>[0], from: string, to: string) {
+async function auditSales(admin: Obj, reader: SellerReader, from: string, to: string) {
   const a = new Date(from), b = new Date(to);
   if (isNaN(a.getTime()) || isNaN(b.getTime()) || b <= a) throw new Error("Give from and to as ISO times.");
   const ledger: Obj[] = [];
   let cursor = "", sample: Obj | null = null;
   for (let page = 0; page < 40; page++) {
     const url = `${API}?pageInfo.cursor=${encodeURIComponent(cursor)}&pageInfo.pageSize=${PAGE_SIZE}&pageInfo.previous=false&purchasePriceFilter=PURCHASE_PRICE_FILTER_ALL&startDateTime=${encodeURIComponent(a.toISOString())}&endDateTime=${encodeURIComponent(b.toISOString())}`;
-    const res = await robloxFetch(sess, url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+    const res = await reader.get(url);
     if (!res.ok) throw new Error(`Roblox returned ${res.status}`);
     const d = await res.json();
     for (const p of (Array.isArray(d.sellerPayments) ? d.sellerPayments : []) as Obj[]) {
@@ -324,16 +361,18 @@ Deno.serve(async (req) => {
   async function saveState(patch: Obj) {
     await admin.from("platform_sync_state").upsert({ platform: "creatorstore", last_run_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...patch });
   }
-  if (!sess) {
+  const keyOk = await keyIsSeller(admin);
+  const reader = sellerReader(sess, keyOk);
+  if (!sess && !keyOk) {
     await saveState({ last_error: "ROBLOX_CREATOR_COOKIE is not set", cookie_ok: null });
     return json({ ok: true, configured: false });
   }
   if (action === "payouts") {
-    const p = await syncPayouts(admin, sess, Date.now() + 60000);
+    const p = await syncPayouts(admin, reader, Date.now() + 60000);
     return json({ ok: !p.error, ...p }, p.error ? 502 : 200);
   }
   if (action === "audit") {
-    try { return json({ ok: true, ...(await auditSales(admin, sess, String(body.from || ""), String(body.to || ""))) }); }
+    try { return json({ ok: true, ...(await auditSales(admin, reader, String(body.from || ""), String(body.to || ""))) }); }
     catch (e) { return json({ ok: false, error: (e as Error).message }, 502); }
   }
 
@@ -355,7 +394,7 @@ Deno.serve(async (req) => {
   try {
     while (pages < MAX_PAGES && Date.now() < deadline) {
       const url = `${API}?pageInfo.cursor=${encodeURIComponent(cursor)}&pageInfo.pageSize=${PAGE_SIZE}&pageInfo.previous=false&purchasePriceFilter=PURCHASE_PRICE_FILTER_ALL`;
-      const res = await robloxFetch(sess, url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+      const res = await reader.get(url);
       if (res.status === 401 || res.status === 403) { cookieOk = false; throw new Error(`Roblox rejected the cookie (${res.status})`); }
       if (res.status === 429) { await sleep(3000); continue; }
       if (!res.ok) throw new Error(`Roblox returned ${res.status}`);
@@ -419,11 +458,13 @@ Deno.serve(async (req) => {
   }
 
   if (cookieOk === false && prev?.cookie_ok !== false) {
-    await notifyRobloxCookieBroken("the main account cookie (ROBLOX_CREATOR_COOKIE) was rejected, so Creator Store sales stop syncing. Sign in to Roblox in a private window, copy .ROBLOSECURITY, close the window without signing out, then run: node scripts/set-roblox-cookie.cjs");
+    await notifyRobloxCookieBroken("the main account cookie (ROBLOX_CREATOR_COOKIE) was rejected, and the API key did not work either, so Creator Store sales stop syncing. Sign in to Roblox in a private window, copy .ROBLOSECURITY, close the window without signing out, then run: node scripts/set-roblox-cookie.cjs");
   }
   const newest = rows.reduce((m, r) => (r.sold_at > m ? r.sold_at : m), prev?.newest_sale_at || "");
   await saveState({
-    cookie_ok: cookieOk,
+    // Not tested when the key did the whole run (roblox-cookie-healthcheck still checks it).
+    cookie_ok: cookieOk === false ? false : reader.used.has("cookie") ? cookieOk : null,
+    info: { ...(prev?.info ?? {}), read_with: [...reader.used].join("+") || null },
     last_error: error || null,
     last_written: written,
     ...(error ? {} : { last_ok_at: new Date().toISOString() }),
@@ -455,6 +496,6 @@ Deno.serve(async (req) => {
   let payouts: Obj | undefined;
   const { data: pst } = await admin.from("platform_sync_state").select("last_run_at").eq("platform", "creatorstore-payouts").maybeSingle();
   const payoutsAge = pst?.last_run_at ? Date.now() - new Date(pst.last_run_at).getTime() : Infinity;
-  if (cookieOk !== false && (body.force === true || payoutsAge >= PAYOUTS_EVERY_MS)) payouts = await syncPayouts(admin, sess, deadline + 30000);
+  if (cookieOk !== false && (body.force === true || payoutsAge >= PAYOUTS_EVERY_MS)) payouts = await syncPayouts(admin, reader, deadline + 30000);
   return json({ ok: !error, pages, read: rows.length, written, refill, blankAssets, withAsset: rows.filter((r) => r.raw?.assetId).length, reviews, payouts, error: error || undefined });
 });

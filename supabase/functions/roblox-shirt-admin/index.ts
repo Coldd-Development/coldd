@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
     const set = await setShirtPrice(price);
     const ms = Date.now() - t0;
     const seen = set.ok ? await waitForShirtPrice(price, 30000) : null;
-    return json({ ok: set.ok, status: set.status, roblox: set.body, ms, before, seen }, set.ok ? 200 : 502);
+    return json({ ok: set.ok, status: set.status, via: set.via ?? null, roblox: set.body, ms, before, seen }, set.ok ? 200 : 502);
   }
 
   if (action === "rename") {

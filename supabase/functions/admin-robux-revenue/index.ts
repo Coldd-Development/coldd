@@ -30,7 +30,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isCronCall } from "../_shared/cron.ts";
-import { groupSessions, keepRotatedCookie, reportFallbackCookie, type RobloxSession } from "../_shared/roblox.ts";
+import { groupSessions, keepRotatedCookie, reportFallbackCookie, robloxKeyFetch, skipRobloxKey, type RobloxSession } from "../_shared/roblox.ts";
 import { flushSaleAlerts } from "../_shared/sale_alerts.ts";
 import { retryWaiting } from "../_shared/parcel_feed.ts";
 
@@ -281,15 +281,25 @@ Deno.serve(async (req: Request) => {
     //    the sync account can't see the audit log. Read-only. On a 403 this retries hourly.
     //    The first read walks back through the whole log (resuming across runs); after that
     //    it reads the newest page every 15 minutes and stops at entries already stored.
+    //    ROBLOX_API_KEY (permission group.audit-log:read) is used first for those later reads,
+    //    on the same address, and only when its page holds entries already stored: the row key
+    //    is a hash of the entry, so an answer in another shape would store everything twice.
     const owner = sessions.find((s) => s.secret === "ROBLOX_CREATOR_COOKIE") || sess;
     const auditFull = !rc.audit_full_at;
     const auditDue = auditFull && rc.audit_cursor ? true : ageOf(rc.audit_checked_at) >= (rc.audit_ok ? 15 * 60 * 1000 : 60 * 60 * 1000);
     if (auditDue && !overBudget()) {
-      let cursor: string = auditFull && rc.audit_cursor ? String(rc.audit_cursor) : "", pages = 0, saved = 0, done = false;
+      let cursor: string = auditFull && rc.audit_cursor ? String(rc.audit_cursor) : "", pages = 0, saved = 0, done = false, useKey = !auditFull;
       const audit: Obj = { audit_checked_at: new Date().toISOString() };
       try {
         while (!overBudget() && pages < (auditFull ? 25 : 2)) {
-          const d = await roblox(owner, `https://groups.roblox.com/v1/groups/${groupId}/audit-log?actionType=SpendGroupFunds&limit=100&sortOrder=Desc` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""));
+          const url = `https://groups.roblox.com/v1/groups/${groupId}/audit-log?actionType=SpendGroupFunds&limit=100&sortOrder=Desc` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "");
+          let d: Obj | null = null;
+          if (useKey) {
+            const res = await robloxKeyFetch("audit-log", url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+            d = res ? await res.json().catch(() => null) : null;
+            if (!d) useKey = false;
+          }
+          if (!d) d = await roblox(owner, url);
           pages++;
           const out: Obj[] = [];
           for (const r of (Array.isArray(d.data) ? d.data : []) as Obj[]) {
@@ -303,12 +313,14 @@ Deno.serve(async (req: Request) => {
               item: String(desc.ItemDescription ?? desc.itemDescription ?? "").slice(0, 300) || null,
               actor_role: r.actor?.role?.name ?? null, description: desc, synced_at: new Date().toISOString() });
           }
-          let allKnown = false;
+          let allKnown = false, known = 0;
+          if (out.length && !auditFull) {
+            const { data: have } = await admin.from("robux_spend_log").select("id").in("id", out.map((o) => o.id));
+            known = (have || []).length;
+            allKnown = known >= out.length;
+          }
+          if (useKey && !known) { skipRobloxKey("audit-log", "the key's entries are not the stored ones"); useKey = false; pages--; continue; }
           if (out.length) {
-            if (!auditFull) {
-              const { data: have } = await admin.from("robux_spend_log").select("id").in("id", out.map((o) => o.id));
-              allKnown = (have || []).length >= out.length;
-            }
             const { error } = await admin.from("robux_spend_log").upsert(out, { onConflict: "id" });
             if (error) throw new Error("save spending: " + error.message);
             saved += out.length;
@@ -316,7 +328,7 @@ Deno.serve(async (req: Request) => {
           cursor = d.nextPageCursor ? String(d.nextPageCursor) : "";
           if (!cursor || allKnown) { done = true; break; }
         }
-        Object.assign(audit, { audit_ok: true, audit_status: null, audit_saved: saved,
+        Object.assign(audit, { audit_ok: true, audit_status: null, audit_saved: saved, audit_read_with: useKey ? "key" : "cookie",
           audit_cursor: auditFull && !done ? cursor : null, ...(auditFull && done ? { audit_full_at: new Date().toISOString() } : {}) });
       } catch (e) {
         const st = (e as ApiFail).status || 0;

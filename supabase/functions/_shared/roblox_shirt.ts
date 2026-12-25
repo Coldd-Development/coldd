@@ -4,10 +4,11 @@
 //
 // Classic clothing is a Collectible Item now; its price is set through
 // itemconfiguration.roblox.com/v1/collectibles/{collectibleItemId} (the call
-// Creator Hub makes), signed in as ROBLOX_CREATOR_COOKIE, the account that
-// owns the group. Regional pricing stays off or buyers in some countries
+// Creator Hub makes) with ROBLOX_API_KEY (permission marketplace.item:write),
+// or signed in as ROBLOX_CREATOR_COOKIE, the account that owns the group, when
+// the key does not work. Regional pricing stays off or buyers in some countries
 // would pay less than the order total.
-import { groupGet, robloxFallbackConfigured, robloxFetch, robloxSession } from "./roblox.ts";
+import { groupGet, robloxFallbackConfigured, robloxFetch, robloxKeyFetch, robloxSession } from "./roblox.ts";
 
 export const SHIRT_ASSET_ID = "139180297115581";
 export const SHIRT_COLLECTIBLE_ID = "9aa052f2-b0d9-4b9c-aa2a-7623b7c2871b";
@@ -34,11 +35,9 @@ export async function shirtPublicState(): Promise<ShirtState> {
 }
 
 // Sets the shirt's price (whole Robux) with regional pricing off.
-export async function setShirtPrice(priceRobux: number): Promise<{ ok: boolean; status: number; body: string }> {
+export async function setShirtPrice(priceRobux: number): Promise<{ ok: boolean; status: number; body: string; via?: "key" | "cookie" }> {
   const price = Math.round(priceRobux);
   if (!(price >= 5 && price <= 1_000_000)) return { ok: false, status: 0, body: "price out of range" };
-  const s = await robloxSession("ROBLOX_CREATOR_COOKIE");
-  if (!s) return { ok: false, status: 0, body: "ROBLOX_CREATOR_COOKIE not set" };
   const url = `https://itemconfiguration.roblox.com/v1/collectibles/${SHIRT_COLLECTIBLE_ID}`;
   // Creator Hub's configure page always sends the whole sale setup with a price. These are the
   // shirt's own settings: on sale (saleStatus 0), sold in the shop and all experiences
@@ -53,6 +52,16 @@ export async function setShirtPrice(priceRobux: number): Promise<{ ok: boolean; 
     isFree: false,
     optOutFromRegionalPricing: true,
   });
+  const keyed = await robloxKeyFetch("shirt-price", url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: payload,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (keyed) return { ok: true, status: keyed.status, body: (await keyed.text().catch(() => "")).slice(0, 500), via: "key" };
+
+  const s = await robloxSession("ROBLOX_CREATOR_COOKIE");
+  if (!s) return { ok: false, status: 0, body: "The API key did not work and ROBLOX_CREATOR_COOKIE is not set" };
   const send = (csrf: string) => robloxFetch(s, url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", "x-csrf-token": csrf },
@@ -66,7 +75,7 @@ export async function setShirtPrice(priceRobux: number): Promise<{ ok: boolean; 
     res = await send(token);
   }
   const body = (await res.text()).slice(0, 500);
-  return { ok: res.ok, status: res.status, body };
+  return { ok: res.ok, status: res.status, body, via: "cookie" };
 }
 
 // Waits until the public catalog shows the price (item details are cached
