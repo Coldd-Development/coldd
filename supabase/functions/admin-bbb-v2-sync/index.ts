@@ -21,7 +21,7 @@
 //     purchases, revenue) overall and for each BuiltByBit listing that matches a coldd product.
 //
 // Auth: an admin's session, or the shared x-cron-secret (the pg_cron job runs `sync` every
-// minute). Read-only against BuiltByBit: nothing here writes to BuiltByBit.
+// minute). `sync` and `look` only read from BuiltByBit; `edit` is the one action that writes to it.
 // Runs never overlap: each takes a lock (bbb2_state.running_until) and a run that finds
 // it taken skips. Quick runs stop after 40 s, the daily full read after 100 s.
 // A run with nothing new costs two or three requests (page 1 of purchases, the review check)
@@ -169,6 +169,76 @@ async function reviewsPage(token: string, page: number) {
   return { rows: (Array.isArray(d?.data?.reviews) ? d.data.reviews : []) as Obj[], maxPage: num(d?.data?.stats?.max_page, 1) };
 }
 
+const EDIT_FIELDS = ["title", "tag-line", "description", "price", "visibility"];
+const EDIT_TYPES = ["absolute", "string", "regex"];
+const EDIT_MAX = 100;
+const idList = (v: unknown): number[] => [...new Set((Array.isArray(v) ? v : []).map((x) => Math.trunc(num(x))).filter((n) => n > 0))];
+
+// deno-lint-ignore no-explicit-any
+async function coolingUntil(admin: any): Promise<string | null> {
+  const { data } = await admin.from("bbb2_state").select("cooldown_until").eq("id", true).maybeSingle();
+  return data?.cooldown_until && new Date(String(data.cooldown_until)).getTime() > Date.now() ? String(data.cooldown_until) : null;
+}
+
+// edit { resources: [ids], changes: [{ field, type, value, search? }] }: BuiltByBit's official batch
+// edit, on our own listings only. Sent once and never repeated here: an answer that does not arrive
+// may still have been accepted, so the caller reads the batch list (look) before sending again.
+// deno-lint-ignore no-explicit-any
+async function editListings(admin: any, token: string, body: Obj): Promise<Response> {
+  const ids = idList(body.resources);
+  if (!ids.length || ids.length > EDIT_MAX) return json({ ok: false, error: "Send 1 to " + EDIT_MAX + " resources." }, 400);
+  const changes: Obj[] = [];
+  for (const c of (Array.isArray(body.changes) ? body.changes : []) as Obj[]) {
+    const field = String(c?.field ?? ""), type = String(c?.type ?? ""), value = c?.value;
+    if (!EDIT_FIELDS.includes(field) || !EDIT_TYPES.includes(type)) return json({ ok: false, error: "Unknown field or type." }, 400);
+    if (field === "price" ? !(typeof value === "number" && value >= 0.5 && value <= 500) : !(typeof value === "string" && value.trim())) return json({ ok: false, error: "Bad value for " + field + "." }, 400);
+    if (field === "visibility" && !["visible", "unlisted", "unpublished"].includes(value)) return json({ ok: false, error: "Bad value for visibility." }, 400);
+    changes.push({ field, type, value, ...(typeof c.search === "string" && c.search ? { search: c.search } : {}) });
+  }
+  if (!changes.length) return json({ ok: false, error: "Send changes." }, 400);
+  const { data: own, error } = await admin.from("bbb2_resources").select("resource_id").in("resource_id", ids);
+  if (error) return json({ ok: false, error: "Could not check the listings." }, 500);
+  if ((own ?? []).length !== ids.length) return json({ ok: false, error: "Some of these are not our listings." }, 400);
+  const wait = await coolingUntil(admin);
+  if (wait) return json({ ok: false, sent: false, error: "BuiltByBit asked us to wait until " + wait }, 429);
+  let res: Response;
+  try {
+    res = await fetch(V2 + "/v2/resources/creator/batch", {
+      method: "POST",
+      headers: { Authorization: `Private ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ resources: ids, changes }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    return json({ ok: false, sent: "unknown", error: "BuiltByBit did not answer in time." }, 504);
+  }
+  const answer = await res.json().catch(() => null);
+  return json({ ok: res.ok && answer?.result === "success", status: res.status, retry_after: res.headers.get("Retry-After"), answer });
+}
+
+// look { batches?: [ids], resources?: [ids], versions_of?: id }: live reads from BuiltByBit.
+// deno-lint-ignore no-explicit-any
+async function lookAt(admin: any, token: string, body: Obj): Promise<Response> {
+  const wait = await coolingUntil(admin);
+  if (wait) return json({ ok: false, error: "BuiltByBit asked us to wait until " + wait }, 429);
+  DEADLINE = Date.now() + QUICK_BUDGET_MS;
+  const out: Obj = { ok: true };
+  try {
+    if (Array.isArray(body.batches)) out.batches = (await v2(token, "/v2/resources/creator/batch?per_page=50" + (body.batches.length ? "&batch_ids=" + idList(body.batches).join(",") : "")))?.data?.batches ?? [];
+    const ids = idList(body.resources).slice(0, 100);
+    if (ids.length) {
+      const d = await v2(token, "/v2/resources/creator/resources?per_page=100&resource_ids=" + ids.join(",") + (body.with_description === true ? "&with=Description" : ""));
+      out.resources = Array.isArray(d?.data?.resources) ? d.data.resources : [];
+    }
+    if (num(body.versions_of) > 0) out.versions = (await v2(token, "/v2/resources/creator/versions?per_page=20&resource_ids=" + Math.trunc(num(body.versions_of))))?.data ?? null;
+    return json(out);
+  } catch (e) {
+    return json({ ok: false, error: e instanceof ApiFail ? e.status + " " + e.message : "Could not reach BuiltByBit." }, 502);
+  } finally {
+    if (COOLDOWN_UNTIL > Date.now()) await admin.from("bbb2_state").update({ cooldown_until: new Date(COOLDOWN_UNTIL).toISOString() }).eq("id", true);
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
   try {
@@ -180,7 +250,7 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "sync");
 
     const isCron = await isCronCall(req);
-    if (isCron && action !== "sync") return json({ ok: false, error: "Not permitted." }, 403);
+    if (isCron && !["sync", "edit", "look"].includes(action)) return json({ ok: false, error: "Not permitted." }, 403);
     if (!isCron) {
       const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
       const { data: userData, error: userErr } = await userClient.auth.getUser();
@@ -191,6 +261,8 @@ Deno.serve(async (req: Request) => {
 
     const token = Deno.env.get("BUILTBYBIT_API_TOKEN");
     if (!token) return json({ ok: true, configured: false });
+    if (action === "edit") return await editListings(admin, token, body);
+    if (action === "look") return await lookAt(admin, token, body);
     if (action !== "sync") return json({ ok: false, error: "Unknown action." }, 400);
     const force = body.force === true;
 
