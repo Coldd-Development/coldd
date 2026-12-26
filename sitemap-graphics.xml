@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://coldd.dev/shop/graphics/</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/scpf-logo-pack</loc>
+    <lastmod>2026-12-03</lastmod>
+    <image:image><image:loc>https://cdn.coldd.dev/media/scpf-logo-pack/thumbnails/e08d0158-image-2026-06-15-124456582.png</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/united-states-army-logo-pack</loc>
+    <lastmod>2026-12-03</lastmod>
+    <image:image><image:loc>https://cdn.coldd.dev/media/united-states-army-logo-pack/thumbnails/1948a93c-image-2026-05-23-040450782.png</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/united-states-marine-corps-logo-pack</loc>
+    <lastmod>2026-12-03</lastmod>
+    <image:image><image:loc>https://cdn.coldd.dev/media/united-states-marine-corps-logo-pack/thumbnails/479f84e7-thumbnail-1778621837764-213.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://coldd.dev/product/united-states-navy-logo-pack</loc>
+    <lastmod>2026-12-03</lastmod>
+    <image:image><image:loc>https://cdn.coldd.dev/media/united-states-navy-logo-pack/thumbnails/f6a7b9f5-image-2026-05-23-040152076.png</image:loc></image:image>
+  </url>
+</urlset>
