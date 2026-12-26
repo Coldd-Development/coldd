@@ -1,20 +1,17 @@
-// coldd.dev - social preview (Open Graph / Twitter Card) injector.
+// coldd.dev - serves product pages and their link previews.
 //
-// Why this exists: /product is a single static shell that renders whichever
-// record the query string names entirely client-side (see window.coldSeo in
-// catalog.js). That's enough for Google, which renders JS - but Discord, X,
-// Slack, iMessage and WhatsApp link-preview bots fetch the raw HTML only and
-// never run a script, so every shared product link showed the same generic
-// banner.jpg and "Product - coldd Development" title. This Worker rewrites
-// the <head> tags at the edge, before the
-// response reaches the client, so those crawlers see the real one.
+// Every paid product has a ready-made page at /product/<slug>/index.html (gen-product-pages.py
+// rebuilds them from the catalogue every 6 hours) holding its name, price, description, picture
+// and Product data. This Worker hands that page out, so Google, AI crawlers and link-preview
+// bots, which often run no scripts, get the real product and not an empty shell. app.js then
+// fills in live values for visitors exactly as before.
 //
-// Deploy: Cloudflare dashboard -> Workers & Pages -> Create -> paste this
-// file -> Deploy. Then add a route so it sits in front of the site:
-// Workers & Pages -> your worker -> Settings -> Triggers -> Add route
-//   coldd.dev/product*   (zone: coldd.dev)
-// No route is needed for any other path - everything else passes through
-// untouched via fetch(request), so this can't break the rest of the site.
+// When there is no ready-made page (a product added in the last few hours, or a free one) it
+// serves the /product/ shell with the title, description and picture written into the <head>.
+// A product that does not exist, or was retired, gets the 404 page with a real 404 status.
+//
+// Deploy: Cloudflare dashboard -> Workers & Pages -> this worker -> Edit code -> replace
+// everything with this file -> Deploy. The route stays as it is (*.coldd.dev/product*).
 //
 // No secrets required: SUPABASE_ANON_KEY below is the same public anon key
 // already embedded in supabase-init.js on every page (protected by RLS, not
@@ -96,24 +93,39 @@ export default {
     var isProduct = !!prodPath || url.pathname === '/product' || url.pathname === '/product/';
     if (!isProduct) return fetch(request);
 
-    var id = prodPath ? decodeURIComponent(prodPath[1]) : url.searchParams.get('id');
+    // cdn.coldd.dev is an alias of the site: its pages belong to coldd.dev.
+    if (url.hostname === 'cdn.coldd.dev') return Response.redirect(ORIGIN + url.pathname + url.search, 301);
+
+    var id;
+    try { id = prodPath ? decodeURIComponent(prodPath[1]) : url.searchParams.get('id'); } catch (e) { id = null; }
     if (!id) return fetch(request);
 
-    // /product/<slug> has no file on the static origin, so fetch the shell;
-    // a plain /product(/) request fetches itself. The shell fetch is a new
-    // request, so it carries the visitor's cookies: while the site is in
-    // maintenance the origin only serves pages to holders of the coldd_gate
-    // pass, and without the cookie staff and testers got the maintenance
-    // screen on every product page.
+    // These are new requests, so they carry the visitor's cookies: while the site is in
+    // maintenance the origin only serves pages to holders of the coldd_gate pass, and without
+    // the cookie staff and testers got the maintenance screen on every product page.
     var shellHeaders = new Headers();
     var cookie = request.headers.get('cookie');
     if (cookie) shellHeaders.set('cookie', cookie);
-    var originResponse = await fetch(prodPath ? new Request(ORIGIN + '/product/', { headers: shellHeaders }) : request);
+    var getPage = function (path) { return fetch(new Request(ORIGIN + path, { headers: shellHeaders })); };
+
+    var lookup = fetchProduct(id).catch(function () { return null; });
+    if (prodPath && /^[a-z0-9][a-z0-9-]*$/.test(id)) {
+      var both = await Promise.all([getPage('/product/' + id + '/').catch(function () { return null; }), lookup]);
+      var page = both[0];
+      // both[1] === false: the database says there is no such active product, so skip a page
+      // that has not been cleaned up yet and answer 404 below.
+      if (page && page.ok && both[1] !== false) {
+        var built = await page.text();
+        if (built.indexOf('id="ld-product"') > 0) return new Response(built, { status: 200, headers: page.headers });
+      } else if (page && page.status === 503) return page; // maintenance screen
+    }
+
+    var originResponse = await (prodPath ? getPage('/product/') : fetch(request));
     var contentType = originResponse.headers.get('content-type') || '';
     if (!contentType.includes('text/html') || !originResponse.ok) return originResponse;
 
     try {
-      var meta = await fetchProduct(id);
+      var meta = await lookup;
       // Confirmed unknown slug: serve the site's own 404 page with a real 404
       // status. (A lookup error, meta === null, still falls back below.)
       if (meta === false && prodPath) {

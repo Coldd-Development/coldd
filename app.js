@@ -191,6 +191,10 @@
       };
     })();
 
+    window.__cardTitle = function (p) {
+      var t = String(p.title == null ? '' : p.title).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+      return p.priceNum > 0 ? '<a href="/product/' + encodeURIComponent(p.id) + '" style="color:inherit;text-decoration:none">' + t + '</a>' : t;
+    };
     window.__saleRate = function (p, s) {
       if (!(p.was > p.priceNum) || !(p.priceNum > 0)) return s.pct / 100;
       return Math.max(0, 1 - (1 - s.pct / 100) * p.was / p.priceNum);
@@ -1809,7 +1813,7 @@
         return '<article class="product" data-id="' + escHtml(p.id) + '" data-cat="' + escHtml(p.cat || '') + '" data-price="' + p.priceNum + '" data-catlabel="' + escHtml(p.cat || '') + '"' + resell + (onSale ? ' data-was="' + p.was + '"' : '') + '>' +
           '<div class="p-thumb" style="background-image:url(\'' + p.image + '\')">' + (onSale ? '<span class="p-off">-' + offPct + '%</span>' : '') + '</div>' +
           '<div class="p-body">' +
-            '<h3 class="p-name">' + escHtml(p.title) + '</h3>' +
+            '<h3 class="p-name">' + window.__cardTitle(p) + '</h3>' +
             '<div class="p-price-row">' + (onSale ? '<span class="p-was" data-usd="' + p.was + '">' + money(p.was) + '</span>' : '') + '<span class="p-price" data-usd="' + p.priceNum + '">' + priceLabel(p.priceNum) + '</span></div>' +
             '<p class="p-sum">' + escHtml(p.desc || '') + '</p>' +
             '<div class="p-actions"><button class="p-buy" type="button">Buy now</button><button class="p-add" type="button">Add to cart</button></div>' +
@@ -2097,6 +2101,7 @@
           var starsHtmlFor = window.__coldRating.starsHtmlFor;
           var applyRating = window.__coldRating.applyRating;
 
+          if (window.__CATALOG_OK) grid.querySelectorAll('.product[data-pre]').forEach(function (el) { el.remove(); });
           var existingByCardId = {};
           Array.prototype.slice.call(grid.querySelectorAll('.product')).forEach(function (el) {
             existingByCardId[window.__coldRating.slugOf(el)] = el;
@@ -2162,7 +2167,7 @@
             art.innerHTML =
               '<div class="p-thumb" style="background-image:url(\'' + p.image + '\')">' + (onSale ? '<span class="p-off">-' + offPct + '%</span>' : '') + '</div>' +
               '<div class="p-body">' +
-                '<h3 class="p-name">' + escHtml(p.title) + '</h3>' +
+                '<h3 class="p-name">' + window.__cardTitle(p) + '</h3>' +
                 '<div class="p-price-row">' + (onSale ? '<span class="p-was">' + fmtPriceStr(p.was) + '</span>' : '') + '<span class="p-price">' + p.price + '</span></div>' +
                 starsHtml +
                 '<p class="p-sum">' + escHtml(p.desc || '') + '</p>' +
@@ -4091,7 +4096,7 @@
           var priceText = rbx != null ? ('R$ ' + Math.round(rbx).toLocaleString('en-US')) : ((p.robuxDisabled && window.__fiat) ? window.__fiat(p.priceNum) : (window.__money ? window.__money(p.priceNum) : ('$' + p.priceNum)));
           return '<article class="product" data-id="' + esc(p.id) + '" data-resell="' + (p.resell ? 'yes' : 'no') + '" data-catlabel="' + esc(p.cat) + '" data-price="' + p.priceNum + '">' +
             '<div class="p-thumb" style="background-image:url(\'' + p.image + '\')"></div>' +
-            '<div class="p-body"><h3 class="p-name">' + esc(p.title) + '</h3>' +
+            '<div class="p-body"><h3 class="p-name">' + window.__cardTitle(p) + '</h3>' +
             '<div class="p-price-row"><span class="p-price" data-usd="' + p.priceNum + '">' + priceText + '</span></div>' +
             (window.__coldRating ? window.__coldRating.starsHtmlFor(p) : '') +
             '<p class="p-sum">' + esc(p.desc) + '</p>' +
@@ -4430,15 +4435,17 @@
 
           seo.apply({ title: title, description: desc, path: path, image: p.imageFull || p.image, type: 'product' });
 
+          var sale = window.__saleView(p);
           var offer = {
             '@type': 'Offer',
             url: 'https://coldd.dev' + path,
-            price: String(p.priceNum || 0),
+            price: (sale ? sale.usd : p.priceNum || 0).toFixed(2),
             priceCurrency: 'USD',
             availability: 'https://schema.org/InStock',
             itemCondition: 'https://schema.org/NewCondition',
             seller: { '@type': 'Organization', name: 'coldd Development' }
           };
+          if (sale && window.__ACTIVE_SALE && window.__ACTIVE_SALE.endDate) offer.priceValidUntil = window.__ACTIVE_SALE.endDate;
           var product = {
             '@context': 'https://schema.org',
             '@type': 'Product',

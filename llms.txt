@@ -4,7 +4,7 @@
 > Roblox: finished games, game templates, maps, scripts and UI systems,
 > graphics, buildings, vehicles, weapons, uniforms, boats, and animations and
 > VFX. Every purchase is an instant download after checkout. Resell licences
-> are available on most products. Payments: card, PayPal, crypto, and Robux.
+> are available on many products. Payments: card, PayPal, crypto, and Robux.
 
 ## Store
 
@@ -19,8 +19,9 @@
 - [Animations & VFX](https://coldd.dev/shop/animations-vfx/): emote sets and particle effects.
 
 Individual products live at `https://coldd.dev/product/<slug>` and carry
-Product structured data (name, description, price in USD, availability,
+Product structured data (name, description, today's price in USD, availability,
 breadcrumb, and an aggregate rating when the product has approved reviews).
+Every product is listed in https://coldd.dev/sitemap.xml, one file per category.
 
 ## Company
 
