@@ -377,6 +377,13 @@ if (isset($_GET['link'])) {
 }
 
 $uri = (string)($_SERVER['REQUEST_URI'] ?? '/');
+// cdn.coldd.dev is an alias of this site, so it answered with a second copy of every page.
+// Pages belong to coldd.dev; the images, uploads and downloads there never reach this file.
+if (strtolower((string)($_SERVER['HTTP_HOST'] ?? '')) === 'cdn.coldd.dev' && substr($uri, 0, 1) === '/'
+    && in_array((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD'], true)) {
+    header('Location: https://coldd.dev' . $uri, true, 301);
+    exit;
+}
 $path = rawurldecode((string)parse_url($uri, PHP_URL_PATH));
 $root = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? __DIR__));
 // /parcel/<slug> is one page for every product: it is served as /parcel/, with the
@@ -415,7 +422,7 @@ function gate_serve_parcel(string $root, string $file, string $slug, bool $priva
     $shell = $root . '/product/' . $slug . '/index.html';
     $src = is_file($shell) ? (string)@file_get_contents($shell, false, null, 0, 60000) : '';
     if (preg_match('#<meta property="og:title" content="([^"<>]{1,200})"#', $src, $m)) {
-        $html = str_replace('Your coldd purchase', (string)preg_replace('/ - coldd$/', '', $m[1]), $html);
+        $html = str_replace('Your coldd purchase', (string)preg_replace('/ - coldd( Development)?$/', '', $m[1]), $html);
     }
     if (preg_match('#<meta property="og:image" content="https://cdn\.coldd\.dev/media/([^"<>?\s]{1,400})"#', $src, $m)) {
         $html = str_replace(['content="https://coldd.dev/banner.jpg"', 'src="/banner.jpg"'],
