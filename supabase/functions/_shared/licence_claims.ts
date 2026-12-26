@@ -261,6 +261,10 @@ async function testAs(admin: any, body: Obj): Promise<Answer> {
   }];
 }
 
+// Staff only for now (owner, 2026-12-26): set to true to open importing to every buyer, together with
+// IMPORT_OPEN in app.js. Parcel downloads don't come through here and stay automatic for everyone.
+const OPEN_TO_BUYERS = false;
+
 // user is null only for a scheduled-job call to "licences-test".
 // deno-lint-ignore no-explicit-any
 export async function licenceClaims(req: Request, admin: any, user: Obj | null, action: string, body: Obj): Promise<Answer> {
@@ -272,6 +276,10 @@ export async function licenceClaims(req: Request, admin: any, user: Obj | null, 
     return await testAs(admin, body);
   }
   if (!user) return fail("Please sign in.", 401);
+  if (!OPEN_TO_BUYERS) {
+    const { data: me } = await admin.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
+    if (me?.is_admin !== true) return fail("Not allowed.", 403);
+  }
   if (await tooMany(admin, "licences:" + user.id, 60, 600)) return fail("Too many tries. Wait a few minutes and try again.", 429);
   if (action === "licences") return await overview(admin, user);
   if (action === "licences-code") return await sendCode(req, admin, user, cleanEmail(body.email));

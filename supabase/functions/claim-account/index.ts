@@ -19,7 +19,7 @@ import { codeEmailHtml } from "../_shared/email_design.ts";
 //
 // Also the backend of importing purchases from other marketplaces: actions "licences",
 // "licences-code", "licences-confirm", "licences-add", "licences-bbb-start", "licences-bbb-finish"
-// and the owner's "licences-test", for every signed-in account (_shared/licence_claims.ts).
+// and the owner's "licences-test", for staff only until it opens to buyers (_shared/licence_claims.ts).
 //
 // Reuses the email_otps table (keyed by the target email) and the same
 // SMTP path as email-otp.

@@ -4858,8 +4858,19 @@
       }
 
       var panels = dash.querySelectorAll('.dash-panel');
+      var IMPORT_OPEN = false, importOn = false;
+      function allowImport() {
+        var box = document.getElementById('panel-import');
+        if (importOn || !box) return;
+        importOn = true;
+        dash.querySelectorAll('.im-open').forEach(function (b) { b.hidden = false; });
+        var s = document.createElement('script');
+        s.src = box.getAttribute('data-src');
+        document.body.appendChild(s);
+        if (dash.querySelector('.im-ctas')) renderOwnedGrid();
+      }
       function showPanel(name, keepUrl) {
-        if (!dash.querySelector('#panel-' + name)) name = 'owned';
+        if (!dash.querySelector('#panel-' + name) || (name === 'import' && !importOn)) name = 'owned';
         panels.forEach(function (p) { p.hidden = (p.id !== 'panel-' + name); });
         dash.querySelectorAll('.tc-tabs a').forEach(function (a) {
           var on = a.getAttribute('data-panel') === (name === 'import' ? 'owned' : name);
@@ -4890,6 +4901,13 @@
       });
 
       var initialPanel = new URLSearchParams(location.search).get('panel');
+      if (IMPORT_OPEN) allowImport();
+      else if (window.coldAuth && window.coldAuth.checkIsAdmin) {
+        window.coldAuth.checkIsAdmin().then(function (info) {
+          if (info && info.isAdmin) allowImport();
+          if (initialPanel === 'import' && new URLSearchParams(location.search).get('panel') === 'import') showPanel('import');
+        }).catch(function () {});
+      }
       if (initialPanel && /^[a-z][a-z0-9_-]*$/i.test(initialPanel)) showPanel(initialPanel, !!dash.querySelector('#panel-' + initialPanel));
 
       var WISH_KEY = 'coldd_wish_v1';
@@ -5373,7 +5391,7 @@
         grid.innerHTML = '';
         if (!OWNED_ITEMS.length) {
           grid.innerHTML = '<div class="dash-empty-cta"><p>You don\'t own any products yet.</p>' +
-            '<div class="im-ctas"><a class="btn btn-primary" href="/shop">Browse products</a><a class="btn btn-ghost" href="?panel=import" data-panel="import">Import purchases</a></div></div>';
+            '<div class="im-ctas"><a class="btn btn-primary" href="/shop">Browse products</a>' + (importOn ? '<a class="btn btn-ghost" href="?panel=import" data-panel="import">Import purchases</a>' : '') + '</div></div>';
           return;
         }
         if (!owned.length) { grid.innerHTML = '<p class="dash-empty-note">No products match "' + esc(q) + '".</p>'; return; }

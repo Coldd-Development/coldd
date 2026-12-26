@@ -483,7 +483,7 @@ img[src$="/payhip.png"]{clip-path:inset(7% round 20%)}
       </div>
       <section class="dash-panel" id="panel-owned">
         <h1 class="sr-only">Library</h1>
-        <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashOwnedSearch" placeholder="Search your products" aria-label="Search your products" autocomplete="off" /></label><div class="tc-seg" id="dashOwnedSort"><button type="button" class="on" data-sort="recent">Recent</button><button type="button" data-sort="az">A to Z</button></div><a class="tc-btn im-open" href="?panel=import" data-panel="import"><svg viewBox="0 -960 960 960" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M520-400h80v-120h120v-80H600v-120h-80v120H400v80h120v120ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-560h80v560h560v80H160Zm160-720v480-480Z"/></svg><span>Import purchases</span></a></div>
+        <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashOwnedSearch" placeholder="Search your products" aria-label="Search your products" autocomplete="off" /></label><div class="tc-seg" id="dashOwnedSort"><button type="button" class="on" data-sort="recent">Recent</button><button type="button" data-sort="az">A to Z</button></div><a class="tc-btn im-open" href="?panel=import" data-panel="import" hidden><svg viewBox="0 -960 960 960" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M520-400h80v-120h120v-80H600v-120h-80v120H400v80h120v120ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-560h80v560h560v80H160Zm160-720v480-480Z"/></svg><span>Import purchases</span></a></div>
         <div class="tc-grid" id="dashOwnedGrid"><p class="dash-empty-note">Loading…</p></div>
         <div class="dash-card glass" id="dashSetDealCard" hidden>
           <div class="dash-card-head"><h2 id="dashSetDealTitle">Complete your collection</h2></div>
@@ -496,7 +496,7 @@ img[src$="/payhip.png"]{clip-path:inset(7% round 20%)}
           <div class="product-grid dash-rec-grid" id="dashRecommended"></div>
         </div>
       </section>
-      <section class="dash-panel" id="panel-import" hidden></section>
+      <section class="dash-panel" id="panel-import" data-src="/library-import.js?v=20261225imp" hidden></section>
       <section class="dash-panel" id="panel-purchases" hidden>
         <h1 class="sr-only">Orders</h1>
         <div class="tc-tools"><label class="tc-search"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg><input maxlength="120" type="text" id="dashPurchSearch" placeholder="Search orders" aria-label="Search orders" autocomplete="off" /></label><div class="tc-seg" id="dashPurchSeg"><button type="button" class="on" data-f="all">All</button><button type="button" data-f="paid">Paid</button><button type="button" data-f="gift">Gifts</button></div></div>
@@ -914,7 +914,6 @@ img[src$="/payhip.png"]{clip-path:inset(7% round 20%)}
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2/dist/umd/supabase.min.js" integrity="sha384-B2duOBIryCXbX4eDE4BdJwtNkQMRQde3o6IsjfPW28E6aH1CYE96hHeZRG3zY56O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="/supabase-init.js?v=20261225imp"></script>
   <script src="/site-gate.js?v=20261216gate"></script>
-  <script src="/library-import.js?v=20261225imp"></script>
   <script src="/catalog.js?v=20261225imp" data-then="/app.js?v=20261026-credit"></script>
   <script>
     (function () {
