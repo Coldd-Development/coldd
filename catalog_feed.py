@@ -66,6 +66,16 @@ def fetch_products(columns):
     return [p for p in rows if p.get('slug') and p['slug'] not in SKIP_SLUGS]
 
 
+def own_ratings():
+    """{slug: [stars, ...]} from reviews left on coldd.dev. Google does not allow a rating
+    that counts reviews collected on other marketplaces."""
+    out = {}
+    for r in fetch('reviews?select=stars,products(slug)&status=eq.approved&source=in.(coldd,Website)&limit=1000'):
+        if r.get('products') and r.get('stars'):
+            out.setdefault(r['products']['slug'], []).append(r['stars'])
+    return out
+
+
 def is_paid(p):
     return float(p.get('price_usd') or 0) > 0
 

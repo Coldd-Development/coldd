@@ -224,20 +224,31 @@
 
   (function trackPageview() {
     var sent = false;
+    // The site that linked here, for the first page of a visit. The privacy policy has named
+    // this since 26 December 2026, so a yes given before then does not cover it.
+    function cameFrom() {
+      try {
+        var c = window.coldConsent.get();
+        if (!c || !(Date.parse(c.ts) >= Date.parse('2026-12-26T07:00:00Z'))) return '';
+        var r = document.referrer ? new URL(document.referrer).hostname : '';
+        return r && r !== location.hostname ? r : (new URLSearchParams(location.search).get('utm_source') || '');
+      } catch (e) { return ''; }
+    }
     function send() {
       if (sent) return;
       if (!window.coldConsent || !window.coldConsent.allows('analytics')) return;
       sent = true;
       try {
         var sid = sessionStorage.getItem('coldd_session_id');
-        if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('coldd_session_id', sid); }
+        var from = '';
+        if (!sid) { from = cameFrom(); sid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('coldd_session_id', sid); }
         var vid = null;
         try {
           vid = localStorage.getItem('coldd_visitor_id');
           if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('coldd_visitor_id', vid); }
         } catch (e) {}
         if (window.coldSupabase) {
-          window.coldSupabase.functions.invoke('track-pageview', { body: { sessionId: sid, path: location.pathname, visitorId: vid } }).catch(function () {});
+          window.coldSupabase.functions.invoke('track-pageview', { body: { sessionId: sid, path: location.pathname, visitorId: vid, from: from } }).catch(function () {});
         }
       } catch (e) {}
     }

@@ -30,14 +30,14 @@ import sys
 from pathlib import Path
 
 from catalog_feed import (NETWORK_ERRORS, ORIGIN, active_sale, cat_slug, esc_attr, esc_text,
-                          fetch_products, img_thumb, img_url, is_paid, money, price_now)
+                          fetch_products, img_thumb, img_url, is_paid, money, own_ratings, price_now)
 
 ROOT = Path(__file__).parent
 TEMPLATE = ROOT / 'product' / 'index.html'
 OUT_DIR = ROOT / 'product'
 
 COLUMNS = ('slug,title,description,long_description,image,gallery,cat,platform,page,subcat,tech,'
-           'price_usd,was_price,reviews_count,rating,test_url')
+           'price_usd,was_price')
 RELATED = 8
 
 
@@ -92,7 +92,32 @@ def meta_block(p, url, title, desc, img):
     ])
 
 
-def ld_block(p, url, desc, img, sale):
+def page_title(p):
+    """"Cava Cafe Model for Roblox Studio - coldd". Must match pageTitle() in app.js."""
+    t, cat, sub = p['title'], p.get('cat') or '', p.get('subcat') or ''
+
+    def has(names):
+        return re.search(r'\b(%s)\b' % names, t, re.I)
+    if cat == 'Maps':
+        what = '' if has('maps?') else 'Map'
+    elif cat == 'Game Templates':
+        what = '' if has('template|game|kit') else 'Game Template'
+    elif cat == 'Scripts & UI':
+        what = ('' if has('system|ui|gui|hud|menu|kit|pack|script|scripted|console|screen|boards?')
+                else 'System' if 'scripted-systems' in sub else 'UI')
+    elif cat == 'Animations & VFX':
+        what = '' if has('vfx|animations?|emotes?|effects?') else 'Animations' if 'animation' in sub else 'VFX'
+    elif cat == 'Uniforms & Gear':
+        what = ('' if has('uniforms?|gear|pack|kit|morphs?|helmet|vest|outfit|dress|patch|patches')
+                else 'Morph' if 'morphs' in sub else 'Uniform' if '2d-uniforms' in sub else '3D Gear')
+    elif cat == 'Graphics':
+        what = '' if has('logos?|icons?|thumbnails?') else 'Graphics'
+    else:
+        what = '' if has('models?|packs?|kit|bundle|set|system') else 'Model'
+    return '%s%s for Roblox Studio - coldd' % (t, ' ' + what if what else '')
+
+
+def ld_block(p, url, desc, img, sale, own):
     cat = p.get('cat') or ''
     shop_page = p.get('page') or '/shop'
     price, until = price_now(p, sale)
@@ -118,13 +143,12 @@ def ld_block(p, url, desc, img, sale):
         'brand': {'@type': 'Brand', 'name': 'coldd Development'},
         'offers': offer,
     }
-    reviews = p.get('reviews_count') or 0
-    rating = p.get('rating') or 0
-    if reviews and rating:
+    stars = own.get(p['slug'])
+    if stars:
         product['aggregateRating'] = {
             '@type': 'AggregateRating',
-            'ratingValue': str(rating),
-            'reviewCount': str(reviews),
+            'ratingValue': '%.1f' % (sum(stars) / len(stars)),
+            'reviewCount': str(len(stars)),
             'bestRating': '5', 'worstRating': '1',
         }
     trail = [{'name': 'Home', 'path': '/'},
@@ -215,7 +239,7 @@ def related_html(rel):
                    for x in rel)
 
 
-def build_one(template, p, paid, sale):
+def build_one(template, p, paid, sale, own):
     slug = p['slug']
     url = ORIGIN + '/product/' + slug
     title = p['title'] + ' - coldd Development'
@@ -230,11 +254,11 @@ def build_one(template, p, paid, sale):
             raise SystemExit('product/index.html changed: expected this once: ' + old)
         out = out.replace(old, new)
 
-    out = re.sub(r'<title>[^<]*</title>', lambda _m: '<title>%s</title>' % esc_text(title), out, count=1)
+    out = re.sub(r'<title>[^<]*</title>', lambda _m: '<title>%s</title>' % esc_text(page_title(p)), out, count=1)
     out = re.sub(r'  <!-- meta:start -->.*?  <!-- meta:end -->',
                  lambda _m: meta_block(p, url, title, desc, img), out, count=1, flags=re.S)
     # The shell has no <!-- ld:* --> block of its own; add one before </head>.
-    out = out.replace('</head>', ld_block(p, url, desc, img, sale) + '\n</head>', 1)
+    out = out.replace('</head>', ld_block(p, url, desc, img, sale, own) + '\n</head>', 1)
 
     # Fill the shell so a crawler that runs no scripts gets the real product. <main> stays
     # hidden until app.js has written the live values over these, so visitors never see them.
@@ -271,6 +295,7 @@ def main():
     try:
         products = fetch_products(COLUMNS)
         sale = active_sale()
+        own = own_ratings()
     except NETWORK_ERRORS as e:
         print('  ! catalogue unavailable (%s) - leaving existing pages untouched' % e, file=sys.stderr)
         return 1
@@ -287,7 +312,7 @@ def main():
     for p in products:
         dest = OUT_DIR / p['slug'] / 'index.html'
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(build_one(template, p, paid, sale) if is_paid(p) else FREE_STUB, encoding='utf-8')
+        dest.write_text(build_one(template, p, paid, sale, own) if is_paid(p) else FREE_STUB, encoding='utf-8')
 
     # Prune pages for products that are no longer active.
     active, pruned = {p['slug'] for p in products}, 0

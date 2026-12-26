@@ -14,17 +14,17 @@ const ROOT = __dirname;
 const ORIGIN = 'https://coldd.dev';
 
 const CATS = [
-  ['game-templates', 'Game Templates', 'Roblox Game Templates', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
-  ['maps', 'Maps', 'Roblox Maps', 'Standalone, optimised Roblox map builds for lobbies, PvP, survival and adventure games. Instant download, resell licences available.'],
-  ['scripts-ui', 'Scripts & UI', 'Roblox Scripts & UI Kits', 'Drop-in Roblox gameplay systems, HUDs, inventory and menu UI. Clean, commented code you can integrate the same day.'],
-  ['graphics', 'Graphics', 'Roblox Graphics - Thumbnails, Logos & Icons', 'Thumbnail bundles, logo systems and icon kits for Roblox games and studios. Editable source files included.'],
-  ['buildings', 'Buildings', 'Roblox Buildings & Set Pieces', 'Individual structures and set pieces for Roblox maps - part-optimised and ready to drop into your place.'],
-  ['assets', 'Assets', 'Roblox Asset Packs', 'Reusable Roblox asset packs and building blocks for faster game development. Instant download after checkout.'],
-  ['uniforms-gear', 'Uniforms & Gear', 'Roblox Uniforms & Gear', 'Character clothing, uniforms and equipment sets for Roblox games. Instant download, resell licences available.'],
-  ['boats', 'Boats', 'Roblox Boat Packs', 'Boat and watercraft model packs for Roblox naval, survival and roleplay games.'],
-  ['weapons', 'Weapons', 'Roblox Weapon Packs', 'Weapon model and mechanic packs for Roblox combat games - rigged, animated and ready to script.'],
-  ['vehicles', 'Vehicles', 'Roblox Vehicle Packs', 'Car and vehicle packs for Roblox racing, city and roleplay games, with drift-ready handling.'],
-  ['animations-vfx', 'Animations & VFX', 'Roblox Animations & VFX', 'Emote animation sets and particle VFX for Roblox games. Instant download after checkout.'],
+  ['game-templates', 'Game Templates', 'Roblox Game Templates for Sale, Ready to Publish', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
+  ['maps', 'Maps', 'Roblox Maps for Sale: Military, City & Sci-Fi', 'Standalone, optimised Roblox map builds for lobbies, PvP, survival and adventure games. Instant download, resell licences available.'],
+  ['scripts-ui', 'Scripts & UI', 'Roblox Studio Scripts & UI Kits for Sale', 'Drop-in Roblox gameplay systems, HUDs, inventory and menu UI. Clean, commented code you can integrate the same day.'],
+  ['graphics', 'Graphics', 'Roblox Military & Group Logo Packs', 'Thumbnail bundles, logo systems and icon kits for Roblox games and studios. Editable source files included.'],
+  ['buildings', 'Buildings', 'Roblox Building Packs: Houses, Shops & Stations', 'Individual structures and set pieces for Roblox maps - part-optimised and ready to drop into your place.'],
+  ['assets', 'Assets', 'Roblox Asset Packs for Sale: Props & Low Poly', 'Reusable Roblox asset packs and building blocks for faster game development. Instant download after checkout.'],
+  ['uniforms-gear', 'Uniforms & Gear', 'Roblox Military Uniforms, Morphs & 3D Gear', 'Character clothing, uniforms and equipment sets for Roblox games. Instant download, resell licences available.'],
+  ['boats', 'Boats', 'Roblox Boat & Ship Models, Military & Civilian', 'Boat and watercraft model packs for Roblox naval, survival and roleplay games.'],
+  ['weapons', 'Weapons', 'Roblox Weapon Models: Melee & Firearm Packs', 'Weapon model and mechanic packs for Roblox combat games - rigged, animated and ready to script.'],
+  ['vehicles', 'Vehicles', 'Roblox Vehicle Models: Trains & Armored Vehicles', 'Car and vehicle packs for Roblox racing, city and roleplay games, with drift-ready handling.'],
+  ['animations-vfx', 'Animations & VFX', 'Roblox VFX Packs for Sale: Combat, Aura & Anime', 'Emote animation sets and particle VFX for Roblox games. Instant download after checkout.'],
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

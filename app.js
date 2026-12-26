@@ -2050,17 +2050,17 @@
         const RESELL_MULT = 3;
 
         var CAT_SEO = {
-          'game-templates': ['Roblox Game Templates', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
-          'maps': ['Roblox Maps', 'Standalone, optimised Roblox map builds for lobbies, PvP, survival and adventure games. Instant download, resell licences available.'],
-          'scripts-ui': ['Roblox Scripts & UI Kits', 'Drop-in Roblox gameplay systems, HUDs, inventory and menu UI. Clean, commented code you can integrate the same day.'],
-          'graphics': ['Roblox Graphics - Thumbnails, Logos & Icons', 'Thumbnail bundles, logo systems and icon kits for Roblox games and studios. Editable source files included.'],
-          'buildings': ['Roblox Buildings & Set Pieces', 'Individual structures and set pieces for Roblox maps - part-optimised and ready to drop into your place.'],
-          'assets': ['Roblox Asset Packs', 'Reusable Roblox asset packs and building blocks for faster game development. Instant download after checkout.'],
-          'uniforms-gear': ['Roblox Uniforms & Gear', 'Character clothing, uniforms and equipment sets for Roblox games. Instant download, resell licences available.'],
-          'boats': ['Roblox Boat Packs', 'Boat and watercraft model packs for Roblox naval, survival and roleplay games.'],
-          'weapons': ['Roblox Weapon Packs', 'Weapon model and mechanic packs for Roblox combat games - rigged, animated and ready to script.'],
-          'vehicles': ['Roblox Vehicle Packs', 'Car and vehicle packs for Roblox racing, city and roleplay games, with drift-ready handling.'],
-          'animations-vfx': ['Roblox Animations & VFX', 'Emote animation sets and particle VFX for Roblox games. Instant download after checkout.']
+          'game-templates': ['Roblox Game Templates for Sale, Ready to Publish', 'Launch-ready Roblox games and starter templates - fully scripted, monetised and documented. Instant download after checkout.'],
+          'maps': ['Roblox Maps for Sale: Military, City & Sci-Fi', 'Standalone, optimised Roblox map builds for lobbies, PvP, survival and adventure games. Instant download, resell licences available.'],
+          'scripts-ui': ['Roblox Studio Scripts & UI Kits for Sale', 'Drop-in Roblox gameplay systems, HUDs, inventory and menu UI. Clean, commented code you can integrate the same day.'],
+          'graphics': ['Roblox Military & Group Logo Packs', 'Thumbnail bundles, logo systems and icon kits for Roblox games and studios. Editable source files included.'],
+          'buildings': ['Roblox Building Packs: Houses, Shops & Stations', 'Individual structures and set pieces for Roblox maps - part-optimised and ready to drop into your place.'],
+          'assets': ['Roblox Asset Packs for Sale: Props & Low Poly', 'Reusable Roblox asset packs and building blocks for faster game development. Instant download after checkout.'],
+          'uniforms-gear': ['Roblox Military Uniforms, Morphs & 3D Gear', 'Character clothing, uniforms and equipment sets for Roblox games. Instant download, resell licences available.'],
+          'boats': ['Roblox Boat & Ship Models, Military & Civilian', 'Boat and watercraft model packs for Roblox naval, survival and roleplay games.'],
+          'weapons': ['Roblox Weapon Models: Melee & Firearm Packs', 'Weapon model and mechanic packs for Roblox combat games - rigged, animated and ready to script.'],
+          'vehicles': ['Roblox Vehicle Models: Trains & Armored Vehicles', 'Car and vehicle packs for Roblox racing, city and roleplay games, with drift-ready handling.'],
+          'animations-vfx': ['Roblox VFX Packs for Sale: Combat, Aura & Anime', 'Emote animation sets and particle VFX for Roblox games. Instant download after checkout.']
         };
         var srH1 = document.querySelector('main h1.sr-only');
         var seoBase = {
@@ -4424,11 +4424,23 @@
           applySeo(p, ups);
         }
 
+        // "Cava Cafe Model for Roblox Studio - coldd". Must match page_title() in gen-product-pages.py.
+        function pageTitle(p) {
+          var t = p.title, cat = p.cat || '', sub = p.subcat || '', what = '';
+          if (cat === 'Maps') what = /\bmaps?\b/i.test(t) ? '' : 'Map';
+          else if (cat === 'Game Templates') what = /\b(template|game|kit)\b/i.test(t) ? '' : 'Game Template';
+          else if (cat === 'Scripts & UI') what = /\b(system|ui|gui|hud|menu|kit|pack|script|scripted|console|screen|boards?)\b/i.test(t) ? '' : /scripted-systems/.test(sub) ? 'System' : 'UI';
+          else if (cat === 'Animations & VFX') what = /\b(vfx|animations?|emotes?|effects?)\b/i.test(t) ? '' : /animation/.test(sub) ? 'Animations' : 'VFX';
+          else if (cat === 'Uniforms & Gear') what = /\b(uniforms?|gear|pack|kit|morphs?|helmet|vest|outfit|dress|patch|patches)\b/i.test(t) ? '' : /morphs/.test(sub) ? 'Morph' : /2d-uniforms/.test(sub) ? 'Uniform' : '3D Gear';
+          else if (cat === 'Graphics') what = /\b(logos?|icons?|thumbnails?)\b/i.test(t) ? '' : 'Graphics';
+          else what = /\b(models?|packs?|kit|bundle|set|system)\b/i.test(t) ? '' : 'Model';
+          return t + (what ? ' ' + what : '') + ' for Roblox Studio - coldd';
+        }
         function applySeo(p, ups) {
           var seo = window.coldSeo;
           if (!seo) { document.title = p.title + ' - coldd'; return; }
 
-          var title = p.title + ' - coldd';
+          var title = pageTitle(p);
           var path = '/product/' + encodeURIComponent(p.id);
           var desc = p.desc || (p.longDesc || '').replace(/<[^>]+>/g, '') ||
             (p.title + ', a ' + (p.cat || 'game') + ' asset for ' + (p.platform || 'Roblox') + ' from coldd.');
@@ -4458,11 +4470,13 @@
             offers: offer
           };
           if (ups && ups.length && ups[0].version) product.releaseNotes = ups[0].version;
-          if (p.reviews > 0 && p.rating > 0) {
+          // Google allows a rating made only of reviews collected here, not on other marketplaces.
+          var own = (window.__REVIEWS || []).filter(function (r) { return r.productId === p.id && (r.source === 'coldd' || r.source === 'Website'); });
+          if (own.length) {
             product.aggregateRating = {
               '@type': 'AggregateRating',
-              ratingValue: String(p.rating),
-              reviewCount: String(p.reviews),
+              ratingValue: (own.reduce(function (t, r) { return t + r.stars; }, 0) / own.length).toFixed(1),
+              reviewCount: String(own.length),
               bestRating: '5', worstRating: '1'
             };
           }

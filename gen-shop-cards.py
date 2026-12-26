@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Write the real products into the raw HTML of /shop/ and every /shop/<category>/ page.
+"""Write the real products into the raw HTML of /shop/, every /shop/<category>/ page and the
+New releases banner on the home page.
 
 The shop grid is drawn by app.js, so a crawler that runs no scripts used to find only the
 sample cards left in the template. This puts the live products, each with a link to its own
@@ -13,12 +14,14 @@ import re
 import sys
 from pathlib import Path
 
-from catalog_feed import (CAT_SLUG, NETWORK_ERRORS, active_sale, cat_slug, esc_attr, esc_text,
+from catalog_feed import (CAT_SLUG, NETWORK_ERRORS, active_sale, cat_slug, esc_attr, esc_text, fetch,
                           fetch_products, img_thumb, is_paid, money, price_now)
 
-SHOP = Path(__file__).parent / 'shop'
-COLUMNS = 'slug,title,description,image,cat,platform,price_usd,was_price,reviews_count,featured,priority'
+ROOT = Path(__file__).parent
+SHOP = ROOT / 'shop'
+COLUMNS = 'slug,title,description,image,cat,platform,price_usd,was_price,reviews_count,featured,priority,created_at'
 SHOP_TOP = 60
+RELEASES = re.compile(r'(<!-- releases:start -->).*?(<!-- releases:end -->)', re.S)
 BLOCK = re.compile(r'(<!-- cards:start -->).*?(<!-- cards:end -->)', re.S)
 
 
@@ -47,9 +50,31 @@ def write(path, products, sale):
         path.write_text(out, encoding='utf-8')
 
 
+def slide(p):
+    # The same markup app.js writes, so nothing moves when it takes over.
+    return ('            <div class="nr-slide"><span class="nr-bg" style="background-image:url(\'%s\')"></span><div class="nr-cap">'
+            '<span class="nr-chip">New</span><span class="nr-title">%s</span>'
+            '<a class="btn nr-view" href="/product/%s">View product</a></div></div>'
+            % (esc_attr(img_thumb(p.get('image'), 1600)), esc_text(p['title']), esc_attr(p['slug'])))
+
+
+def write_releases(everything, released):
+    """The six newest products, picked the way app.js picks them."""
+    newest = sorted(everything, key=lambda p: released.get(p['slug']) or p.get('created_at') or '', reverse=True)[:6]
+    path = ROOT / 'index.html'
+    html = path.read_text(encoding='utf-8')
+    out, n = RELEASES.subn(lambda m: m.group(1) + '\n' + '\n'.join(map(slide, newest)) + '\n            ' + m.group(2), html)
+    if n != 1:
+        raise SystemExit('index.html: expected one releases:start/releases:end block, found %d' % n)
+    if out != html:
+        path.write_text(out, encoding='utf-8')
+
+
 def main():
     try:
-        products = [p for p in fetch_products(COLUMNS) if is_paid(p) and p.get('platform') == 'Roblox']
+        everything = fetch_products(COLUMNS)
+        products = [p for p in everything if is_paid(p) and p.get('platform') == 'Roblox']
+        released = {r['product_slug']: r.get('released_at') for r in fetch('rpc/catalog_demand_signals')}
         sale = active_sale()
     except NETWORK_ERRORS as e:
         print('  ! catalogue unavailable (%s) - leaving the shop pages untouched' % e, file=sys.stderr)
@@ -60,6 +85,7 @@ def main():
     write(SHOP / 'index.html', sorted(products, key=rank)[:SHOP_TOP], sale)
     for label, slug in CAT_SLUG.items():
         write(SHOP / slug / 'index.html', [p for p in products if p.get('cat') == label], sale)
+    write_releases(everything, released)
     print('Shop cards: %d products across %d pages' % (len(products), len(CAT_SLUG) + 1))
     return 0
 

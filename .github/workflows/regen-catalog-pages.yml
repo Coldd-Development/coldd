@@ -56,7 +56,7 @@ jobs:
         run: |
           git config user.name  "coldd-bot"
           git config user.email "bot@coldd.dev"
-          git add -A -- product shop sitemap.xml 'sitemap-*.xml'
+          git add -A -- index.html product shop sitemap.xml 'sitemap-*.xml'
           if git diff --cached --quiet; then
             echo "No catalogue changes."
             exit 0

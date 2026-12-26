@@ -790,10 +790,10 @@
   function refreshTraffic() {
     if (!window.coldSupabase) return Promise.resolve();
     var cutoff = daysAgo(119).toISOString();
-    return window.coldSupabase.from('page_views').select('session_id, created_at, path, visitor_id').gte('created_at', cutoff).limit(50000).then(function (res) {
+    return window.coldSupabase.from('page_views').select('session_id, created_at, path, visitor_id, source').gte('created_at', cutoff).limit(50000).then(function (res) {
       if (res.error) { console.error('[admin] failed to load traffic:', res.error.message); return; }
       var trafficData = (res.data || []).filter(function (r) { return !isInternalPath(r.path); });
-      TRAFFIC_ROWS = trafficData.map(function (r) { return { s: r.session_id, p: normPath(r.path), d: r.created_at }; });
+      TRAFFIC_ROWS = trafficData.map(function (r) { return { s: r.session_id, p: normPath(r.path), d: r.created_at, src: r.source }; });
       var byDay = {}, byPath = {}, visitorDays = {};
       trafficData.forEach(function (row) {
         var day = row.created_at.slice(0, 10);
@@ -3455,6 +3455,45 @@
           '<span class="adm-bar-val" role="cell">' + sharePct(r.count / tot * 100) + '</span></div>';
       }).join('') + '</div></div>';
   }
+  // Which site each visit came from, with the carts and orders of the same visit. Recorded since
+  // 26 December 2026, on the first page of a visit, for visitors who accepted optional cookies.
+  var SOURCES_SINCE = new Date('2026-12-26T07:00:00Z');
+  var SOURCE_NAMES = [[/(^|\.)google\.[a-z.]+$|googlequicksearchbox/, 'Google'], [/(^|\.)bing\.com$/, 'Bing'], [/duckduckgo/, 'DuckDuckGo'], [/(^|\.)yahoo\./, 'Yahoo'],
+    [/chatgpt|openai/, 'ChatGPT'], [/perplexity/, 'Perplexity'], [/(^|\.)claude\.ai$/, 'Claude'], [/(^|\.)discord/, 'Discord'], [/youtube|youtu\.be/, 'YouTube'], [/tiktok/, 'TikTok'],
+    [/builtbybit/, 'BuiltByBit'], [/devforum\.roblox/, 'Roblox DevForum'], [/(^|\.)roblox\.com$/, 'Roblox'], [/reddit/, 'Reddit'], [/^t\.co$|(^|\.)(x|twitter)\.com$/, 'X']];
+  function sourceName(s) {
+    if (!s) return 'Direct or unknown';
+    if (s === 'gemini.google.com') return 'Gemini';
+    var hit = SOURCE_NAMES.filter(function (x) { return x[0].test(s); })[0];
+    return hit ? hit[1] : s;
+  }
+  function trafficSources() {
+    var start = RANGE_DAYS ? rangeStart() : new Date(0), visits = {}, map = {};
+    if (start < SOURCES_SINCE) start = SOURCES_SINCE;
+    TRAFFIC_ROWS.forEach(function (r) {
+      if (!r.s) return;
+      var v = visits[r.s] || (visits[r.s] = { first: r.d, src: null });
+      if (r.d < v.first) v.first = r.d;
+      if (r.src) v.src = r.src;
+      if (r.p === '/success') v.order = true;
+    });
+    CLIENT_EVENT_ROWS.forEach(function (e) { if (e.type === 'add_to_cart' && visits[e.s]) visits[e.s].cart = true; });
+    Object.keys(visits).forEach(function (k) {
+      var v = visits[k]; if (new Date(v.first) < start) return;
+      var n = sourceName(v.src), m = map[n] || (map[n] = { label: n, visits: 0, carts: 0, orders: 0 });
+      m.visits++; if (v.cart) m.carts++; if (v.order) m.orders++;
+    });
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.visits - a.visits; });
+  }
+  function renderMktSources() {
+    var box = $('admMktSources'); if (!box) return;
+    var rows = trafficSources(), tot = anSum(rows.map(function (r) { return r.visits; }));
+    if (!tot) { box.innerHTML = anEmpty('No visits recorded in this range yet.'); return; }
+    box.innerHTML = '<div class="adm-cat-list" role="table" aria-label="Where visitors come from">' + rows.slice(0, 12).map(function (r) {
+      return '<div class="adm-cat-row" role="row"><span class="adm-cat-name" role="cell"><span>' + esc(r.label) + '<small>' + plural(r.carts, 'cart') + ', ' + plural(r.orders, 'order') + '</small></span></span>' +
+        '<span class="adm-bar-val" role="cell">' + plural(r.visits, 'visit') + '<small>' + sharePct(r.visits / tot * 100) + '</small></span></div>';
+    }).join('') + '</div>';
+  }
   // What people search for on coldd.dev; a search with no results is something we don't sell yet.
   function renderMktSearches() {
     var box = $('admMktSearches'); if (!box) return;
@@ -3787,6 +3826,7 @@
     renderEmailMarketing();
     renderAutomations();
     renderMktHeard();
+    renderMktSources();
     renderMktSearches();
     renderMktCarts();
 
